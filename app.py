@@ -153,7 +153,7 @@ def call_api(url, service_name, params):
         raise RuntimeError(".env 파일에 DATA_GO_KR_KEY 가 없습니다. README 를 참고하세요.")
     service_key = urllib.parse.unquote(service_key)  # Encoding/Decoding 키 모두 허용
     q = urllib.parse.urlencode({"serviceKey": service_key, "pageNo": 1, "dataType": "JSON", **params})
-    with urllib.request.urlopen(f"{url}?{q}", timeout=20) as r:
+    with urllib.request.urlopen(f"{url}?{q}", timeout=30) as r:
         raw = r.read().decode("utf-8")
     try:
         data = json.loads(raw)
@@ -252,7 +252,13 @@ def fetch_mid(sido, sgg, lat, lon):
             key = ("mid", land_code, temp["code"], tmfc)
             if key in CACHE and time.time() - CACHE[key][0] < 3600:
                 return CACHE[key][1]
-            ta = call_api(MID_TA, "기상청_중기예보 조회서비스", {"numOfRows": 10, "regId": temp["code"], "tmFc": tmfc})
+            try:
+                ta = call_api(MID_TA, "기상청_중기예보 조회서비스", {"numOfRows": 10, "regId": temp["code"], "tmFc": tmfc})
+            except RuntimeError as e:
+                if "오류 99" in str(e):  # 조회 가능 기간(1일) 밖 → 다른 발표분 시도
+                    ta = []
+                else:
+                    raise
             if ta:
                 break
         else:

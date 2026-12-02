@@ -40,13 +40,13 @@ def to_grid(lat, lon):
 
 
 def retry(fn, *a):
-    for i in range(3):
+    for i in range(5):
         try:
             return fn(*a)
         except Exception:
-            if i == 2:
+            if i == 4:
                 raise
-            time.sleep(2 + i * 3)
+            time.sleep(3 + i * 4)
 
 
 def build_one(sido, sgg, lat, lon):
@@ -77,7 +77,7 @@ def main():
                  "Repository secrets 에 이름 DATA_GO_KR_KEY 로 인증키를 등록한 뒤 다시 실행하세요.")
     regions = [(s, g[0], g[1], g[2]) for s, lst in load_regions().items() for g in lst]
     ok, fail = 0, []
-    with ThreadPoolExecutor(max_workers=6) as ex:
+    with ThreadPoolExecutor(max_workers=4) as ex:
         futs = {ex.submit(build_one, *r): r for r in regions}
         for f, r in futs.items():
             try:
