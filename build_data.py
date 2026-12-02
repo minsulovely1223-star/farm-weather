@@ -92,6 +92,24 @@ def main():
     with open(os.path.join(OUT, "meta.json"), "w", encoding="utf-8") as f:
         json.dump(meta, f, ensure_ascii=False)
     print(f"완료: {ok}개 지역 성공, {len(fail)}개 실패")
+    mid_err = {}
+    for sido in os.listdir(OUT):
+        d = os.path.join(OUT, sido)
+        if os.path.isdir(d):
+            for fn in os.listdir(d):
+                j = json.load(open(os.path.join(d, fn), encoding="utf-8"))
+                if j.get("midError"):
+                    mid_err.setdefault(j["midError"][:80], []).append(f"{sido} {fn[:-5]}")
+    print(f"중기예보 오류 지역: {sum(len(v) for v in mid_err.values())}개")
+    for k, v in mid_err.items():
+        print(f"  {k} → {len(v)}개 (예: {', '.join(v[:3])})")
+    try:  # 표본 지역 요약 (실행 기록에서 확인용)
+        j = json.load(open(os.path.join(OUT, "충청북도", "청주시.json"), encoding="utf-8"))
+        print("표본 충청북도 청주시:", j.get("base"), j.get("mid"))
+        for x in j["days"]:
+            print(f"  {x['date']} {x['src']:4} 최고 {x['tx']} 최저 {x['tn']} 강수 {x.get('rain')} 적설 {x.get('snow')} 풍속 {x.get('wind')} 확률 {x.get('pop')} {x.get('ptype')}")
+    except Exception as e:
+        print("표본 요약 실패:", e)
     for x in fail[:10]:
         print("  실패:", x)
     if ok < len(regions) * 0.5:  # 절반 이상 실패하면 배포하지 않음(기존 화면 유지)
