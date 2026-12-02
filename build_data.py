@@ -110,6 +110,16 @@ def main():
             print(f"  {x['date']} {x['src']:4} 최고 {x['tx']} 최저 {x['tn']} 강수 {x.get('rain')} 적설 {x.get('snow')} 풍속 {x.get('wind')} 확률 {x.get('pop')} {x.get('ptype')}")
     except Exception as e:
         print("표본 요약 실패:", e)
+    if not app.MOCK:  # 중기예보 원본 응답 형태 점검 (키 값은 출력하지 않음)
+        tmfc = app.mid_tmfc()
+        for url, reg in ((app.MID_TA, "11C10301"), (app.MID_LAND, "11C10000")):
+            try:
+                items = app.call_api(url, "중기예보 점검", {"numOfRows": 10, "regId": reg, "tmFc": tmfc})
+                print(f"중기 점검 {url.rsplit('/', 1)[1]} {reg} tmFc={tmfc}: {len(items)}건")
+                if items:
+                    print("   ", {k: v for k, v in list(items[0].items())[:14]})
+            except Exception as e:
+                print(f"중기 점검 {url.rsplit('/', 1)[1]} 실패: {e}")
     for x in fail[:10]:
         print("  실패:", x)
     if ok < len(regions) * 0.5:  # 절반 이상 실패하면 배포하지 않음(기존 화면 유지)
