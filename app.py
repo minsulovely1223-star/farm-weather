@@ -1,0 +1,405 @@
+"""축산 기상위험 예보판 - 로컬 서버
+
+실행:  python app.py          (실제 기상청 예보, .env 의 DATA_GO_KR_KEY 필요)
+       python app.py --mock   (키 없이 예시 데이터로 화면 확인)
+브라우저에서 http://localhost:8000 을 엽니다.
+인증키는 이 컴퓨터의 .env 파일에만 저장되고, 브라우저로 전달되지 않습니다.
+"""
+import json
+import math
+import os
+import random
+import sys
+import time
+import urllib.parse
+import urllib.request
+from datetime import datetime, timedelta, timezone
+from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
+
+from stations import mid_codes, nearest
+
+ROOT = os.path.dirname(os.path.abspath(__file__))
+KST = timezone(timedelta(hours=9))
+API = "https://apis.data.go.kr/1360000/VilageFcstInfoService_2.0/getVilageFcst"
+ASOS = "https://apis.data.go.kr/1360000/AsosDalyInfoService/getWthrDataList"
+MID_TA = "https://apis.data.go.kr/1360000/MidFcstInfoService/getMidTa"
+MID_LAND = "https://apis.data.go.kr/1360000/MidFcstInfoService/getMidLandFcst"
+NORMAL_RH = [60, 60, 58, 60, 65, 72, 80, 78, 72, 66, 64, 62]  # 월별 평년 상대습도(근사)
+MOCK = "--mock" in sys.argv
+PORT = int(os.environ.get("PORT", "8000"))
+CACHE = {}  # (nx, ny, base) -> (저장시각, 결과)
+
+
+def load_env():
+    path = os.path.join(ROOT, ".env")
+    if not os.path.exists(path):
+        return
+    with open(path, encoding="utf-8-sig") as f:
+        for line in f:
+            line = line.strip()
+            if line and not line.startswith("#") and "=" in line:
+                k, v = line.split("=", 1)
+                os.environ.setdefault(k.strip(), v.strip().strip('"').strip("'"))
+
+
+def base_datetime(now=None):
+    """하루치 전체(TMX/TMN 포함)가 들어 있는 02시 발표를 사용. 02:15 전이면 전날 23시 발표."""
+    now = now or datetime.now(KST)
+    if now.hour > 2 or (now.hour == 2 and now.minute >= 15):
+        return now.strftime("%Y%m%d"), "0200"
+    return (now - timedelta(days=1)).strftime("%Y%m%d"), "2300"
+
+
+def num(text, none_words):
+    """'강수없음', '1mm 미만', '30.0~50.0mm', '50.0mm 이상', '5.0cm' 같은 값을 숫자로."""
+    t = str(text).strip()
+    if not t or any(w in t for w in none_words):
+        return 0.0
+    if "미만" in t:
+        return 0.5
+    t = t.replace("mm", "").replace("cm", "").replace("이상", "").strip()
+    if "~" in t:
+        a, b = t.split("~")
+        return (float(a) + float(b)) / 2
+    try:
+        return float(t)
+    except ValueError:
+        return 0.0
+
+
+def thi(t, rh):
+    return (1.8 * t + 32) - (0.55 - 0.0055 * rh) * (1.8 * t - 26)
+
+
+def aggregate(items):
+    """시간별 단기예보 항목 → 날짜별 요약."""
+    hours = {}
+    days = {}
+    for it in items:
+        d, h, c, v = it["fcstDate"], it["fcstTime"], it["category"], it["fcstValue"]
+        hours.setdefault((d, h), {})[c] = v
+        if c in ("TMX", "TMN"):
+            days.setdefault(d, {})[c] = float(v)
+    out = {}
+    for (d, h), v in sorted(hours.items()):
+        if "TMP" not in v:
+            continue
+        t = float(v["TMP"])
+        rh = float(v.get("REH", 60))
+        o = out.setdefault(d, {"date": d, "temps": [], "thiMax": -99, "rhAtThi": None,
+                               "wind": 0.0, "rain": 0.0, "snow": 0.0, "pop": 0, "hours": 0,
+                               "rhs": [], "sky": {}, "pty": set(), "rainMaxH": 0.0})
+        o["temps"].append(t)
+        o["hours"] += 1
+        x = thi(t, rh)
+        if x > o["thiMax"]:
+            o["thiMax"], o["rhAtThi"] = round(x, 1), rh
+        o["wind"] = max(o["wind"], float(v.get("WSD", 0)))
+        o["rain"] += num(v.get("PCP", "강수없음"), ["강수없음"])
+        o["snow"] += num(v.get("SNO", "적설없음"), ["적설없음"])
+        o["pop"] = max(o["pop"], int(float(v.get("POP", 0))))
+        o["rhs"].append(rh)
+        sk = v.get("SKY", "1")
+        o["sky"][sk] = o["sky"].get(sk, 0) + 1
+        if v.get("PTY", "0") != "0":
+            o["pty"].add(v["PTY"])
+        o["rainMaxH"] = max(o["rainMaxH"], num(v.get("PCP", "강수없음"), ["강수없음"]))
+    res = []
+    for d, o in sorted(out.items()):
+        if o["hours"] < 6:  # 하루 중 일부 시간만 있는 날은 제외
+            continue
+        temps = o.pop("temps")
+        o["tx"] = days.get(d, {}).get("TMX", max(temps))
+        o["tn"] = days.get(d, {}).get("TMN", min(temps))
+        o["rain"], o["snow"] = round(o["rain"], 1), round(o["snow"], 1)
+        rhs = o.pop("rhs")
+        o["rh"] = round(sum(rhs) / len(rhs))
+        sky = o.pop("sky")
+        o["sky"] = int(max(sky, key=sky.get))  # 1 맑음, 3 구름많음, 4 흐림
+        pty = o.pop("pty")  # 1 비, 2 비/눈, 3 눈, 4 소나기
+        o["ptype"] = "눈" if "3" in pty else "비/눈" if "2" in pty else "비" if pty else ""
+        res.append(o)
+    return res
+
+
+def mock_items(nx, ny, base_date):
+    """기상청 응답과 같은 형식의 예시 데이터 (계절은 현재 월 기준)."""
+    rnd = random.Random(nx * 1000 + ny)
+    month = int(base_date[4:6])
+    mean = {1: -4, 2: -2, 3: 5, 4: 12, 5: 18, 6: 23, 7: 27, 8: 28, 9: 22, 10: 14, 11: 6, 12: -2}[month]
+    start = datetime.strptime(base_date, "%Y%m%d")
+    items = []
+    for dd in range(4):
+        shift = rnd.uniform(-4, 4) - (6 if month in (12, 1, 2) and dd == 2 else 0) + (4 if month in (7, 8) and dd == 1 else 0)
+        for hh in range(24):
+            if dd == 0 and hh < 3:
+                continue
+            t = mean + shift + 5 * math.sin((hh - 9) / 24 * 2 * math.pi)
+            d = (start + timedelta(days=dd)).strftime("%Y%m%d")
+            snowy = month in (12, 1, 2) and dd == 1 and 6 <= hh <= 14
+            vals = {"TMP": round(t), "REH": rnd.randint(55, 90), "WSD": round(rnd.uniform(1, 9 if dd != 1 else 15), 1),
+                    "PCP": "강수없음" if not (dd == 1 and 8 <= hh <= 12 and not snowy) else "5.0mm",
+                    "SNO": "2.0cm" if snowy else "적설없음", "POP": 60 if dd == 1 else 20,
+                    "SKY": 4 if dd == 1 else (3 if dd == 2 else 1),
+                    "PTY": 3 if snowy else (1 if dd == 1 and 8 <= hh <= 12 else 0)}
+            for c, v in vals.items():
+                items.append({"fcstDate": d, "fcstTime": f"{hh:02d}00", "category": c, "fcstValue": str(v)})
+    return items
+
+
+def call_api(url, service_name, params):
+    service_key = os.environ.get("DATA_GO_KR_KEY", "")
+    if not service_key:
+        raise RuntimeError(".env 파일에 DATA_GO_KR_KEY 가 없습니다. README 를 참고하세요.")
+    service_key = urllib.parse.unquote(service_key)  # Encoding/Decoding 키 모두 허용
+    q = urllib.parse.urlencode({"serviceKey": service_key, "pageNo": 1, "dataType": "JSON", **params})
+    with urllib.request.urlopen(f"{url}?{q}", timeout=20) as r:
+        raw = r.read().decode("utf-8")
+    try:
+        data = json.loads(raw)
+    except json.JSONDecodeError:
+        msg = f"인증키 오류 또는 '{service_name}' 활용신청 필요" if "SERVICE" in raw else raw[:200]
+        raise RuntimeError(f"기상청 API 응답 오류: {msg}")
+    head = data["response"]["header"]
+    if head["resultCode"] == "03":  # NO_DATA
+        return []
+    if head["resultCode"] != "00":
+        raise RuntimeError(f"{service_name} 오류 {head['resultCode']}: {head['resultMsg']}")
+    return data["response"]["body"]["items"]["item"]
+
+
+def f(v, default=0.0):
+    try:
+        return float(v)
+    except (TypeError, ValueError):
+        return default
+
+
+def thi_obs(t, rh):
+    return round(thi(t, rh), 1)
+
+
+def mock_asos(stn, start, end):
+    rnd = random.Random(stn)
+    items, d = [], start
+    while d <= end:
+        m = d.month
+        mean = {1: -4, 2: -2, 3: 5, 4: 12, 5: 18, 6: 23, 7: 27, 8: 28, 9: 22, 10: 14, 11: 6, 12: -2}[m] + rnd.uniform(-3, 3)
+        items.append({"tm": d.strftime("%Y-%m-%d"), "maxTa": round(mean + 5, 1), "minTa": round(mean - 5, 1),
+                      "avgRhm": rnd.randint(50, 85), "minRhm": rnd.randint(30, 60), "sumRn": "" if rnd.random() < .6 else round(rnd.uniform(1, 40), 1),
+                      "maxWs": round(rnd.uniform(2, 10), 1), "hr1MaxRn": "", "ddMes": "", "avgTca": round(rnd.uniform(0, 10), 1)})
+        d += timedelta(days=1)
+    return items
+
+
+def fetch_obs(lat, lon, start, end):
+    """과거 날짜: 가장 가까운 ASOS 지점의 일자료."""
+    st = nearest(lat, lon)
+    if MOCK:
+        items = mock_asos(st["id"], start, end)
+    else:
+        items = call_api(ASOS, "기상청_지상(종관, ASOS) 일자료 조회서비스",
+                         {"numOfRows": 60, "dataCd": "ASOS", "dateCd": "DAY", "stnIds": st["id"],
+                          "startDt": start.strftime("%Y%m%d"), "endDt": end.strftime("%Y%m%d")})
+    days = []
+    for it in items:
+        tx, tn = f(it.get("maxTa"), None), f(it.get("minTa"), None)
+        if tx is None or tn is None:
+            continue
+        rain, snow, tca = f(it.get("sumRn")), f(it.get("ddMes")), f(it.get("avgTca"))
+        days.append({"date": it["tm"].replace("-", ""), "src": "obs", "tx": tx, "tn": tn,
+                     "thiMax": thi_obs(tx, f(it.get("minRhm"), f(it.get("avgRhm"), 60))),
+                     "rh": round(f(it.get("avgRhm"), 60)), "wind": f(it.get("maxWs")), "rain": rain,
+                     "rainMaxH": f(it.get("hr1MaxRn")), "snow": snow, "pop": None,
+                     "sky": 4 if tca >= 8 else 3 if tca >= 5 else 1,
+                     "ptype": "눈" if snow > 0 else "비" if rain > 0 else ""})
+    return days, st
+
+
+def mid_tmfc(now=None):
+    """중기예보 발표시각: 06시, 18시 (발표 후 10분 여유)."""
+    now = now or datetime.now(KST)
+    if now.hour > 18 or (now.hour == 18 and now.minute >= 10):
+        return now.strftime("%Y%m%d") + "1800"
+    if now.hour > 6 or (now.hour == 6 and now.minute >= 10):
+        return now.strftime("%Y%m%d") + "0600"
+    return (now - timedelta(days=1)).strftime("%Y%m%d") + "1800"
+
+
+def mock_mid(tmfc):
+    rnd = random.Random(int(tmfc))
+    m = int(tmfc[4:6])
+    mean = {1: -4, 2: -2, 3: 5, 4: 12, 5: 18, 6: 23, 7: 27, 8: 28, 9: 22, 10: 14, 11: 6, 12: -2}[m]
+    ta, land = {}, {}
+    for n in range(3, 11):
+        sh = rnd.uniform(-5, 4) - (7 if n == 6 and m in (12, 1, 2) else 0)
+        ta[f"taMin{n}"], ta[f"taMax{n}"] = round(mean - 5 + sh), round(mean + 5 + sh)
+        wf = rnd.choice(["맑음", "구름많음", "흐림", "흐리고 비" if m not in (12, 1, 2) else "흐리고 눈"])
+        if n <= 7:
+            land[f"wf{n}Am"], land[f"wf{n}Pm"] = wf, wf
+            land[f"rnSt{n}Am"] = land[f"rnSt{n}Pm"] = 70 if "비" in wf or "눈" in wf else rnd.randint(0, 30)
+        else:
+            land[f"wf{n}"], land[f"rnSt{n}"] = wf, 70 if "비" in wf or "눈" in wf else rnd.randint(0, 30)
+    return [ta], [land]
+
+
+def fetch_mid(sido, sgg, lat, lon):
+    """중기예보: 발표일 기준 3~10일 뒤 최고/최저기온·날씨·강수확률. 강수량·적설·풍속은 제공되지 않음."""
+    tmfc = mid_tmfc()
+    land_code, temp = mid_codes(sido, sgg, lat, lon)
+    key = ("mid", land_code, temp["code"], tmfc)
+    hit = CACHE.get(key)
+    if hit and time.time() - hit[0] < 3600:
+        return hit[1]
+    if MOCK:
+        ta, ld = mock_mid(tmfc)
+    else:
+        ta = call_api(MID_TA, "기상청_중기예보 조회서비스", {"numOfRows": 10, "regId": temp["code"], "tmFc": tmfc})
+        ld = call_api(MID_LAND, "기상청_중기예보 조회서비스", {"numOfRows": 10, "regId": land_code, "tmFc": tmfc}) if land_code else []
+    ta, ld = (ta[0] if ta else {}), (ld[0] if ld else {})
+    base = datetime.strptime(tmfc[:8], "%Y%m%d")
+    days = []
+    for n in range(3, 11):
+        if f"taMax{n}" not in ta or ta.get(f"taMax{n}") in ("", None):
+            continue
+        tx, tn = f(ta[f"taMax{n}"]), f(ta[f"taMin{n}"])
+        d = base + timedelta(days=n)
+        wf = " ".join(str(ld.get(k, "")) for k in (f"wf{n}Am", f"wf{n}Pm", f"wf{n}")).strip()
+        pops = [int(f(ld.get(k), -1)) for k in (f"rnSt{n}Am", f"rnSt{n}Pm", f"rnSt{n}")]
+        rh = NORMAL_RH[d.month - 1]
+        days.append({"date": d.strftime("%Y%m%d"), "src": "mid", "tx": tx, "tn": tn,
+                     "thiMax": round(thi(tx, max(30, rh - 15)), 1), "rh": None,
+                     "wind": None, "rain": None, "rainMaxH": None, "snow": None,
+                     "pop": max(pops) if max(pops) >= 0 else None, "wf": wf.split(" ")[-1] if wf else "",
+                     "sky": 4 if "흐" in wf else 3 if "구름" in wf else 1,
+                     "ptype": "비/눈" if "비/눈" in wf or "눈/비" in wf else "눈" if "눈" in wf else "비" if ("비" in wf or "소나기" in wf) else ""})
+    res = {"tmFc": f"{tmfc[:8]} {tmfc[8:10]}:00", "temp": temp, "land": land_code, "days": days}
+    CACHE[key] = (time.time(), res)
+    return res
+
+
+def fetch_range(nx, ny, lat, lon, start, ndays, sido="", sgg=""):
+    today = datetime.now(KST).date()
+    end = start + timedelta(days=ndays - 1)
+    out, info = [], {"nx": nx, "ny": ny, "mock": MOCK}
+    if start < today:
+        o_end = min(end, today - timedelta(days=1))
+        obs, st = fetch_obs(lat, lon, start, o_end)
+        out += obs
+        info["station"] = st
+    if end >= today:
+        fc = fetch_forecast(nx, ny)
+        info["base"] = fc["base"]
+        want = {(start + timedelta(days=i)).strftime("%Y%m%d") for i in range(ndays)}
+        short = [dict(d, src="fcst") for d in fc["days"] if d["date"] in want]
+        out += short
+        have = {d["date"] for d in fc["days"]}
+        if want - have - {d["date"] for d in out}:
+            try:
+                mid = fetch_mid(sido, sgg, lat, lon)
+                info["mid"] = {k: mid[k] for k in ("tmFc", "temp", "land")}
+                out += [d for d in mid["days"] if d["date"] in want and d["date"] not in have]
+            except Exception as e:  # 중기예보 실패해도 단기예보는 보여줌
+                info["midError"] = str(e)
+    info["days"] = sorted(out, key=lambda d: d["date"])
+    info["lastForecast"] = (today + timedelta(days=10)).strftime("%Y%m%d")
+    return info
+
+
+def fetch_forecast(nx, ny):
+    base_date, base_time = base_datetime()
+    key = (nx, ny, base_date + base_time)
+    hit = CACHE.get(key)
+    if hit and time.time() - hit[0] < 1800:
+        return hit[1]
+    if MOCK:
+        items = mock_items(nx, ny, base_date)
+    else:
+        items = call_api(API, "기상청_단기예보 조회서비스", {"numOfRows": 1500, "base_date": base_date,
+                                                          "base_time": base_time, "nx": nx, "ny": ny})
+    result = {"nx": nx, "ny": ny, "base": f"{base_date} {base_time[:2]}:{base_time[2:]}",
+              "mock": MOCK, "days": aggregate(items)}
+    CACHE[key] = (time.time(), result)
+    return result
+
+
+class Handler(SimpleHTTPRequestHandler):
+    def __init__(self, *a, **kw):
+        super().__init__(*a, directory=os.path.join(ROOT, "site"), **kw)
+
+    def do_GET(self):
+        u = urllib.parse.urlparse(self.path)
+        if u.path == "/api/forecast":
+            q = urllib.parse.parse_qs(u.query)
+            try:
+                nx, ny = int(q["nx"][0]), int(q["ny"][0])
+                if not (1 <= nx <= 149 and 1 <= ny <= 253):
+                    raise ValueError
+            except (KeyError, ValueError):
+                return self.send_json(400, {"error": "nx, ny 값이 올바르지 않습니다."})
+            try:
+                return self.send_json(200, fetch_forecast(nx, ny))
+            except Exception as e:  # 화면에 원인을 보여주기 위해 메시지 전달
+                return self.send_json(502, {"error": str(e)})
+        if u.path == "/api/range":
+            q = urllib.parse.parse_qs(u.query)
+            try:
+                nx, ny = int(q["nx"][0]), int(q["ny"][0])
+                lat, lon = float(q["lat"][0]), float(q["lon"][0])
+                start = datetime.strptime(q["start"][0], "%Y%m%d").date()
+                ndays = max(1, min(11, int(q.get("days", ["5"])[0])))
+                sido, sgg = q.get("sido", [""])[0], q.get("sgg", [""])[0]
+                if not (1 <= nx <= 149 and 1 <= ny <= 253 and 32 < lat < 39.5 and 124 < lon < 132):
+                    raise ValueError
+            except (KeyError, ValueError):
+                return self.send_json(400, {"error": "지역 또는 날짜 값이 올바르지 않습니다."})
+            try:
+                return self.send_json(200, fetch_range(nx, ny, lat, lon, start, ndays, sido, sgg))
+            except Exception as e:
+                return self.send_json(502, {"error": str(e)})
+        if u.path in ("/", "/index.html", "/crop.html", "/regions.js") or u.path.startswith("/data/"):
+            return super().do_GET()
+        self.send_error(404)
+
+    def send_json(self, code, obj):
+        body = json.dumps(obj, ensure_ascii=False).encode("utf-8")
+        self.send_response(code)
+        self.send_header("Content-Type", "application/json; charset=utf-8")
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
+    def log_message(self, fmt, *args):
+        pass
+
+
+def self_check():
+    """세 API를 청주 기준으로 한 번씩 불러 결과만 출력 (키 값은 출력하지 않음)."""
+    k = os.environ.get("DATA_GO_KR_KEY", "")
+    print(f".env 인증키: {'있음 (' + str(len(k)) + '자)' if k else '없음 - .env 파일 위치와 DATA_GO_KR_KEY= 줄을 확인하세요'}")
+    if not k:
+        return
+    today = datetime.now(KST).date()
+    tests = [
+        ("단기예보", lambda: f"{len(fetch_forecast(69, 107)['days'])}일치 수신"),
+        ("중기예보", lambda: (lambda m: f"{len(m['days'])}일치 수신 (발표 {m['tmFc']})")(fetch_mid("충청북도", "청주시", 36.6424, 127.489))),
+        ("ASOS 일자료", lambda: (lambda r: f"{len(r[0])}일치 수신 ({r[1]['name']} 관측소)")(
+            fetch_obs(36.6424, 127.489, today - timedelta(days=3), today - timedelta(days=1)))),
+    ]
+    ok = 0
+    for name, fn in tests:
+        try:
+            print(f"[정상] {name}: {fn()}")
+            ok += 1
+        except Exception as e:
+            print(f"[오류] {name}: {e}")
+    print(f"\n{ok}/3 정상." + (" python app.py 로 대시보드를 실행하세요." if ok == 3 else " 오류 문구를 알려주세요."))
+
+
+if __name__ == "__main__":
+    load_env()
+    if "--check" in sys.argv:
+        self_check()
+        sys.exit(0)
+    print(f"축산 기상위험 예보판: http://localhost:{PORT}  ({'예시 데이터' if MOCK else '기상청 실데이터'})")
+    ThreadingHTTPServer(("127.0.0.1", PORT), Handler).serve_forever()
