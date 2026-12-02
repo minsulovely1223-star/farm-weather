@@ -99,6 +99,18 @@ details[open]{padding-bottom:24px}
 .foot{max-width:none;margin:0;background:var(--deep);color:#c5c0b1;font-size:14px;padding-block:48px}
 .stage{font-size:12px;color:var(--body);display:block;font-weight:400}
 @media(max-width:600px){.band{padding-block:40px}.b-deep{padding-block:0}form.pick{padding:16px}.board{grid-template-columns:58px repeat(var(--n),minmax(0,1fr));gap:2px}.cell{min-height:42px;border-radius:6px}.cell .f{display:none}.cell .v{font-size:15px}.board .h{font-size:10px}.board .rl{font-size:12px}td,th{padding:10px 8px;font-size:14px}.pick label{flex:1 1 40%}.pick select,.pick input{min-width:0;width:100%}.btn{flex:1 1 100%}.lead{font-size:17px}details{padding:4px 16px}.mast nav a{padding:8px 12px}}
+.tabs{display:inline-flex;gap:4px;background:var(--soft);border-radius:12px;padding:4px;margin-top:28px}
+.tabs button{font:600 16px Inter,"Noto Sans KR",sans-serif;border:0;background:transparent;color:var(--ink);padding:10px 18px;border-radius:10px;cursor:pointer;min-height:44px}
+.tabs button[aria-pressed=true]{background:var(--ink);color:var(--canvas)}
+.mine{flex:1 1 100%;display:flex;flex-wrap:wrap;gap:6px;align-items:center;border-top:1px solid var(--hair);padding-top:14px;margin-top:2px}
+.mine b{font-size:14px;margin-right:6px}
+.mine button{font:500 15px Inter,"Noto Sans KR",sans-serif;border:1px solid var(--hair);background:var(--canvas);color:var(--ink);padding:7px 14px;border-radius:9999px;cursor:pointer;min-height:38px}
+.mine button[aria-pressed=true]{background:var(--ink);border-color:var(--ink);color:var(--canvas)}
+.mine small{color:var(--body);font-size:13px;margin-left:4px}
+.tally{display:flex;flex-wrap:wrap;gap:8px;margin:16px 0 18px}
+.tally span{border-radius:12px;padding:10px 16px;font-size:15px}.tally b{font-size:22px;margin-right:4px}
+.dt td.rk{color:var(--body);width:3em}
+.go{color:var(--primary);font-weight:600;white-space:nowrap}
 </style></head><body>
 <div class="mast"><span>농장기상</span>&nbsp;위험예보<nav aria-label="대시보드"><a href="index.html">가축</a><a href="crop.html" aria-current="page">농작물</a></nav></div>
 <header class="band b-warm"><div class="wrap">
@@ -114,15 +126,17 @@ details[open]{padding-bottom:24px}
       <option value="">평년</option><option value="heat">폭염</option><option value="cold">저온</option>
       <option value="rain">집중호우</option><option value="snow">폭설</option><option value="typhoon">태풍</option></select></label>
     <button class="btn" type="submit">조회</button>
+    <div class="mine" id="mine"><b>내 품목</b></div>
   </form>
+  <div class="tabs" role="group" aria-label="보기"><button type="button" data-tab="farm" aria-pressed="true">우리 농장</button><button type="button" data-tab="area" aria-pressed="false">지역 현황 (농협)</button></div>
 </div></header>
-<section class="band b-deep"><div class="wrap" style="padding-bottom:8px"><div class="sum" id="sum"></div></div></section>
-<section class="band b-white"><div class="wrap">
+<section class="band b-deep v-farm"><div class="wrap" style="padding-bottom:8px"><div class="sum" id="sum"></div></div></section>
+<section class="band b-white v-farm"><div class="wrap">
   <h2>날짜별 위험</h2>
   <p class="mute">줄을 누르면 아래에 그날 가장 위험한 품목의 상세가 나옵니다.</p>
   <div class="scroll"><table class="dt" id="tbl"></table></div>
 </div></section>
-<section class="band b-soft"><div class="wrap">
+<section class="band b-soft v-farm"><div class="wrap">
   <h2>품목별 위험</h2>
   <p class="mute">숫자는 위험지수(0~100), 품목 아래는 지금 생육단계입니다. 칸을 누르면 원인과 할 일이 나옵니다.</p>
   <div class="main">
@@ -130,7 +144,7 @@ details[open]{padding-bottom:24px}
     <div class="card" id="detail" aria-live="polite"></div>
   </div>
 </div></section>
-<section class="band b-tint"><div class="wrap">
+<section class="band b-tint v-farm"><div class="wrap">
 <details>
   <summary>자세히 보기: 날씨 · 예상 특보 · 재해별 점수 · 계산 방식</summary>
   <div class="sec">
@@ -149,6 +163,12 @@ details[open]{padding-bottom:24px}
     <div class="scroll"><table id="thr"></table></div>
   </div>
 </details>
+</div></section>
+<section class="band b-white v-area" hidden><div class="wrap">
+  <h2 id="areaTitle">시군 위험 현황</h2>
+  <p class="mute" id="areaSub">기준일자부터 고른 기간 동안 가장 높은 위험 순서입니다. 줄을 누르면 그 지역 상세로 이동합니다.</p>
+  <div class="tally" id="tally"></div>
+  <div class="scroll"><table class="dt" id="atbl"></table></div>
 </div></section>
 <footer class="wrap foot band" id="msg"></footer>
 
@@ -205,10 +225,13 @@ const f1=x=>x==null?'–':Number.isInteger(+x)?String(x):(+x).toFixed(1);
 const u=(x,un)=>x==null?'–':f1(x)+un;
 const NA=d=>d.src==='mid';
 const WD='일월화수목금토',$=id=>document.getElementById(id);
+let MY=[];try{MY=JSON.parse(localStorage.getItem('myCrop'))||[]}catch(e){}
+let TAB='farm';
 let D=[],R=[],sel=null,req=0,place='',CL=CR;
 const inM=(rule,m)=>rule&&rule[0].includes(m);
 function scoreAll(){
- CL=CR.filter(c=>!c.area||c.area.includes($('sido').value));
+ const inArea=CR.filter(c=>!c.area||c.area.includes($('sido').value)),mine=inArea.filter(c=>MY.includes(c.n));
+ CL=MY.length&&mine.length?mine:inArea;
  R=CL.map(c=>{let dry=0;return D.map(d=>{
   const m=d.m,lr=c.low.find(r=>r[0].includes(m));
   const isDry=d.rain==null?(d.ptype===''&&(d.pop??0)<40):d.rain<1;dry=isDry?dry+1:0;
@@ -331,7 +354,7 @@ async function load(){
   D=prepApi(days);sel=null;render();
   msg(`출처: 기상청 단기·중기예보 · ${STATIC.updatedText} 갱신 (3시간마다 자동)`+(j.midError?' · 중기예보 일부 오류':'')+(D.length<nd?` · ${D.length}일치만 있음`:''));return}
  if(!live){place+=' · 예시 날씨';D=simulate(r,start,$('scen').value,nd,2);sel=null;render();
-  msg('예시 화면입니다(가상 날씨). 실제 기상청 예보는 내 컴퓨터에서 python app.py 를 실행하고 http://localhost:8000 에서 봅니다.');return}
+  msg('예시 화면입니다(가상 날씨). 실제 기상청 예보는 https://minsulovely1223-star.github.io/farm-weather/ 에서 봅니다.');return}
  msg('불러오는 중…');
  let res,j;
  try{res=await fetch(`/api/range?nx=${g.nx}&ny=${g.ny}&lat=${r[1]}&lon=${r[2]}&start=${ymd(start)}&days=${nd}&sido=${encodeURIComponent($('sido').value)}&sgg=${encodeURIComponent(r[0])}`);j=await res.json()}catch(e){if(my===req)msg(location.port!=='8000'?`지금 주소(${location.host})가 아닌 http://localhost:8000 에서 열어야 합니다. python app.py 를 실행한 뒤 그 주소로 여세요.`:'서버가 꺼져 있습니다. python app.py 를 실행한 까만 창을 닫지 말고 켜 두세요.',true);return}
@@ -346,6 +369,46 @@ async function load(){
  if(D.length<nd)parts.push(`${D.length}일치만 있음 (예보는 10일 뒤까지)`);
  msg((j.mock?'[예시 데이터 모드] ':'')+'출처: 기상청 '+parts.join(' · '));
 }
+// ① 내 농장: 고른 가축·품목만 보기 (이 기기에 저장)
+function drawMine(){$('mine').innerHTML=`<b>내 품목</b><button type="button" data-n="" aria-pressed="${!MY.length}">전체</button>`+CR.map(x=>`<button type="button" data-n="${esc(x.n)}" aria-pressed="${MY.includes(x.n)}">${esc(x.n)}</button>`).join('')+`<small>${MY.length?'고른 품목만 보여줍니다 · 이 기기에 저장됨':'눌러서 내 품목만 골라 보세요'}</small>`}
+$('mine').addEventListener('click',ev=>{const b=ev.target.closest('button[data-n]');if(!b)return;const n=b.dataset.n;
+ MY=!n?[]:MY.includes(n)?MY.filter(x=>x!==n):[...MY,n];try{localStorage.setItem('myCrop',JSON.stringify(MY))}catch(e){}
+ drawMine();sel=null;if(TAB==='area')loadArea();else if(D.length)render()});
+// ② 지역 현황 (농협 직원용): 도 안의 모든 시군구를 위험 순으로
+function setTab(t){TAB=t;document.querySelectorAll('.tabs button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.tab===t));
+ document.querySelectorAll('.v-farm').forEach(e=>e.hidden=t!=='farm');document.querySelectorAll('.v-area').forEach(e=>e.hidden=t!=='area');
+ t==='area'?loadArea():load()}
+document.querySelector('.tabs').addEventListener('click',ev=>{const b=ev.target.closest('button[data-tab]');if(b)setTab(b.dataset.tab)});
+const refresh=()=>TAB==='area'?loadArea():load();
+async function daysFor(sido,r,start,nd){
+ if(STATIC){const res=await fetch(`data/${encodeURIComponent(sido)}/${encodeURIComponent(r[0])}.json?v=${STATIC.updated}`);if(!res.ok)throw 0;const j=await res.json();return prepApi(j.days.filter(d=>d.date>=ymd(start)).slice(0,nd))}
+ if(live){const g=toGrid(r[1],r[2]);const res=await fetch(`/api/range?nx=${g.nx}&ny=${g.ny}&lat=${r[1]}&lon=${r[2]}&start=${ymd(start)}&days=${nd}&sido=${encodeURIComponent(sido)}&sgg=${encodeURIComponent(r[0])}`);const j=await res.json();if(!res.ok)throw 0;return prepApi(j.days)}
+ return simulate(r,start,$('scen').value,nd,2)}
+let areaReq=0;
+async function loadArea(){
+ const my=++areaReq,sido=$('sido').value,list=REGIONS[sido],nd=+$('ndays').value;
+ const t0=kstToday(),mx=new Date(t0);mx.setDate(t0.getDate()+10);let start=$('start').value?new Date($('start').value+'T00:00:00'):t0;if(start<t0)start=t0;if(start>mx)start=mx;$('start').value=iso(start);
+ $('areaTitle').textContent=`${sido} 시군 위험 현황`;$('atbl').innerHTML='';$('tally').innerHTML='<span class="c0">불러오는 중… (시군 '+list.length+'곳)</span>';
+ const got=await Promise.all(list.map(r=>daysFor(sido,r,start,nd).then(d=>[r,d]).catch(()=>[r,null])));
+ if(my!==areaReq)return;
+ const keep={D,R,sel,SP:typeof SP!=='undefined'?SP:null,MY};const rows=[];
+ for(const [r,days] of got){if(!days||!days.length){rows.push({n:r[0],none:true});continue}
+  D=days;scoreAll();let b=[0,0];R.forEach((x,i)=>x.forEach((e,j)=>{const c=R[b[0]][b[1]];if(e.total>c.total||(e.total===c.total&&e.raw>c.raw))b=[i,j]}));
+  const e=R[b[0]][b[1]],d=D[b[1]],L=CL;
+  const who=R.map((x,i)=>[i,x[b[1]].total,x[b[1]].raw]).filter(x=>x[1]>=50).sort((a,c)=>c[1]-a[1]||c[2]-a[2]).slice(0,3).map(x=>L[x[0]].n);
+  const bad=D.filter((_,j)=>R.some(x=>x[j].total>=50)).length;
+  rows.push({n:r[0],t:e.total,l:lv(e.total),raw:e.raw,when:`${d.m}/${d.dd}(${d.w})`,why:HN[e.top],who:who.length?who:(e.total>=25?[L[b[0]].n]:[]),bad})}
+ D=keep.D;R=keep.R;sel=keep.sel;
+ rows.sort((a,c)=>(c.t??-1)-(a.t??-1)||(c.raw??0)-(a.raw??0));
+ const cnt=[0,0,0,0];rows.forEach(x=>{if(!x.none)cnt[x.l]++});
+ $('tally').innerHTML=[3,2,1,0].map(l=>`<span class="c${l}"><b>${cnt[l]}</b>곳 ${LV[l]}</span>`).join('');
+ $('areaSub').textContent=`기준일자 ${start.getMonth()+1}/${start.getDate()}부터 ${nd}일 동안 가장 높은 위험 순서${MY.length?` · 내 품목(${MY.join(', ')})만 반영`:''}. 줄을 누르면 그 지역 상세로 이동합니다.`;
+ $('atbl').innerHTML='<thead><tr><th>순위</th><th>시군구</th><th>최고 위험</th><th>언제</th><th>원인</th><th>위험한 품목</th><th>경계 이상 일수</th><th></th></tr></thead><tbody>'+
+  rows.map((x,k)=>x.none?`<tr><td class="rk">–</td><td><b>${esc(x.n)}</b></td><td colspan="6" class="mute">예보 없음</td></tr>`:
+  `<tr data-sgg="${esc(x.n)}"><td class="rk">${k+1}</td><td><b>${esc(x.n)}</b></td><td><span class="badge c${x.l}">${LV[x.l]}</span> <span class="num">${x.t}</span></td><td>${x.l?x.when:'–'}</td><td>${x.l?x.why:'–'}</td><td>${x.who.join(', ')||'–'}</td><td class="num">${x.bad?x.bad+'일':'–'}</td><td class="go">보기 →</td></tr>`).join('')+'</tbody>';
+}
+$('atbl').addEventListener('click',ev=>{const t=ev.target.closest('tr[data-sgg]');if(!t)return;$('sgg').value=t.dataset.sgg;setTab('farm');window.scrollTo({top:0,behavior:'smooth'})});
+drawMine();
 {
  let saved=null;try{saved=JSON.parse(localStorage.getItem('farmRegion'))}catch(e){}
  if(!saved||!REGIONS[saved[0]])saved=['충청북도','청주시'];
@@ -354,9 +417,10 @@ async function load(){
  fillSgg(saved[1]);
  const t=kstToday(),mx=new Date(t);mx.setDate(t.getDate()+10);
  $('start').value=iso(t);$('start').min=iso(t);$('start').max=iso(mx);
-  $('sido').addEventListener('change',()=>{fillSgg();load()});
- for(const id of ['sgg','start','scen','ndays'])$(id).addEventListener('change',load);
- $('pick').addEventListener('submit',e=>{e.preventDefault();load()});
+  $('sido').addEventListener('change',()=>{fillSgg();refresh()});
+ for(const id of ['start','scen','ndays'])$(id).addEventListener('change',refresh);
+ $('sgg').addEventListener('change',load);
+ $('pick').addEventListener('submit',e=>{e.preventDefault();refresh()});
  (async()=>{
   if(!live&&location.protocol.startsWith('http')){try{const r=await fetch('data/meta.json',{cache:'no-store'});if(r.ok)STATIC=await r.json()}catch(e){}}
   if(!live&&!STATIC)$('scenL').hidden=false;
