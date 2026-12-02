@@ -29,7 +29,7 @@ jobs:
           python-version: "3.12"
       - name: 전국 시군구 예보 만들기
         env:
-          DATA_GO_KR_KEY: ${{ secrets.DATA_GO_KR_KEY }}
+          DATA_GO_KR_KEY: ${{ secrets.DATA_GO_KR_KEY || vars.DATA_GO_KR_KEY }}
         run: python build_data.py
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3

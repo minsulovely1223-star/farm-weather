@@ -148,7 +148,7 @@ def mock_items(nx, ny, base_date):
 
 
 def call_api(url, service_name, params):
-    service_key = os.environ.get("DATA_GO_KR_KEY", "")
+    service_key = os.environ.get("DATA_GO_KR_KEY", "").strip().strip('"').strip("'")
     if not service_key:
         raise RuntimeError(".env 파일에 DATA_GO_KR_KEY 가 없습니다. README 를 참고하세요.")
     service_key = urllib.parse.unquote(service_key)  # Encoding/Decoding 키 모두 허용

@@ -73,7 +73,8 @@ def build_one(sido, sgg, lat, lon):
 def main():
     app.load_env()
     if not app.MOCK and not os.environ.get("DATA_GO_KR_KEY"):
-        sys.exit("DATA_GO_KR_KEY 가 없습니다. GitHub 저장소 Settings > Secrets 에 등록하세요.")
+        sys.exit("DATA_GO_KR_KEY 가 없습니다. 저장소 Settings > Secrets and variables > Actions > "
+                 "Repository secrets 에 이름 DATA_GO_KR_KEY 로 인증키를 등록한 뒤 다시 실행하세요.")
     regions = [(s, g[0], g[1], g[2]) for s, lst in load_regions().items() for g in lst]
     ok, fail = 0, []
     with ThreadPoolExecutor(max_workers=6) as ex:
