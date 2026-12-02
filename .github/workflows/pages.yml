@@ -8,7 +8,7 @@ on:
     branches: [main]
 
 permissions:
-  contents: read
+  contents: write   # 60일 자동 중지 방지용 빈 기록
   pages: write
   id-token: write
 
@@ -24,6 +24,17 @@ jobs:
       url: ${{ steps.deploy.outputs.page_url }}
     steps:
       - uses: actions/checkout@v4
+      - name: 60일 자동 중지 방지 (50일마다 빈 기록 남김)
+        if: github.event_name == 'schedule'
+        run: |
+          days=$(( ( $(date +%s) - $(git log -1 --format=%ct) ) / 86400 ))
+          echo "마지막 변경 후 ${days}일"
+          if [ "$days" -ge 50 ]; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git commit --allow-empty -m "자동 갱신 유지"
+            git push
+          fi
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
