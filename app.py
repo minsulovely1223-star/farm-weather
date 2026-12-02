@@ -245,17 +245,30 @@ def mock_mid(tmfc):
 
 def fetch_mid(sido, sgg, lat, lon):
     """중기예보: 발표일 기준 3~10일 뒤 최고/최저기온·날씨·강수확률. 강수량·적설·풍속은 제공되지 않음."""
-    tmfc = mid_tmfc()
     land_code, temp = mid_codes(sido, sgg, lat, lon)
+    if not MOCK:  # 최신 발표분이 아직 없으면 12시간씩 앞의 발표분을 찾음
+        for back in range(4):
+            tmfc = (datetime.strptime(mid_tmfc(), "%Y%m%d%H%M") - timedelta(hours=12 * back)).strftime("%Y%m%d%H%M")
+            key = ("mid", land_code, temp["code"], tmfc)
+            if key in CACHE and time.time() - CACHE[key][0] < 3600:
+                return CACHE[key][1]
+            ta = call_api(MID_TA, "기상청_중기예보 조회서비스", {"numOfRows": 10, "regId": temp["code"], "tmFc": tmfc})
+            if ta:
+                break
+        else:
+            raise RuntimeError("중기예보 자료 없음 (최근 2일 발표분)")
+        ld = call_api(MID_LAND, "기상청_중기예보 조회서비스", {"numOfRows": 10, "regId": land_code, "tmFc": tmfc}) if land_code else []
+        return _mid_result(tmfc, temp, land_code, ta, ld, key)
+    tmfc = mid_tmfc()
     key = ("mid", land_code, temp["code"], tmfc)
     hit = CACHE.get(key)
     if hit and time.time() - hit[0] < 3600:
         return hit[1]
-    if MOCK:
-        ta, ld = mock_mid(tmfc)
-    else:
-        ta = call_api(MID_TA, "기상청_중기예보 조회서비스", {"numOfRows": 10, "regId": temp["code"], "tmFc": tmfc})
-        ld = call_api(MID_LAND, "기상청_중기예보 조회서비스", {"numOfRows": 10, "regId": land_code, "tmFc": tmfc}) if land_code else []
+    ta, ld = mock_mid(tmfc)
+    return _mid_result(tmfc, temp, land_code, ta, ld, key)
+
+
+def _mid_result(tmfc, temp, land_code, ta, ld, key):
     ta, ld = (ta[0] if ta else {}), (ld[0] if ld else {})
     base = datetime.strptime(tmfc[:8], "%Y%m%d")
     days = []

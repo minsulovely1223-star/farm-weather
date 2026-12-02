@@ -110,31 +110,6 @@ def main():
             print(f"  {x['date']} {x['src']:4} 최고 {x['tx']} 최저 {x['tn']} 강수 {x.get('rain')} 적설 {x.get('snow')} 풍속 {x.get('wind')} 확률 {x.get('pop')} {x.get('ptype')}")
     except Exception as e:
         print("표본 요약 실패:", e)
-    if not app.MOCK:  # 중기예보 원본 응답 점검 (키 값은 출력하지 않음)
-        import urllib.parse, urllib.request
-        from datetime import timedelta
-        key = urllib.parse.unquote(os.environ["DATA_GO_KR_KEY"].strip())
-        now = datetime.now(app.KST)
-        y = (now - timedelta(days=1)).strftime("%Y%m%d")
-        t = now.strftime("%Y%m%d")
-        for svc in ("getMidTa", "getMidLandFcst"):
-            for reg in (("11C10301", "11B10101") if svc == "getMidTa" else ("11C10000", "11B00000")):
-                for tm in (t + "0600", y + "1800", y + "0600"):
-                    q = urllib.parse.urlencode({"serviceKey": key, "pageNo": 1, "numOfRows": 10, "dataType": "JSON", "regId": reg, "tmFc": tm})
-                    try:
-                        raw = urllib.request.urlopen(f"https://apis.data.go.kr/1360000/MidFcstInfoService/{svc}?{q}", timeout=20).read().decode("utf-8")
-                        try:
-                            js = json.loads(raw)
-                            h = js["response"]["header"]
-                            body = js["response"].get("body", {})
-                            print(f"점검 {svc} {reg} {tm}: {h['resultCode']} {h['resultMsg']} total={body.get('totalCount')}")
-                            if h["resultCode"] == "00":
-                                it = body["items"]["item"][0]
-                                print("    키:", ", ".join(list(it.keys())[:12]))
-                        except Exception:
-                            print(f"점검 {svc} {reg} {tm}: JSON 아님 → {raw[:160]!r}")
-                    except Exception as e:
-                        print(f"점검 {svc} {reg} {tm}: 요청 실패 {e}")
 
 
 if __name__ == "__main__":
