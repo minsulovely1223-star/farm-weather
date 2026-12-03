@@ -173,8 +173,19 @@ h1.withsig{display:flex;flex-wrap:wrap;align-items:center;gap:14px 18px}
  .dt.pt .hm{display:none}.dt.pt .badge{padding:2px 7px;font-size:12px}
  .dt.pt tr.tgt td{background:var(--soft);font-weight:700}.dt.pt tr.tgt td:first-child{box-shadow:inset 3px 0 0 var(--primary)}
 }
+.tabs button{white-space:nowrap}
+@media(max-width:600px){.tabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));width:100%}.tabs button{padding:10px 4px;font-size:15px}}
+body.bigtext{zoom:1.2}
+.bigbtn{font:600 15px Inter,"Noto Sans KR",sans-serif;border:1px solid var(--hair);background:var(--canvas);color:var(--ink);border-radius:12px;padding:6px 12px;min-height:44px;cursor:pointer;margin-left:4px}
+.bigbtn[aria-pressed=true]{background:var(--ink);color:var(--canvas)}
+.why{margin-top:8px;font-size:15px;color:#c5c0b1}
+.findbox input{font:400 16px Inter,"Noto Sans KR",sans-serif;border:1px solid var(--field);border-radius:9999px;padding:8px 14px;min-height:44px;background:var(--canvas);color:var(--ink);width:11em}
+.chosen{background:var(--ink)!important;color:var(--canvas)!important}
+.mast{white-space:nowrap}.mast .bsub{font-weight:inherit}
+@media(max-width:600px){.mast .bsub{display:none}.mast nav a{padding:8px 10px}.bigbtn{padding:6px 9px;margin-left:2px}}
+@media(max-width:600px){h1{font-size:30px}h1.withsig{gap:10px 12px}}
 </style></head><body>
-<div class="mast"><span>농장날씨</span>&nbsp;위험지수<nav aria-label="대시보드"><a href="index.html" aria-current="page">가축</a><a href="crop.html">농작물</a></nav></div>
+<div class="mast"><span>농장날씨</span><b class="bsub">&nbsp;위험지수</b><nav aria-label="대시보드"><a href="index.html" aria-current="page">가축</a><a href="crop.html">농작물</a><button type="button" class="bigbtn" id="bigbtn" aria-pressed="false">큰 글씨</button></nav></div>
 <header class="band b-warm"><div class="wrap">
   <h1 class="withsig"><span class="sig" aria-hidden="true"><i style="--c:#2e9e5b"></i><i style="--c:#f5c542"></i><i style="--c:#ff8a1f"></i><i style="--c:#e0301e"></i></span>축사 기상 신호등</h1>
   <div class="rule"></div>
@@ -282,7 +293,7 @@ const NA=d=>d.src==='mid';
 const WD='일월화수목금토',$=id=>document.getElementById(id);
 let MY=[];try{MY=JSON.parse(localStorage.getItem('myLive'))||[]}catch(e){}
 let TAB='area'; // 처음 열면 지역 현황부터, 이후엔 마지막 탭 기억
-try{const t=localStorage.getItem('farmTab');if(t==='farm'||t==='area'||t==='past')TAB=t}catch(e){}
+try{const t=localStorage.getItem('farmTab_live');if(t==='farm'||t==='area'||t==='past')TAB=t}catch(e){}
 let REF=null,D=[],R=[],sel=null,mode='app',sc=1,req=0,place='';
 
 // 하루 요약 → 재해별 점수
@@ -321,9 +332,12 @@ function wx(d){if(d.ptype==='눈')return['snow','눈'];if(d.ptype)return['rain',
 function cellBtn(score,lab,key,selKey){const l=lv(score),[ci,cj,ch]=key.split(','),cn=(SP[+ci]||{}).n||'',cd=D[+cj]||{};return `<button class="cell c${l}${selKey===key?' sel':''}" data-c="${key}" aria-label="${esc(cn)} ${cd.m}월 ${cd.dd}일 ${ch?HN[ch]+' ':''}${score}점 ${LV[l]}${lab&&!ch?' '+esc(lab):''}"><span class="v">${score}</span><span class="f">${esc(lab)}</span></button>`}
 
 const DEPLOYED=/github\.io$/.test(location.hostname);
-function todayLine(){if(!D.length)return '';let mi=0;R.forEach((r,i)=>{const c=R[mi][0];if(r[0].total>c.total||(r[0].total===c.total&&r[0].raw>c.raw))mi=i});const e=R[mi][0],l=lv(e.total),d=D[0],t=kstToday(),isT=d.m===t.getMonth()+1&&d.dd===t.getDate();
- return `<div class="today">${isT?'오늘':'기준일'} ${d.m}/${d.dd}: <span class="badge c${l}">${LV[l]}</span>${l?`${HN[e.top]} · ${esc(SP[mi].n)}`:'평소 관리'}</div>`}
-function mineNote(){if(!MY.length)return '';const have=SP.map(x=>x.n),eff=MY.filter(n=>have.includes(n));return eff.length?` · 내 가축(${eff.join(', ')})만 반영`:` · 고른 가축이(가) 이 지역에 없어 전체 표시`}
+function dayLine(k,lab){let mi=0;R.forEach((r,i)=>{const c=R[mi][k];if(r[k].total>c.total||(r[k].total===c.total&&r[k].raw>c.raw))mi=i});const e=R[mi][k],l=lv(e.total),d=D[k];
+ return `<div class="today">${lab} ${d.m}/${d.dd}: <span class="badge c${l}">${LV[l]}</span>${l?`${HN[e.top]} · ${esc(SP[mi].n)}`:'평소 관리'}</div>`}
+function todayLine(){if(!D.length)return '';const t=kstToday(),d=D[0],isT=d.m===t.getMonth()+1&&d.dd===t.getDate();return dayLine(0,isT?'오늘':'기준일')+(D.length>1?dayLine(1,isT?'내일':'다음 날'):'')}
+function whyLine(e,d){if(!e||e.total<25)return '';const k=e.top,v={heat:`최고 ${f1(d.tx)}°`+(d.thiMax&&1?` · 더위지수 ${f1(d.thiMax)}`:''),cold:`최저 ${f1(d.tn)}°`,low:`최저 ${f1(d.tn)}°`,rain:`비 ${u(d.rain,'mm')}`,snow:`눈 ${u(d.snow,'cm')}`,wind:`바람 ${u(d.wind,'m/s')}`,dry:`비 없는 날 ${e.dry||'?'}일째`}[k]||'';
+ return `<div class="why">근거: ${HN[k]} ${e.s[k]}점 · ${d.m}/${d.dd} ${v} 예상${e.lowWhy?` (${esc(e.lowWhy)})`:''}</div>`}
+function mineNote(){if(!MY.length)return '';const have=SP.map(x=>x.n),eff=MY.filter(n=>have.includes(n));return eff.length?` · 내 가축(${eff.join(', ')})만 반영`:` · 고른 가축이 없어 전체 표시`}
 function clampStart(){const t0=kstToday(),mx=new Date(t0);mx.setDate(t0.getDate()+10);let st=$('start').value?new Date($('start').value+'T00:00:00'):t0,note='';
  if(st<t0||st>mx){note=` · 고른 날짜가 예보 범위(${t0.getMonth()+1}/${t0.getDate()}~${mx.getMonth()+1}/${mx.getDate()}) 밖이라 ${(st<t0?t0:mx).getMonth()+1}/${(st<t0?t0:mx).getDate()}로 바꿨습니다`;st=st<t0?t0:mx}
  $('start').value=iso(st);if(note){clampMsg=note;clampedTo=iso(st)}else if(iso(st)!==clampedTo)clampMsg='';return {start:st,note:clampMsg}}
@@ -332,7 +346,7 @@ function render(){
  scoreAll();
  const n=D.length;document.documentElement.style.setProperty('--n',n);
  const head='<div></div>'+D.map(d=>`<div class="h"><b>${d.w}</b>${d.m}/${d.dd}</div>`).join('');
- let b=[0,0];R.forEach((r,i)=>r.forEach((e,j)=>{const c=R[b[0]][b[1]];if(e.total>c.total||(e.total===c.total&&e.raw>c.raw))b=[i,j]}));
+ let b=[0,0];R.forEach((r,i)=>r.forEach((e,j)=>{const c=R[b[0]][b[1]],le=lv(e.total),lc=lv(c.total);if(le>lc||(le===lc&&(j<b[1]||(j===b[1]&&(e.total>c.total||(e.total===c.total&&e.raw>c.raw))))))b=[i,j]}));
  if(!sel)sel=b;
  const bE=R[b[0]][b[1]],bD=D[b[1]],selKey=sel.join(','),W=D.map(warns);
  const bl=lv(bE.total),wk=d=>`${d.m}월 ${d.dd}일(${d.w})`;
@@ -340,7 +354,7 @@ function render(){
  $('sum').innerHTML=`<div><div class="sigbox" role="img" aria-label="기상 신호등: ${LV[bl]}">${["#2e9e5b", "#f5c542", "#ff8a1f", "#e0301e"].map((c,i)=>`<span class="${i===bl?'on':''}"><i class="${i===bl?'on':''}" style="--c:${c}"></i>${LV[i]}</span>`).join('')}</div><div class="where">${esc(place)} · 기준일자 ${D[0].m}/${D[0].dd}부터 ${n}일</div>
   <div class="big">${bl>=1?`${wk(bD)} ${HN[bE.top]}`:'큰 위험 없음'}</div>
   <div class="who"><span class="lvl c${bl}">${LV[bl]}</span>&nbsp; ${bl>=2?`특히 위험: ${(who.length?who:[SP[b[0]].n]).join(', ')}`:bl===1?`${SP[b[0]].n} 등 주의 관리`:'평소처럼 관리하면 됩니다'}</div>
-  ${todayLine()}</div>
+  ${whyLine(bE,bD)}${todayLine()}</div>
   <div class="side"><h3>${bl>=1&&b[1]>0?`미리 할 일 (${wk(bD)} 대비)`:'지금 할 일'}</h3><ul>${(bl>=1?actL(SP[b[0]],bE.top).slice(0,3):['환기·음수·사료 상태 매일 점검']).map(a=>`<li>${a}</li>`).join('')}</ul></div>`;
  $('tbl').innerHTML='<thead><tr><th>날짜</th><th>날씨</th><th>최고 / 최저</th><th>위험</th><th>원인</th><th>가장 위험한 가축</th></tr></thead><tbody>'+D.map((d,j)=>{
   let mi=0;R.forEach((r,i)=>{const c=R[mi][j];if(r[j].total>c.total||(r[j].total===c.total&&r[j].raw>c.raw))mi=i});const e=R[mi][j],l=lv(e.total);
@@ -365,9 +379,9 @@ function detail(){
  <ul class="act">${(e.s[k]>=25?actL(sp,k):['환기·음수·사료 상태 일상 점검']).map(a=>`<li>${a}</li>`).join('')}</ul>
  <p class="small mute" style="margin-top:12px">${NA(d)?'중기예보 날짜는 폭염·한파만 점수화합니다 (강수량·적설·풍속 미제공, 습도 예보가 없어 더위지수는 평년 습도로 계산). ':''}${l>=2?'피해가 나면 폐사축과 현장 사진을 남기고 가입한 보험사에 바로 신고하세요.':'같은 단계가 여러 날 이어지면 피해 위험이 커집니다.'}</p>`;
 }
-function onCell(ev){const c=ev.target.closest('.cell');if(!c)return;const p=c.dataset.c.split(',');sel=[+p[0],+p[1]].concat(p[2]?[p[2]]:[]);render()}
+function onCell(ev){const c=ev.target.closest('.cell');if(!c)return;const p=c.dataset.c.split(',');sel=[+p[0],+p[1]].concat(p[2]?[p[2]]:[]);render();const fc=document.querySelector(`#${ev.currentTarget.id} [data-c="${c.dataset.c}"]`);if(fc)fc.focus({preventScroll:true})}
 $('hz').addEventListener('click',onCell);$('sp').addEventListener('click',onCell);
-$('tbl').addEventListener('click',ev=>{const t=ev.target.closest('tr[data-j]');if(!t)return;sel=[+t.dataset.i,+t.dataset.j];render();$('detail').scrollIntoView({behavior:'smooth',block:'nearest'})});
+$('tbl').addEventListener('click',ev=>{const t=ev.target.closest('tr[data-j]');if(!t)return;sel=[+t.dataset.i,+t.dataset.j];render();const fb=document.querySelector(`#tbl tr[data-j="${t.dataset.j}"] .rowbtn`);if(fb)fb.focus({preventScroll:true});$('detail').scrollIntoView({behavior:'smooth',block:'nearest'})});
 $('legend').innerHTML=['관심 0~24','주의 25~49','경계 50~74','심각 75~100'].map((l,i)=>`<span><i class="c${i}"></i>${l}</span>`).join('');
 $('thr').innerHTML='<thead><tr><th>가축</th><th>폭염 지표</th><th>주의</th><th>경계</th><th>심각</th><th>한파 주의/경계/심각</th><th>폭우·폭설·강풍 가중치</th></tr></thead><tbody>'+
  SP_ALL.map(s=>`<tr><td>${s.n}</td><td>${s.hk==='thi'?'일 최고 THI':'최고기온 °C'}</td>${s.h.slice(0,3).map(v=>`<td>${v}</td>`).join('')}<td>${s.c.slice(0,3).join(' / ')}°C</td><td>${s.w.rain} · ${s.w.snow} · ${s.w.wind}</td></tr>`).join('')+
@@ -433,15 +447,16 @@ async function load(){
 function drawMine(){$('mine').innerHTML=`<b>내 가축</b><button type="button" data-n="" aria-pressed="${!MY.length}">전체</button>`+SP_ALL.map(x=>`<button type="button" data-n="${esc(x.n)}" aria-pressed="${MY.includes(x.n)}">${esc(x.n)}</button>`).join('')+`<small>${MY.length?'고른 가축만 보여줍니다 · 이 기기에 저장됨':'눌러서 내 가축만 골라 보세요'}</small>`}
 $('mine').addEventListener('click',ev=>{const b=ev.target.closest('button[data-n]');if(!b)return;const n=b.dataset.n;
  MY=!n?[]:MY.includes(n)?MY.filter(x=>x!==n):[...MY,n];if(MY.length>=SP_ALL.length)MY=[];try{localStorage.setItem('myLive',JSON.stringify(MY))}catch(e){}
- drawMine();updPick();sel=null;if(TAB==='area')loadArea();else if(D.length)render()});
+ drawMine();updPick();sel=null;if(TAB==='area')loadArea();else if(TAB==='past')loadPast();else if(D.length)render()});
 // ② 지역 현황 (농협 직원용): 도 안의 모든 시군구를 위험 순으로
-function setTab(t){TAB=t;try{localStorage.setItem('farmTab',t)}catch(e){}document.querySelectorAll('.tabs button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.tab===t));
+function setTab(t){TAB=t;if(!window.LEAD0)window.LEAD0=document.querySelector('header .lead').textContent;document.querySelector('header .lead').textContent=t==='past'?'피해가 난 날의 실제 관측 날씨와 그날의 위험 단계를 확인합니다.':LEAD0;try{localStorage.setItem('farmTab_live',t)}catch(e){}document.querySelectorAll('.tabs button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.tab===t));
  for(const v of ['farm','area','past'])document.querySelectorAll('.v-'+v).forEach(e=>e.hidden=t!==v);$('start').closest('label').hidden=t==='past';
- t==='area'?loadArea():t==='past'?loadPast():load()}
+ updPick();t==='area'?loadArea():t==='past'?loadPast():load()}
 document.querySelector('.tabs').addEventListener('click',ev=>{const b=ev.target.closest('button[data-tab]');if(b)setTab(b.dataset.tab)});
+{let big=false;try{big=localStorage.getItem('farmBig')==='1'}catch(e){}const ap=v=>{document.body.classList.toggle('bigtext',v);$('bigbtn').setAttribute('aria-pressed',v)};ap(big);$('bigbtn').onclick=()=>{big=!big;ap(big);try{localStorage.setItem('farmBig',big?'1':'0')}catch(e){}}}
 const refresh=()=>{updPick();return TAB==='area'?loadArea():TAB==='past'?loadPast():load()};
 // ③ 피해일 조회: 가까운 관측소의 실제 관측값(최근 1년) + 그날 위험 단계
-let OBSMAP=null,pastReq=0;
+let OBSMAP=null,pastReq=0,PNOTE='',PNOTE_TO='';
 const ago=n=>{const d=kstToday();d.setDate(d.getDate()-n);return d};
 async function obsDays(sido,r,from,to){
  if(STATIC){if(!OBSMAP){const m=await fetch(`data/obs-map.json?v=${STATIC.updated}`);if(!m.ok)throw new Error('관측 자료 목록 없음');OBSMAP=await m.json()}
@@ -453,25 +468,25 @@ async function obsDays(sido,r,from,to){
  const n=Math.round((to-from)/864e5)+1;return {st:{name:'예시',id:'-',km:0},days:simulate(r,from,'',n,99).map((d,i)=>{const t=new Date(from);t.setDate(from.getDate()+i);return {...d,date:ymd(t)}})}}
 async function loadPast(){
  const my=++pastReq,sido=$('sido').value,list=REGIONS[sido],r=list.find(x=>x[0]===$('sgg').value)||list[0];
- const mn=ago(365),mx=ago(1);let pd=$('pday').value?new Date($('pday').value+'T00:00:00'):mx;if(pd<mn)pd=mn;if(pd>mx)pd=mx;$('pday').value=iso(pd);
+ const mn=ago(365),mx=ago(1);let pd=$('pday').value?new Date($('pday').value+'T00:00:00'):mx;if(pd<mn||pd>mx){const to2=pd<mn?mn:mx;PNOTE=`고른 날짜가 조회 가능 기간(최근 1년, 어제까지) 밖이라 ${to2.getFullYear()}.${to2.getMonth()+1}.${to2.getDate()}로 바꿨습니다.`;PNOTE_TO=iso(to2);pd=to2}else if(iso(pd)!==PNOTE_TO)PNOTE='';const pnote=PNOTE;$('pday').value=iso(pd);updPick();
  const from=new Date(pd);from.setDate(pd.getDate()-3);if(from<mn)from.setTime(mn.getTime());const to=new Date(pd);to.setDate(pd.getDate()+3);if(to>mx)to.setTime(mx.getTime());
  if(DEPLOYED&&!live&&!STATIC){$('psum').innerHTML='<div class="err">관측 자료를 불러오지 못했습니다. 잠시 뒤 새로고침해 주세요.</div>';$('ptbl').innerHTML='';return}
  $('psum').innerHTML='<p class="mute">불러오는 중…</p>';$('ptbl').innerHTML='';
- let got;try{got=await obsDays(sido,r,from,to)}catch(e){if(my===pastReq){$('psum').innerHTML=`<div class="err">관측 자료를 가져오지 못했습니다: ${esc(e.message||e)}</div>`}return}
+ let got;try{got=await obsDays(sido,r,from,to)}catch(e){if(my===pastReq){$('psum').innerHTML=`<div class="err">이 지역 관측소 자료를 불러오지 못했습니다(${esc(e.message||e)}). 다른 날짜를 골라 보거나, 기상청 기상자료개방포털(https://data.kma.go.kr)에서 "종관기상관측(ASOS) 일자료"로 직접 확인할 수 있습니다.</div>`}return}
  if(my!==pastReq)return;
  if(!got.days.length){$('psum').innerHTML='<div class="err">이 날짜의 관측 자료가 없습니다. 다른 날짜를 골라 보세요.</div>';return}
  const keep={D,R,sel};D=STATIC||live?prepApi(got.days):got.days;scoreAll();
- const jt=Math.max(0,D.findIndex(d=>d.m===pd.getMonth()+1&&d.dd===pd.getDate())),d=D[jt];
- let mi=0;R.forEach((x,i)=>{const c=R[mi][jt];if(x[jt].total>c.total||(x[jt].total===c.total&&x[jt].raw>c.raw))mi=i});const e=R[mi][jt],l=lv(e.total);
- const who=R.map((x,i)=>[i,x[jt].total,x[jt].raw]).filter(x=>x[1]>=25).sort((a,c)=>c[1]-a[1]||c[2]-a[2]).slice(0,4).map(x=>SP[x[0]].n+' '+LV[lv(x[1])]);
+ const jt=D.findIndex(d=>d.m===pd.getMonth()+1&&d.dd===pd.getDate()),jj=jt<0?0:jt,d=D[jj];
+ let mi=0;R.forEach((x,i)=>{const c=R[mi][jj];if(x[jj].total>c.total||(x[jj].total===c.total&&x[jj].raw>c.raw))mi=i});const e=R[mi][jj],l=lv(e.total);
+ const who=R.map((x,i)=>[i,x[jj].total,x[jj].raw]).filter(x=>x[1]>=25).sort((a,c)=>c[1]-a[1]||c[2]-a[2]).slice(0,4).map(x=>SP[x[0]].n+' '+LV[lv(x[1])]);
  const isSim=!STATIC&&!live,stTxt=isSim?'예시 날씨(가상)':`기상청 ${got.st.name} 관측소(지점 ${got.st.id}, 약 ${got.st.km}km)`;
  const vals=[['최고기온',f1(d.tx)+'°C'],['최저기온',f1(d.tn)+'°C'],['일강수량',u(d.rain,'mm')],['신적설',u(d.snow,'cm')],['최대풍속',u(d.wind,'m/s')],['평균습도',u(d.rh,'%')]];
 
  $('pastTitle').innerHTML=`피해일 날씨 조회${isSim?'<span class="areaBadge">예시 날씨</span>':''}`;
- $('psum').innerHTML=`<div class="psum"><div><div class="mute small">${esc(sido)} ${esc(r[0])} · ${esc(stTxt)}</div>
+ $('psum').innerHTML=(pnote?`<p class="small mute">${pnote}</p>`:'')+(jt<0?`<div class="err">${pd.getFullYear()}년 ${pd.getMonth()+1}월 ${pd.getDate()}일은 ${esc(stTxt)}의 관측값이 없습니다(기상청 결측). 아래 앞뒤 날짜 값을 참고하거나 가까운 다른 시군을 골라 보세요.</div>`:`<div class="psum"><div><div class="mute small">${esc(sido)} ${esc(r[0])} · ${esc(stTxt)}</div>
   <div class="big">${pd.getFullYear()}년 ${d.m}월 ${d.dd}일(${d.w}) ${wx(d)[1]}</div>
   <div><span class="lvl c${l}">${LV[l]}</span>&nbsp; ${l?`${HN[e.top]} · ${esc(who.join(', '))}`:'큰 기상 위험 없음'}</div>
-  <div class="obsg">${vals.map(v=>`<div><b>${v[1]}</b><span>${v[0]}</span></div>`).join('')}</div></div></div>`;
+  <div class="obsg">${vals.map(v=>`<div><b>${v[1]}</b><span>${v[0]}</span></div>`).join('')}</div></div></div>`);
 
  $('ptbl').innerHTML=`<thead><tr><th>날짜</th><th>날씨</th><th>최고 / 최저</th><th>강수</th><th class="hm">적설</th><th class="hm">최대풍속</th><th>위험</th></tr></thead><tbody>`+D.map((x,j)=>{let k=0;R.forEach((y,i)=>{if(y[j].total>R[k][j].total)k=i});const q=R[k][j],ql=lv(q.total);
   return `<tr class="${j===jt?'tgt':''}"><td class="k">${x.m}/${x.dd} (${x.w})${j===jt?' <span class="src hm">피해일</span>':''}</td><td class="x" data-l="날씨">${wx(x)[1]}</td><td class="x num" data-l="기온">${f1(x.tx)}° / ${f1(x.tn)}°</td><td class="x" data-l="강수">${u(x.rain,'mm')}</td><td class="x hm" data-l="적설">${u(x.snow,'cm')}</td><td class="x hm" data-l="풍속">${u(x.wind,'m/s')}</td><td class="lv"><span class="badge c${ql}">${LV[ql]}</span>${ql?` <span class="small hm">${HN[q.top]}·${esc(SP[k].n)}</span>`:''}</td></tr>`}).join('')+'</tbody>';
@@ -481,7 +496,7 @@ async function loadPast(){
 // 휴대폰: 입력칸을 한 줄 요약으로 접기
 const isPhone=()=>window.matchMedia('(max-width:600px)').matches;
 function updPick(){const sd=$('sido').value.replace(/특별자치도|특별자치시|특별시|광역시/,'').replace(/^(충청|전라|경상)(남|북)도$/,(m,a,b)=>a[0]+b).replace(/도$/,'');
- const v=$('start').value,dt=v?`${+v.slice(5,7)}/${+v.slice(8,10)}부터`:'';
+ const v=TAB==='past'?$('pday').value:$('start').value,dt=v?(TAB==='past'?`피해일 ${+v.slice(5,7)}/${+v.slice(8,10)}`:`${+v.slice(5,7)}/${+v.slice(8,10)}부터`):'';
  $('pickSum').innerHTML=`${esc(sd)} ${esc($('sgg').value)}<small>${esc(MY.length?MY.join(', '):'전체 가축')} · ${dt}</small>`}
 function setPick(open){$('pick').classList.toggle('closed',!open);$('pickbar').setAttribute('aria-expanded',open);$('pickBtn').textContent=open?'접기':'변경'}
 $('pickbar').addEventListener('click',()=>{const open=$('pick').classList.contains('closed');setPick(open);if(open)$('sido').focus()});
