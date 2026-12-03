@@ -1,0 +1,16 @@
+name: 태풍정보 점검 (샘플 브랜치 전용)
+on:
+  push:
+    branches: [sample/typhoon]
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: 태풍정보 응답 점검
+        env:
+          DATA_GO_KR_KEY: ${{ secrets.DATA_GO_KR_KEY || vars.DATA_GO_KR_KEY }}
+        run: python tools/typhoon_probe.py
