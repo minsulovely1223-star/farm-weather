@@ -187,6 +187,23 @@ body.bigtext{zoom:1.2}
 .mast{white-space:nowrap}.mast .bsub{font-weight:inherit}
 @media(max-width:600px){.mast .bsub{display:none}.mast nav a{padding:8px 10px}.bigbtn{padding:6px 9px;margin-left:2px}}
 @media(max-width:600px){h1{font-size:30px}h1.withsig{gap:10px 12px}}
+/* 가독성: 한글 단어 단위 줄바꿈, 제목 균형, 숫자·단위 붙이기 */
+html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
+body{word-break:keep-all;overflow-wrap:break-word;line-break:strict}
+h1,h2,h3,.lead,.sum .big,.psum .big,#areaTitle,#pastTitle,details summary{text-wrap:balance}
+p,li,.why,.today,.err,.note,.mine small,.legend,#cropNote,#areaSub{text-wrap:pretty}
+p,li,.lead{line-height:1.65}
+.lead{max-width:40em}
+.mute{max-width:62em}
+.num,.badge,.lvl,.src,.chip,.obsg b,.day dd,.frow b,.board .h,.dt td.num,#dateHint,#pdayHint{white-space:nowrap}
+.board .rl{overflow-wrap:anywhere}
+@media(max-width:600px){
+ .lead{font-size:16px;line-height:1.6}
+ .findbox{flex:1 1 100%}.findbox input{width:100%;max-width:none}
+ .catpick{flex:1 1 100%}.catpick select{width:100%}
+ .mine small{flex-basis:100%;margin-left:0}
+ .sum .who{line-height:1.6}.sum ul{font-size:16px}
+}
 </style></head><body>
 <div class="mast"><span>농장날씨</span><b class="bsub">&nbsp;위험지수</b><nav aria-label="대시보드"><a href="index.html">가축</a><a href="crop.html" aria-current="page">농작물</a><button type="button" class="bigbtn" id="bigbtn" aria-pressed="false">큰 글씨</button></nav></div>
 <header class="band b-warm"><div class="wrap">
