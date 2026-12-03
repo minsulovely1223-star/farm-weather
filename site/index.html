@@ -201,6 +201,37 @@ p,li,.lead{line-height:1.65}
  .mine small{flex-basis:100%;margin-left:0}
  .sum .who{line-height:1.6}.sum ul{font-size:16px}
 }
+.wxwrap{margin:8px 0 28px}
+.wxh{margin:0 0 6px}
+.wxleg{display:flex;flex-wrap:wrap;gap:4px 16px;font-size:13px;color:var(--body);margin-bottom:10px}
+.wxleg i{display:inline-block;width:10px;height:14px;border-radius:4px;vertical-align:-2px;margin-right:6px}
+.lg-t{background:var(--wx-t)}.lg-r{background:var(--wx-r)}
+:root{--wx-t:light-dark(#c0583a,#cf6a48);--wx-r:light-dark(#3d7fc1,#4f8fd0)}
+.wxc{display:grid;grid-template-columns:58px repeat(var(--n),minmax(46px,1fr));gap:0 2px;min-width:calc(58px + var(--n)*48px)}
+.wxc>div,.wxc>button{display:grid;grid-template-rows:38px 34px 150px 64px 22px 24px 30px;align-items:center;justify-items:center}
+.wxc .lab{justify-items:start;font-size:12px;color:var(--body);font-weight:600}
+.wxc .lab span{line-height:1.2}
+.wxc button{font:inherit;color:var(--ink);background:transparent;border:0;border-radius:10px;padding:0;cursor:pointer}
+.wxc button:hover,.wxc button:focus-visible{background:var(--soft)}
+.wxc button.on{background:var(--soft);box-shadow:inset 0 -3px 0 var(--primary)}
+.wxc .dd{font-size:12px;color:var(--body);line-height:1.2;text-align:center}.wxc .dd b{display:block;color:var(--ink);font-size:14px}
+.wxc .ic svg{width:28px;height:28px}
+.wxc .tt{position:relative;width:100%;height:150px}
+.wxc .tb{position:absolute;left:50%;width:10px;margin-left:-5px;border-radius:5px;background:var(--wx-t);min-height:4px}
+.wxc .tb i{position:absolute;left:50%;transform:translateX(-50%);font-style:normal;font-size:12px;font-weight:700;white-space:nowrap;font-variant-numeric:tabular-nums}
+.wxc .tb .mx{bottom:100%;margin-bottom:3px;color:var(--ink)}.wxc .tb .mn{top:100%;margin-top:3px;color:var(--body);font-weight:600}
+.wxc .rr{position:relative;width:100%;height:64px;display:flex;flex-direction:column;justify-content:flex-end;align-items:center}
+.wxc .rb{width:14px;border-radius:4px 4px 0 0;background:var(--wx-r);min-height:0}
+.wxc .rr i,.wxc .pp{font-style:normal;font-size:12px;color:var(--body);font-variant-numeric:tabular-nums;white-space:nowrap}
+.wxc .rr i{margin-top:2px}
+.wxc .pp{align-self:center;margin:auto}
+.wxc .sn{font-size:11px;font-weight:700;color:var(--wx-r);white-space:nowrap}
+.wxc .wd{font-size:12px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.wxc .wd.hi{font-weight:700;color:var(--l3)}
+.wxc .rk{font-size:11px;font-weight:700;border-radius:9999px;padding:2px 6px;white-space:nowrap}
+@media(max-width:600px){.wxc{grid-template-columns:44px repeat(var(--n),minmax(38px,1fr));min-width:calc(44px + var(--n)*40px);gap:0 1px}.wxc .lab{font-size:11px}.wxc .rk{padding:2px 4px}}
+.wxc .zero{position:absolute;left:0;right:0;border-top:1px dashed var(--hair)}
+.wxc .lab .z{font-size:11px;font-weight:400}
 </style></head><body>
 <div class="mast"><span>농장날씨</span><b class="bsub">&nbsp;위험지수</b><nav aria-label="대시보드"><a href="index.html" aria-current="page">가축</a><a href="crop.html">농작물</a><button type="button" class="bigbtn" id="bigbtn" aria-pressed="false">큰 글씨</button></nav></div>
 <header class="band b-warm"><div class="wrap">
@@ -225,6 +256,10 @@ p,li,.lead{line-height:1.65}
 <section class="band b-white v-farm"><div class="wrap">
   <h2>날짜별 위험</h2>
   <p class="mute">줄을 누르면 아래에 그날 가장 위험한 가축의 상세가 나옵니다.</p>
+  <div class="wxwrap"><h3 class="wxh">날씨 흐름</h3>
+  <div class="wxleg" aria-hidden="true"><span><i class="lg-t"></i>기온 (최저~최고 °C)</span><span><i class="lg-r"></i>강수량 (mm, 4일 뒤부터는 강수확률 %)</span><span>바람 (m/s)</span><span>위험 단계</span></div>
+  <div class="scroll"><div class="wxc" id="wxc" role="group" aria-label="날짜별 날씨 흐름 그래프"></div></div>
+  <p class="small mute">날짜를 누르면 아래 표와 상세가 그날로 바뀝니다. 모든 날이 같은 눈금이라 막대가 올라가면 따뜻해지고, 내려가면 추워지는 날입니다.</p></div>
   <div class="scroll"><table class="dt" id="tbl"></table></div>
 </div></section>
 <section class="band b-soft v-farm"><div class="wrap">
@@ -359,6 +394,20 @@ function clampStart(){const t0=kstToday(),mx=new Date(t0);mx.setDate(t0.getDate(
  if(st<t0||st>mx){note=` · 고른 날짜가 예보 범위(${t0.getMonth()+1}/${t0.getDate()}~${mx.getMonth()+1}/${mx.getDate()}) 밖이라 ${(st<t0?t0:mx).getMonth()+1}/${(st<t0?t0:mx).getDate()}로 바꿨습니다`;st=st<t0?t0:mx}
  $('start').value=iso(st);if(note){clampMsg=note;clampedTo=iso(st)}else if(iso(st)!==clampedTo)clampMsg='';return {start:st,note:clampMsg}}
 let clampMsg='',clampedTo='';
+function wxChart(){const n=D.length,box=$('wxc');if(!box)return;if(!n){box.innerHTML='';return}
+ const T=D.flatMap(d=>[d.tx,d.tn]).filter(v=>v!=null),lo=Math.floor(Math.min(...T)/5)*5,hi=Math.ceil(Math.max(...T)/5)*5,span=Math.max(5,hi-lo),pad=18,H=150-pad*2;
+ const rmax=Math.max(20,...D.map(d=>d.rain||0)),y=v=>pad+(hi-v)/span*H,zl=lo<0&&hi>0?`<span class="zero" style="top:${y(0).toFixed(1)}px"></span>`:'';
+ const lab=`<div class="lab"><span>날짜</span><span>날씨</span><span>기온<br><small>${hi}° ~ ${lo}°</small>${zl?'<br><small class="z">점선 0°</small>':''}</span><span>강수</span><span>적설</span><span>바람</span><span>위험</span></div>`;
+ box.innerHTML=lab+D.map((d,j)=>{let mi=0;R.forEach((r,i)=>{const c=R[mi][j];if(r[j].total>c.total||(r[j].total===c.total&&r[j].raw>c.raw))mi=i});const e=R[mi][j],l=lv(e.total);
+  const top=y(d.tx),h=Math.max(4,y(d.tn)-y(d.tx)),rh=d.rain==null?0:Math.round(Math.min(1,d.rain/rmax)*44);
+  const rain=d.rain==null?`<span class="pp">${d.pop!=null?d.pop+'%':'–'}</span>`:`<span class="rb" style="height:${rh}px"></span><i>${d.rain>0?f1(d.rain):'0'}</i>`;
+  const tip=`${d.m}월 ${d.dd}일(${d.w}) ${wx(d)[1]} · 최고 ${f1(d.tx)}° 최저 ${f1(d.tn)}° · ${d.rain==null?`강수확률 ${d.pop??'–'}%`:`강수 ${f1(d.rain)}mm`}${d.snow>0?` · 적설 ${f1(d.snow)}cm`:''}${d.wind!=null?` · 바람 ${f1(d.wind)}m/s`:''} · 위험 ${LV[l]}${l?` (${HN[e.top]}·${esc(SP[mi].n)})`:''}`;
+  return `<button type="button" class="${sel&&sel[1]===j?'on':''}" data-j="${j}" data-i="${mi}" title="${esc(tip)}" aria-label="${esc(tip)}">
+   <span class="dd"><b>${d.w}</b>${d.m}/${d.dd}</span><span class="ic"><svg viewBox="0 0 34 34" aria-hidden="true">${ICON[wx(d)[0]]}</svg></span>
+   <span class="tt">${zl}<span class="tb" style="top:${top.toFixed(1)}px;height:${h.toFixed(1)}px"><i class="mx">${f1(d.tx)}°</i><i class="mn">${f1(d.tn)}°</i></span></span>
+   <span class="rr">${rain}</span><span class="sn">${d.snow>0?f1(d.snow)+'cm':''}</span>
+   <span class="wd${d.wind>=14?' hi':''}">${d.wind==null?'–':f1(d.wind)}</span><span class="rk c${l}">${LV[l]}</span></button>`}).join('');
+}
 function render(){
  scoreAll();
  const n=D.length;document.documentElement.style.setProperty('--n',n);
@@ -376,6 +425,7 @@ function render(){
  $('tbl').innerHTML='<thead><tr><th>날짜</th><th>날씨</th><th>최고 / 최저</th><th>위험</th><th>원인</th><th>가장 위험한 가축</th></tr></thead><tbody>'+D.map((d,j)=>{
   let mi=0;R.forEach((r,i)=>{const c=R[mi][j];if(r[j].total>c.total||(r[j].total===c.total&&r[j].raw>c.raw))mi=i});const e=R[mi][j],l=lv(e.total);
   return `<tr data-j="${j}" data-i="${mi}"${sel[1]===j?' class="on"':''}><td class="k"><button type="button" class="rowbtn">${d.m}/${d.dd} (${d.w})</button>${j===0?' <span class="src">기준일</span>':''}</td><td class="x" data-l="날씨">${wx(d)[1]}</td><td class="x num" data-l="기온">${f1(d.tx)}° / ${f1(d.tn)}°</td><td class="lv"><span class="badge c${l}">${LV[l]}</span> <span class="num">${e.total}</span></td><td class="x" data-l="원인">${l?HN[e.top]:'–'}</td><td class="x" data-l="위험 가축">${l?SP[mi].n:'–'}</td></tr>`}).join('')+'</tbody>';
+ wxChart();
  $('days').innerHTML=D.map((d,j)=>{const [ic,tx]=wx(d);return `<div class="day"><div class="d"><span>${d.m}/${d.dd} <small>(${d.w})</small></span><span class="src">${d.src==='fcst'?'단기':d.src==='mid'?'중기':'예시'}</span></div>
   <div class="w"><svg viewBox="0 0 34 34" aria-hidden="true">${ICON[ic]}</svg>${tx}</div>
   <div class="t">${f1(d.tx)}° <i>/ ${f1(d.tn)}°</i></div>
@@ -397,7 +447,7 @@ function detail(){
  <p class="small mute" style="margin-top:12px">${NA(d)?'중기예보 날짜는 폭염·한파만 점수화합니다 (강수량·적설·풍속 미제공, 습도 예보가 없어 더위지수는 평년 습도로 계산). ':''}${l>=2?'피해가 나면 폐사축과 현장 사진을 남기고 가입한 보험사에 바로 신고하세요.':'같은 단계가 여러 날 이어지면 피해 위험이 커집니다.'}</p>`;
 }
 function onCell(ev){const c=ev.target.closest('.cell');if(!c)return;const p=c.dataset.c.split(',');sel=[+p[0],+p[1]].concat(p[2]?[p[2]]:[]);render();const fc=document.querySelector(`#${ev.currentTarget.id} [data-c="${c.dataset.c}"]`);if(fc)fc.focus({preventScroll:true})}
-$('hz').addEventListener('click',onCell);$('sp').addEventListener('click',onCell);
+$('hz').addEventListener('click',onCell);$('wxc').addEventListener('click',ev=>{const t=ev.target.closest('button[data-j]');if(!t)return;sel=[+t.dataset.i,+t.dataset.j];render();const f=document.querySelector(`#wxc button[data-j="${t.dataset.j}"]`);if(f)f.focus({preventScroll:true})});$('sp').addEventListener('click',onCell);
 $('tbl').addEventListener('click',ev=>{const t=ev.target.closest('tr[data-j]');if(!t)return;sel=[+t.dataset.i,+t.dataset.j];render();const fb=document.querySelector(`#tbl tr[data-j="${t.dataset.j}"] .rowbtn`);if(fb)fb.focus({preventScroll:true});$('detail').scrollIntoView({behavior:'smooth',block:'nearest'})});
 $('legend').innerHTML=['관심 0~24','주의 25~49','경계 50~74','심각 75~100'].map((l,i)=>`<span><i class="c${i}"></i>${l}</span>`).join('');
 $('thr').innerHTML='<thead><tr><th>가축</th><th>폭염 지표</th><th>주의</th><th>경계</th><th>심각</th><th>한파 주의/경계/심각</th><th>폭우·폭설·강풍 가중치</th></tr></thead><tbody>'+
