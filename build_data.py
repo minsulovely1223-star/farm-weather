@@ -124,6 +124,16 @@ def main():
                 ok += 1
             except Exception as e:
                 fail.append(f"{r[0]} {r[1]}: {e}")
+    if 0 < len(fail) <= 20:  # 일시적 실패 지역(20곳 이하)은 잠시 쉬었다가 한 번 더 (순서대로)
+        time.sleep(10)
+        again, fail = [r for r in regions if any(x.startswith(f"{r[0]} {r[1]}:") for x in fail)], []
+        for r in again:
+            try:
+                build_one(*r)
+                ok += 1
+            except Exception as e:
+                fail.append(f"{r[0]} {r[1]}: {e}")
+        print(f"재시도: {len(again)}개 중 {len(again) - len(fail)}개 성공")
     obs_ok, obs_fail = build_obs(regions)
     now = datetime.now(app.KST)
     meta = {"obsStations": obs_ok, "obsFailed": obs_fail, "updated": int(now.timestamp()), "updatedText": f"{now.month}월 {now.day}일 {now:%H:%M}",
@@ -132,10 +142,14 @@ def main():
     with open(os.path.join(OUT, "meta.json"), "w", encoding="utf-8") as f:
         json.dump(meta, f, ensure_ascii=False)
     print(f"완료: {ok}개 지역 성공, {len(fail)}개 실패")
+    for x in fail[:10]:
+        print("  실패:", x[:200])
+    if ok < len(regions) * 0.5:  # 절반 이상 실패하면 배포하지 않음(기존 화면 유지)
+        sys.exit(1)
     mid_err = {}
     for sido in os.listdir(OUT):
         d = os.path.join(OUT, sido)
-        if os.path.isdir(d):
+        if os.path.isdir(d) and sido != "obs":
             for fn in os.listdir(d):
                 j = json.load(open(os.path.join(d, fn), encoding="utf-8"))
                 if j.get("midError"):
