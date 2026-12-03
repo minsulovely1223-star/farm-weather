@@ -18,11 +18,49 @@ def hav(a, b, c, d):
 def num(v):
     try: return float(v)
     except: return None
-raw = urllib.request.urlopen(URL, timeout=300).read().decode("utf-8", "replace")
-rd = csv.reader(io.StringIO(raw)); head = next(rd); next(rd)
-ix = {k: i for i, k in enumerate(head)}
+import time, zipfile
+UA = {"User-Agent": "farm-weather-dashboard/1.0 (public data use)"}
+def get(url, tries=4):
+    for i in range(tries):
+        try:
+            return urllib.request.urlopen(urllib.request.Request(url, headers=UA), timeout=300).read()
+        except Exception as e:
+            print("  받기 재시도", i + 1, url.split("/")[2], e); time.sleep(10 + 20 * i)
+    return None
 storms = {}
-for row in rd:
+SRC = "NOAA IBTrACS v04r01 (WP) · 위치·기압·풍속은 도쿄 RSMC(일본기상청) 값 우선"
+data = get(URL)
+def jma():
+    """일본기상청 RSMC 도쿄 best track (bst_all) 형식 해석"""
+    z = get("https://www.jma.go.jp/jma/jma-eng/jma-center/rsmc-hp-pub-eg/Besttracks/bst_all.zip")
+    if not z: raise SystemExit("두 자료원 모두 받기 실패")
+    txt = zipfile.ZipFile(io.BytesIO(z)).read("bst_all.txt").decode("ascii", "replace").splitlines()
+    cur = None
+    for ln in txt:
+        if ln.startswith("66666"):
+            f = ln.split(); name = ln[30:50].strip() or "UNNAMED"
+            cur = None
+            continue
+        f = ln.split()
+        if len(f) < 6: continue
+        yy, mm, dd, hh = int(ln[0:2]), ln[2:4], ln[4:6], ln[6:8]
+        year = 2000 + yy if yy < 50 else 1900 + yy
+        if year < 2000 or hh not in ("00", "06", "12", "18"): continue
+        if cur is None:
+            cur = storms.setdefault(f"{year}-{name}-{mm}{dd}", {"name": name, "year": year, "pts": []})
+        lat, lon = int(f[3]) / 10, int(f[4]) / 10
+        ws = int(f[6]) if len(f) > 6 and f[6].isdigit() and int(f[6]) > 0 else None
+        cur["pts"].append({"t": f"{year}-{mm}-{dd}T{hh}", "lat": lat, "lon": lon, "ps": num(f[5]), "ws": ws})
+if data is None:
+    SRC = "일본기상청 RSMC 도쿄 best track"
+    jma()
+    rows = []
+else:
+    raw = data.decode("utf-8", "replace")
+    rd = csv.reader(io.StringIO(raw)); head = next(rd); next(rd)
+    ix = {k: i for i, k in enumerate(head)}
+    rows = rd
+for row in rows:
     if int(row[ix["SEASON"]]) < 2000: continue
     t = row[ix["ISO_TIME"]]
     if t[11:13] not in ("00", "06", "12", "18"): continue
@@ -50,7 +88,7 @@ for sid, s in storms.items():
                 "pts": [[q["t"][5:13], q["lat"], q["lon"], q["ps"], q["ws"]] for q in pts]})
 out.sort(key=lambda x: x["near"]["t"], reverse=True)
 os.makedirs("site", exist_ok=True)
-json.dump({"source": "NOAA IBTrACS v04r01 (WP) · 위치·기압·풍속은 도쿄 RSMC(일본기상청) 값 우선", "made": raw[:0] or "", "radiusKm": 300, "list": out},
+json.dump({"source": SRC, "radiusKm": 300, "list": out},
           open("site/typhoon-history.json", "w", encoding="utf-8"), ensure_ascii=False, separators=(",", ":"))
 print("과거 태풍:", len(out), "개, 파일 크기", os.path.getsize("site/typhoon-history.json"), "bytes")
 for x in out[:12]: print(" ", x["year"], x["name"], x["ko"], x["near"]["t"], x["near"]["ref"], x["near"]["km"], "km", x["near"]["ps"], "hPa")
