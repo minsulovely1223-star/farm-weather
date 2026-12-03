@@ -98,7 +98,7 @@ details[open]{padding-bottom:24px}
 .chip{font-size:12px;padding:2px 9px;border-radius:9999px;font-weight:600}
 .foot{max-width:none;margin:0;background:var(--deep);color:#c5c0b1;font-size:14px;padding-block:48px}
 .stage{font-size:12px;color:var(--body);display:block;font-weight:400}
-@media(max-width:600px){.band{padding-block:40px}.b-deep{padding-block:0}form.pick{padding:16px}.board{grid-template-columns:58px repeat(var(--n),minmax(0,1fr));gap:2px}.cell{min-height:42px;border-radius:6px}.cell .f{display:none}.cell .v{font-size:15px}.board .h{font-size:10px}.board .rl{font-size:12px}td,th{padding:10px 8px;font-size:14px}.pick label{flex:1 1 40%}.pick select,.pick input{min-width:0;width:100%}.btn{flex:1 1 100%}.lead{font-size:17px}details{padding:4px 16px}.mast nav a{padding:8px 12px}}
+@media(max-width:600px){.band{padding-block:40px}.b-deep{padding-block:0}form.pick{padding:16px}.board{grid-template-columns:58px repeat(var(--n),minmax(0,1fr));gap:2px}.cell{min-height:42px;border-radius:6px}.cell .f{display:none}.cell .v{font-size:15px}.board .h{font-size:10px}.board .rl{font-size:12px}td,th{padding:10px 8px;font-size:14px}.pick label{flex:1 1 100%}.pick select,.pick input{min-width:0;width:100%;max-width:100%;font-size:16px;padding:10px 12px}.pick input[type=date]{display:block;-webkit-appearance:none;appearance:none;text-align:left}.btn{flex:1 1 100%}.lead{font-size:17px}details{padding:4px 16px}.mast nav a{padding:8px 12px}}
 .tabs{display:inline-flex;gap:4px;background:var(--soft);border-radius:12px;padding:4px;margin-top:28px}
 .tabs button{font:600 16px Inter,"Noto Sans KR",sans-serif;border:0;background:transparent;color:var(--ink);padding:10px 18px;border-radius:10px;cursor:pointer;min-height:44px}
 .tabs button[aria-pressed=true]{background:var(--ink);color:var(--canvas)}
@@ -121,7 +121,7 @@ details[open]{padding-bottom:24px}
     <label for="sido">도<select id="sido"></select></label>
     <label for="sgg">시군구<select id="sgg"></select></label>
     <label for="start">기준일자<input type="date" id="start" required></label>
-    <label for="ndays">기간<select id="ndays"><option value="3">3일</option><option value="5">5일</option><option value="7" selected>7일</option><option value="10">10일</option></select></label>
+    <select id="ndays" hidden aria-hidden="true"><option value="7" selected>7일</option></select>
     <label for="scen" id="scenL" hidden>가정할 날씨<select id="scen">
       <option value="">평년</option><option value="heat">폭염</option><option value="cold">저온</option>
       <option value="rain">집중호우</option><option value="snow">폭설</option><option value="typhoon">태풍</option></select></label>
@@ -423,7 +423,6 @@ drawMine();
  $('pick').addEventListener('submit',e=>{e.preventDefault();refresh()});
  (async()=>{
   if(!live&&location.protocol.startsWith('http')){try{const r=await fetch('data/meta.json',{cache:'no-store'});if(r.ok)STATIC=await r.json()}catch(e){}}
-  if(!live&&!STATIC)$('scenL').hidden=false;
   load();
  })();
 }
