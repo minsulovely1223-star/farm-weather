@@ -118,7 +118,7 @@ def build_typhoon():
     now = datetime.now(app.KST)
     res = {"active": [], "tmFc": f"{now.month}월 {now.day}일 {now:%H:%M} 확인"}
     try:
-        items = [] if app.MOCK else app.call_api(TY_URL, "기상청_태풍정보 조회서비스", {"numOfRows": 300, "fromTmFc": (now - timedelta(days=2)).strftime("%Y%m%d"), "toTmFc": now.strftime("%Y%m%d")})
+        items = [] if app.MOCK else retry(app.call_api, TY_URL, "기상청_태풍정보 조회서비스", {"numOfRows": 300, "fromTmFc": (now - timedelta(days=2)).strftime("%Y%m%d"), "toTmFc": now.strftime("%Y%m%d")})
     except Exception as e:
         res["error"] = str(e)[:200]
         items = []
