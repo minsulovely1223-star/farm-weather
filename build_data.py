@@ -70,6 +70,45 @@ def build_one(sido, sgg, lat, lon):
     return out
 
 
+def build_obs(regions):
+    """피해일 조회용: 시군구별 가장 가까운 ASOS 관측소의 최근 1년 일자료."""
+    from datetime import timedelta
+    from stations import STATIONS, nearest
+    today = datetime.now(app.KST).date()
+    start, end = today - timedelta(days=366), today - timedelta(days=1)
+    mp, need = {}, {}
+    for sido, sgg, lat, lon in regions:
+        st = nearest(lat, lon)
+        mp[f"{sido}|{sgg}"] = st
+        need[st["id"]] = st
+    pos = {s[0]: (s[2], s[3]) for s in STATIONS}
+    out = os.path.join(OUT, "obs")
+    os.makedirs(out, exist_ok=True)
+
+    def one(sid):
+        lat, lon = pos[sid]
+        days, st = retry(app.fetch_obs, lat, lon, start, end, 400)
+        with open(os.path.join(out, f"{sid}.json"), "w", encoding="utf-8") as f:
+            json.dump({"station": st, "days": days}, f, ensure_ascii=False, separators=(",", ":"))
+        return len(days)
+
+    ok, fail = 0, []
+    with ThreadPoolExecutor(max_workers=4) as ex:
+        futs = {ex.submit(one, sid): sid for sid in need}
+        for fu, sid in futs.items():
+            try:
+                fu.result()
+                ok += 1
+            except Exception as e:
+                fail.append(f"{sid}: {str(e)[:80]}")
+    with open(os.path.join(OUT, "obs-map.json"), "w", encoding="utf-8") as f:
+        json.dump(mp, f, ensure_ascii=False, separators=(",", ":"))
+    print(f"관측 자료: 관측소 {ok}곳 성공, {len(fail)}곳 실패 ({start}~{end})")
+    for x in fail[:5]:
+        print("  관측 실패:", x)
+    return ok, len(fail)
+
+
 def main():
     app.load_env()
     if not app.MOCK and not os.environ.get("DATA_GO_KR_KEY"):
@@ -85,8 +124,9 @@ def main():
                 ok += 1
             except Exception as e:
                 fail.append(f"{r[0]} {r[1]}: {e}")
+    obs_ok, obs_fail = build_obs(regions)
     now = datetime.now(app.KST)
-    meta = {"updated": int(now.timestamp()), "updatedText": f"{now.month}월 {now.day}일 {now:%H:%M}",
+    meta = {"obsStations": obs_ok, "obsFailed": obs_fail, "updated": int(now.timestamp()), "updatedText": f"{now.month}월 {now.day}일 {now:%H:%M}",
             "regions": ok, "failed": len(fail)}
     os.makedirs(OUT, exist_ok=True)
     with open(os.path.join(OUT, "meta.json"), "w", encoding="utf-8") as f:

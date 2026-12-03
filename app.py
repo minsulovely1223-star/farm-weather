@@ -192,14 +192,14 @@ def mock_asos(stn, start, end):
     return items
 
 
-def fetch_obs(lat, lon, start, end):
+def fetch_obs(lat, lon, start, end, rows=60):
     """과거 날짜: 가장 가까운 ASOS 지점의 일자료."""
     st = nearest(lat, lon)
     if MOCK:
         items = mock_asos(st["id"], start, end)
     else:
         items = call_api(ASOS, "기상청_지상(종관, ASOS) 일자료 조회서비스",
-                         {"numOfRows": 60, "dataCd": "ASOS", "dateCd": "DAY", "stnIds": st["id"],
+                         {"numOfRows": rows, "dataCd": "ASOS", "dateCd": "DAY", "stnIds": st["id"],
                           "startDt": start.strftime("%Y%m%d"), "endDt": end.strftime("%Y%m%d")})
     days = []
     for it in items:
