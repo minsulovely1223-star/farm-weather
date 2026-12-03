@@ -109,6 +109,53 @@ def build_obs(regions):
     return ok, len(fail)
 
 
+TY_URL = "https://apis.data.go.kr/1360000/TyphoonInfoService/getTyphoonInfo"
+
+
+def build_typhoon():
+    """현재 태풍: 최근 3일 발표분(이 서비스는 3일 전까지만 조회됨). 필드 이름은 기상청 규격(typLat 등) 기준, 없으면 비슷한 이름을 찾음."""
+    from datetime import timedelta
+    now = datetime.now(app.KST)
+    res = {"active": [], "tmFc": f"{now.month}월 {now.day}일 {now:%H:%M} 확인"}
+    try:
+        items = [] if app.MOCK else app.call_api(TY_URL, "기상청_태풍정보 조회서비스", {"numOfRows": 300, "fromTmFc": (now - timedelta(days=2)).strftime("%Y%m%d"), "toTmFc": now.strftime("%Y%m%d")})
+    except Exception as e:
+        res["error"] = str(e)[:200]
+        items = []
+    def pick(it, *names):
+        for n in names:
+            if it.get(n) not in (None, ""):
+                return it[n]
+        for k, v in it.items():
+            if any(n.lower() in k.lower() for n in names) and v not in (None, ""):
+                return v
+        return None
+    groups = {}
+    for it in items:
+        key = pick(it, "typSeq", "typName") or "태풍"
+        groups.setdefault(str(key), []).append(it)
+    for key, its in groups.items():
+        its.sort(key=lambda it: str(pick(it, "typTm", "tmFc") or ""))
+        track = []
+        for it in its:
+            lat, lon = app.f(pick(it, "typLat", "lat"), None), app.f(pick(it, "typLon", "lon"), None)
+            if lat is None or lon is None:
+                continue
+            tm = str(pick(it, "typTm", "tmFc") or "")
+            label = f"{int(tm[6:8])}일 {tm[8:10]}시" if len(tm) >= 10 and tm[:8].isdigit() else tm
+            track.append({"t": label, "lat": lat, "lon": lon, "ps": app.f(pick(it, "typPs"), None), "ws": app.f(pick(it, "typWs"), None),
+                          "r15": app.f(pick(it, "typ15"), None)})
+        if track:
+            last = its[-1]
+            res["active"].append({"name": f"제{pick(last, 'typSeq') or ''}호 태풍 {pick(last, 'typName') or ''}".strip(), "en": pick(last, "typEn") or "",
+                                  "track": track, "fcst": [], "rem": pick(last, "rem") or ""})
+    if items:
+        res["fieldsSeen"] = sorted(items[0].keys())
+    with open(os.path.join(OUT, "typhoon.json"), "w", encoding="utf-8") as f:
+        json.dump(res, f, ensure_ascii=False, separators=(",", ":"))
+    print(f"태풍 정보: 활동 태풍 {len(res['active'])}개" + (f", 오류: {res['error']}" if res.get("error") else "") + (f", 필드: {res.get('fieldsSeen')}" if items else ""))
+
+
 def main():
     app.load_env()
     if not app.MOCK and not os.environ.get("DATA_GO_KR_KEY"):
@@ -135,6 +182,7 @@ def main():
                 fail.append(f"{r[0]} {r[1]}: {e}")
         print(f"재시도: {len(again)}개 중 {len(again) - len(fail)}개 성공")
     obs_ok, obs_fail = build_obs(regions)
+    build_typhoon()
     now = datetime.now(app.KST)
     meta = {"obsStations": obs_ok, "obsFailed": obs_fail, "updated": int(now.timestamp()), "updatedText": f"{now.month}월 {now.day}일 {now:%H:%M}",
             "regions": ok, "failed": len(fail)}

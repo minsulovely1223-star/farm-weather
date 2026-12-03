@@ -376,7 +376,7 @@ class Handler(SimpleHTTPRequestHandler):
                 return self.send_json(200, fetch_range(nx, ny, lat, lon, start, ndays, sido, sgg))
             except Exception as e:
                 return self.send_json(502, {"error": str(e)})
-        if u.path in ("/", "/index.html", "/crop.html", "/regions.js") or u.path.startswith("/data/"):
+        if u.path in ("/", "/index.html", "/crop.html", "/regions.js", "/typhoon-history.json") or u.path.startswith("/data/"):
             return super().do_GET()
         self.send_error(404)
 

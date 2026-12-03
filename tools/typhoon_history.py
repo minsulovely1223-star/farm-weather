@@ -84,7 +84,7 @@ for sid, s in storms.items():
         if q["ps"] is not None: q["ps"] = int(q["ps"])
     out.append({"sid": sid, "year": s["year"], "name": s["name"].title(), "ko": KO.get(s["name"], ""),
                 "first": pts[0]["t"][:10] if pts else "", "last": pts[-1]["t"][:10] if pts else "",
-                "near": {"t": p["t"], "km": round(km), "ref": nm, "ps": p["ps"], "ws": round(p["ws"] * 0.514) if p["ws"] else None},
+                "near": {"t": p["t"], "km": round(km), "ref": nm, "ps": p["ps"], "ws": p["ws"]},  # p 는 위에서 이미 m/s 로 변환됨
                 "pts": [[q["t"][5:13], q["lat"], q["lon"], q["ps"], q["ws"]] for q in pts]})
 out.sort(key=lambda x: x["near"]["t"], reverse=True)
 os.makedirs("site", exist_ok=True)
