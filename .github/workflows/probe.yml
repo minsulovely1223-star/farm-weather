@@ -1,0 +1,22 @@
+name: 기상특보 글 확인 (임시 브랜치 전용, 확인 후 삭제)
+on:
+  push:
+    branches: [sample/warncheck]
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - env:
+          DATA_GO_KR_KEY: ${{ secrets.DATA_GO_KR_KEY || vars.DATA_GO_KR_KEY }}
+        run: |
+          python - <<'PY'
+          import app, json
+          items = app.call_api("https://apis.data.go.kr/1360000/WthrWrnInfoService/getPwnStatus", "특보", {"numOfRows": 10})
+          it = items[0] if isinstance(items, list) else items
+          for k in ("tmFc", "tmEf", "tmSeq", "t6", "t7", "other"):
+              print(f"=== {k}"); print(json.dumps(it.get(k), ensure_ascii=False))
+          PY
