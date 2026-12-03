@@ -348,13 +348,12 @@ p,li,.lead{line-height:1.65}
 <section class="band b-white v-typh" hidden><div class="wrap">
   <h2 id="tyTitle">태풍 경로</h2>
   <p class="mute" id="tySub">기상청 태풍 정보로 한반도 주변 태풍의 지나온 경로와 앞으로의 예상 경로를 보여줍니다.</p>
+  <button type="button" class="btn2" id="tyjump" style="margin:0 0 16px">지난 태풍 보기 (2000년 이후 85개) ↓</button>
   <div class="tyg">
     <div class="tymap"><svg id="tysvg" viewBox="0 0 503 440" role="img" aria-label="한반도 주변 태풍 경로 지도"></svg>
       <div class="tyleg"><span><i class="l1"></i>지나온 경로</span><span><i class="l2"></i>예상 경로</span><span><i class="l3"></i>예보 오차 범위(70%)</span><span><i class="l4"></i>강풍 반경</span><span><i class="l5"></i>우리 지역</span></div></div>
     <div><div id="tyinfo"></div></div>
   </div>
-  <h3 style="margin-top:24px" id="tyListH">시·도 안 시군별 태풍 최근접 예상</h3>
-  <div class="scroll"><table class="dt" id="tytbl"></table></div>
   <h3 style="margin-top:32px" id="tyhH">지난 태풍</h3>
   <p class="mute small" id="tyhSub"></p>
   <div class="tymon" id="tymon" aria-label="월별 태풍 수"></div>
@@ -363,6 +362,8 @@ p,li,.lead{line-height:1.65}
   <div class="scroll"><table class="dt" id="tyhist"></table></div>
   <button type="button" class="btn2" id="tymore" hidden>전체 보기</button>
   <p class="small mute" id="tysrc"></p>
+  <h3 style="margin-top:24px" id="tyListH">시·도 안 시군별 태풍 최근접 예상</h3>
+  <div class="scroll"><table class="dt" id="tytbl"></table></div>
 </div></section>
 <footer class="wrap foot band" id="msg"></footer>
 
@@ -703,6 +704,7 @@ $('tyhist').addEventListener('click',ev=>{const t=ev.target.closest('tr[data-sid
 $('tyinfo').addEventListener('click',ev=>{if(ev.target.closest('[data-tyclear]')){TYSEL=null;loadTyph()}});
 $('tysort').addEventListener('change',()=>loadTyph());
 $('tyall').addEventListener('change',e=>{TYALL=e.target.checked;loadTyph()});
+$('tyjump').addEventListener('click',()=>$('tyhH').scrollIntoView({behavior:'smooth',block:'start'}));
 $('tymore').addEventListener('click',()=>{TYMORE=true;loadTyph()});
 async function loadTyph(){
  const sido=$('sido').value,list=REGIONS[sido],r=list.find(x=>x[0]===$('sgg').value)||list[0];
