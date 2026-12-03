@@ -283,7 +283,7 @@ function cellBtn(score,lab,key,selKey){const l=lv(score),[ci,cj,ch]=key.split(',
 const DEPLOYED=/github\.io$/.test(location.hostname);
 function todayLine(){if(!D.length)return '';let mi=0;R.forEach((r,i)=>{const c=R[mi][0];if(r[0].total>c.total||(r[0].total===c.total&&r[0].raw>c.raw))mi=i});const e=R[mi][0],l=lv(e.total),d=D[0],t=kstToday(),isT=d.m===t.getMonth()+1&&d.dd===t.getDate();
  return `<div class="today">${isT?'오늘':'기준일'} ${d.m}/${d.dd}: <span class="badge c${l}">${LV[l]}</span>${l?`${HN[e.top]} · ${esc(SP[mi].n)}`:'평소 관리'}</div>`}
-function mineNote(){if(!MY.length)return '';const have=SP.map(x=>x.n),eff=MY.filter(n=>have.includes(n));return eff.length?` · 내 ${가축}(${eff.join(', ')})만 반영`:` · 고른 ${가축}이(가) 이 지역에 없어 전체 표시`}
+function mineNote(){if(!MY.length)return '';const have=SP.map(x=>x.n),eff=MY.filter(n=>have.includes(n));return eff.length?` · 내 가축(${eff.join(', ')})만 반영`:` · 고른 가축이(가) 이 지역에 없어 전체 표시`}
 function clampStart(){const t0=kstToday(),mx=new Date(t0);mx.setDate(t0.getDate()+10);let st=$('start').value?new Date($('start').value+'T00:00:00'):t0,note='';
  if(st<t0||st>mx){note=` · 고른 날짜가 예보 범위(${t0.getMonth()+1}/${t0.getDate()}~${mx.getMonth()+1}/${mx.getDate()}) 밖이라 ${(st<t0?t0:mx).getMonth()+1}/${(st<t0?t0:mx).getDate()}로 바꿨습니다`;st=st<t0?t0:mx}
  $('start').value=iso(st);if(note){clampMsg=note;clampedTo=iso(st)}else if(iso(st)!==clampedTo)clampMsg='';return {start:st,note:clampMsg}}
