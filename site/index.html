@@ -166,6 +166,13 @@ h1.withsig{display:flex;flex-wrap:wrap;align-items:center;gap:14px 18px}
 .btn2{font:600 16px Inter,"Noto Sans KR",sans-serif;background:var(--ink);color:var(--canvas);border:0;border-radius:12px;padding:12px 20px;min-height:48px;cursor:pointer;margin-top:10px}
 .dt tr.tgt td{background:var(--soft);font-weight:600}
 @media(max-width:600px){.dt tr.tgt{box-shadow:inset 3px 0 0 var(--primary);background:var(--soft)}}
+@media(max-width:600px){
+ .dt.pt{display:table;width:100%}.dt.pt thead{display:table-header-group}.dt.pt tbody{display:table-row-group}
+ .dt.pt tr{display:table-row;padding:0}.dt.pt th,.dt.pt td{display:table-cell;padding:9px 5px;font-size:13px;white-space:nowrap;border-bottom:1px solid var(--hair)}
+ .dt.pt th{font-size:12px}.dt.pt td::before{content:none}.dt.pt td.k{font-size:13px;font-weight:600}.dt.pt td.x{color:var(--ink)}
+ .dt.pt .hm{display:none}.dt.pt .badge{padding:2px 7px;font-size:12px}
+ .dt.pt tr.tgt td{background:var(--soft);font-weight:700}.dt.pt tr.tgt td:first-child{box-shadow:inset 3px 0 0 var(--primary)}
+}
 </style></head><body>
 <div class="mast"><span>농장날씨</span>&nbsp;위험지수<nav aria-label="대시보드"><a href="index.html" aria-current="page">가축</a><a href="crop.html">농작물</a></nav></div>
 <header class="band b-warm"><div class="wrap">
@@ -232,7 +239,7 @@ h1.withsig{display:flex;flex-wrap:wrap;align-items:center;gap:14px 18px}
   <div class="pastpick"><label for="pday">피해 날짜 <small id="pdayHint" class="mute"></small><input type="date" id="pday"></label></div>
   <div id="psum"></div>
   <h3 style="margin-top:8px">앞뒤 3일 관측값</h3>
-  <div class="scroll"><table class="dt" id="ptbl"></table></div>
+  <div class="scroll"><table class="dt pt" id="ptbl"></table></div>
 </div></section>
 <footer class="wrap foot band" id="msg"></footer>
 
@@ -468,8 +475,8 @@ async function loadPast(){
   <div><h3>보험 접수용 문구</h3><div class="copybox" id="ptext">${esc(text)}</div><button type="button" class="btn2" id="pcopy">문구 복사</button> <span class="small mute" id="pcopied" aria-live="polite"></span></div></div>`;
  $('pcopy').onclick=async()=>{let ok=false;try{await navigator.clipboard.writeText(text);ok=true}catch(e){try{const rg=document.createRange();rg.selectNodeContents($('ptext'));const sl=getSelection();sl.removeAllRanges();sl.addRange(rg);ok=document.execCommand('copy')}catch(e2){}}
   $('pcopied').textContent=ok?'복사했습니다':'복사가 안 되면 문구를 길게 눌러 직접 복사하세요'};
- $('ptbl').innerHTML=`<thead><tr><th>날짜</th><th>날씨</th><th>최고 / 최저</th><th>강수</th><th>적설</th><th>최대풍속</th><th>위험</th></tr></thead><tbody>`+D.map((x,j)=>{let k=0;R.forEach((y,i)=>{if(y[j].total>R[k][j].total)k=i});const q=R[k][j],ql=lv(q.total);
-  return `<tr class="${j===jt?'tgt':''}"><td class="k">${x.m}/${x.dd} (${x.w})${j===jt?' <span class="src">피해일</span>':''}</td><td class="x" data-l="날씨">${wx(x)[1]}</td><td class="x num" data-l="기온">${f1(x.tx)}° / ${f1(x.tn)}°</td><td class="x" data-l="강수">${u(x.rain,'mm')}</td><td class="x" data-l="적설">${u(x.snow,'cm')}</td><td class="x" data-l="풍속">${u(x.wind,'m/s')}</td><td class="lv"><span class="badge c${ql}">${LV[ql]}</span>${ql?` <span class="small">${HN[q.top]}·${esc(SP[k].n)}</span>`:''}</td></tr>`}).join('')+'</tbody>';
+ $('ptbl').innerHTML=`<thead><tr><th>날짜</th><th>날씨</th><th>최고 / 최저</th><th>강수</th><th class="hm">적설</th><th class="hm">최대풍속</th><th>위험</th></tr></thead><tbody>`+D.map((x,j)=>{let k=0;R.forEach((y,i)=>{if(y[j].total>R[k][j].total)k=i});const q=R[k][j],ql=lv(q.total);
+  return `<tr class="${j===jt?'tgt':''}"><td class="k">${x.m}/${x.dd} (${x.w})${j===jt?' <span class="src hm">피해일</span>':''}</td><td class="x" data-l="날씨">${wx(x)[1]}</td><td class="x num" data-l="기온">${f1(x.tx)}° / ${f1(x.tn)}°</td><td class="x" data-l="강수">${u(x.rain,'mm')}</td><td class="x hm" data-l="적설">${u(x.snow,'cm')}</td><td class="x hm" data-l="풍속">${u(x.wind,'m/s')}</td><td class="lv"><span class="badge c${ql}">${LV[ql]}</span>${ql?` <span class="small hm">${HN[q.top]}·${esc(SP[k].n)}</span>`:''}</td></tr>`}).join('')+'</tbody>';
  D=keep.D;R=keep.R;sel=keep.sel;
  msg(STATIC?`관측: 기상청 지상(ASOS) 일자료 · ${STATIC.updatedText} 갱신`:live?'관측: 기상청 지상(ASOS) 일자료 (내 컴퓨터 서버)':'예시 화면입니다(가상 날씨). 실제 관측값은 https://minsulovely1223-star.github.io/farm-weather/ 에서 봅니다.');
 }
