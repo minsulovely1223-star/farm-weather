@@ -1,0 +1,14 @@
+name: kosis-probe
+on:
+  push:
+    branches: [sample/kosis]
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 tools/kosis_probe.py
+        env:
+          KOSIS_KEY: ${{ secrets.KOSIS_KEY }}
