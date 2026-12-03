@@ -317,6 +317,14 @@ th{background:var(--soft)}
 @media print{.mast,form.pick,.pickbar,.tabs,.wrn,.foot,.noprint,.share,.sharebox{display:none!important}body{background:#fff;color:#000}.band{padding-block:8px}
  .printhead{display:block;border:1px solid #999;border-radius:8px;padding:12px 14px;margin-bottom:12px;font-size:13px;line-height:1.6}.printhead h2{font-size:18px;margin:0 0 6px}
  .dt,.psum{box-shadow:none!important}a[href]::after{content:""}}
+
+/* 보험 보장 확인 */
+.cover{margin-top:16px;border-top:1px solid var(--hair);padding-top:12px}
+.cover h4{margin:0 0 6px;font-size:15px;font-weight:700}
+.cover ul{padding:0!important;margin:0!important;list-style:none}.cover li{margin:6px 0!important;font-size:15px!important;line-height:1.5!important;color:var(--ink)}
+.cv{display:inline-block;font-size:12px;font-weight:700;border-radius:6px;padding:1px 7px;margin-right:6px;vertical-align:1px;white-space:nowrap}
+.cv.yes{background:var(--gsoft);color:var(--gtext)}.cv.spc,.cv.cond{background:light-dark(#fff1cc,#3a2f10);color:light-dark(#7a4f00,#f5c542)}.cv.no{background:light-dark(#eef1f4,#262b31);color:var(--body)}
+.cover .cvn{font-size:13px;color:var(--body);margin:8px 0 0}
 </style></head><body>
 <div class="mast"><span>농장날씨</span><b class="bsub">&nbsp;위험지수</b><nav aria-label="대시보드"><a href="index.html">가축</a><a href="crop.html" aria-current="page">농작물</a><button type="button" class="bigbtn" id="bigbtn" aria-pressed="false">큰 글씨</button></nav></div>
 <header class="band b-warm"><div class="wrap">
@@ -586,7 +594,7 @@ function render(){
  const n=D.length;document.documentElement.style.setProperty('--n',n);
  const head='<div></div>'+D.map(d=>`<div class="h"><b>${d.w}</b>${d.m}/${d.dd}</div>`).join('');
  let b=[0,0];R.forEach((r,i)=>r.forEach((e,j)=>{const c=R[b[0]][b[1]],le=lv(e.total),lc=lv(c.total);if(le>lc||(le===lc&&(j<b[1]||(j===b[1]&&(e.total>c.total||(e.total===c.total&&e.raw>c.raw))))))b=[i,j]}));
- if(!sel)sel=b;
+ if(!sel)sel=b;LASTB=b;
  const bE=R[b[0]][b[1]],bD=D[b[1]],selKey=sel.join(','),W=D.map(warns);
  const bl=lv(bE.total),wk=d=>`${d.m}월 ${d.dd}일(${d.w})`;
  const who=R.map((r,i)=>[i,r[b[1]].total,r[b[1]].raw]).filter(x=>x[1]>=50).sort((a,c)=>c[1]-a[1]||c[2]-a[2]).slice(0,3).map(x=>CL[x[0]].n);
@@ -748,6 +756,37 @@ function drawFrost(){const box=$('frost');if(!box)return;const days=[];
  <div class="fd">${days.map(x=>`<span><b>${x.d.m}/${x.d.dd}(${x.d.w}) 새벽 ${f1(x.d.tn)}°</b> · ${x.hit.slice(0,3).map(([i,e])=>`${esc(CL[i].n)}(${esc(e.stage)}) ${LV[lv(e.s.low)]}`).join(', ')}</span>`).join('')}</div>
  <b>전날 저녁부터 할 일</b><ul>${ACT_FROST.map(a=>`<li>${a}</li>`).join('')}</ul>`}
 new MutationObserver(()=>drawFrost()).observe($('sum'),{childList:true});
+
+const APPLE=['사과','배','단감','떫은감'],HARV={'무화과':[8,9,10],'복분자':[6]};
+function cover(c,k,m,e){const n=c.n,h=HN[k],stage=(e&&e.stage)||'';
+ if(HOUSEG.includes(c.g))return ['cond','하우스·재배사(시설)와 함께 가입하는 상품이에요. 자연재해로 시설이 피해를 입었을 때의 작물 보상 조건은 가입 농협에 확인하세요. 화재는 특약이에요.'];
+ if(n==='인삼')return k==='dry'?['no','인삼은 정해진 8가지 재해(태풍·폭설·집중호우·침수·화재·우박·냉해·폭염)만 보장해요. 가뭄은 들어 있지 않아요.']:['yes',`인삼이 보장하는 8가지 재해에 ${josa({low:'냉해',heat:'폭염',rain:'집중호우·침수',wind:'태풍(강풍)',snow:'폭설'}[k],'이','가')} 들어 있어요.`];
+ if(['과수','임산물'].includes(c.g)&&/휴면/.test(stage))return ['cond','열매를 보장하는 기간이 아니에요. 추위로 나무가 죽는 피해는 \'나무손해보장 특약\'에 가입했다면 보장돼요.'];
+ if(APPLE.includes(n)){
+  if(m<=6){if(k==='rain'||k==='wind')return ['yes','적과 전에는 자연재해를 모두 보장해요. 태풍(강풍)·집중호우는 5종 한정 특약에도 들어 있어요.'];
+   return ['cond',`적과 전에는 자연재해를 모두 보장해요. 다만 '적과 전 특정위험 5종 한정보장 특약'(태풍·우박·집중호우·화재·지진만 보장)에 가입했다면 ${josa(k==='low'?'봄 서리':h,'은','는')} 보장되지 않아요.`]}
+  if(k==='rain'||k==='wind')return ['yes','적과 후 보장 재해(태풍·우박·집중호우·화재·지진·가을동상해·일소)에 들어 있어요.'];
+  if(k==='heat')return ['cond','적과 후에는 일소피해로 보장해요. 다만 \'일소피해 부보장 특약\'에 가입했다면 보장되지 않아요.'];
+  if(k==='low')return m>=9?['cond','가을동상해로 보장해요. 다만 \'가을동상해 부보장 특약\'에 가입했다면 보장되지 않아요.']:['no','적과 후 보장 재해 목록에 이 시기 저온은 없어요.'];
+  return ['no',`적과 후에는 정해진 재해만 보장해요. ${josa(h,'은','는')} 들어 있지 않아요.`]}
+ if(HARV[n]&&HARV[n].includes(m))return k==='wind'?['yes','수확이 시작된 뒤에도 태풍(강풍)·우박은 보장해요.']:['no',`수확이 시작된 뒤에는 태풍(강풍)·우박만 보장해요. ${josa(h,'은','는')} 보장되지 않아요.`];
+ return ['yes',`종합위험 상품이라 ${josa(h,'을','를')} 포함한 자연재해 피해를 보장해요.`]}
+
+// ⑧ 보험 보장 확인: 위험이 주의 이상인 재해가 보험에서 보장되는지 (일반 상품 기준 안내)
+let LASTB=null;
+const CVL={yes:'보장',spc:'특약 필요',cond:'조건 확인',no:'보장 안 됨'};
+const josa=(w,a,b)=>{const t=w.replace(/[^가-힣]+$/,''),c=t.charCodeAt(t.length-1)-0xAC00;return w+(c>=0&&c<11172&&c%28?a:b)};
+const CVNOTE='일반적인 상품 기준 안내입니다. 가입한 상품·특약에 따라 다르니 가입한 지역 농협(농협손해보험)에 꼭 확인하세요.';
+function coverHTML(list,k){if(!list.length)return '';
+ return `<div class="cover"><h4>보험 보장 확인 · ${HN[k]}</h4><ul>${list.map(([n,c])=>`<li><span class="cv ${c[0]}">${CVL[c[0]]}</span><b>${esc(n)}</b>: ${c[1]}</li>`).join('')}</ul><p class="cvn">${CVNOTE}</p></div>`}
+const ITEMS=()=>typeof CL!=='undefined'?CL:SP;
+new MutationObserver(()=>{const sd=$('sum').querySelector('.side');if(!sd||sd.querySelector('.cover')||!LASTB||!R.length)return;
+ const [bi,bj]=LASTB,bE=R[bi]&&R[bi][bj];if(!bE||lv(bE.total)<1)return;const k=bE.top,m=D[bj].m,L=ITEMS();
+ let idx=R.map((r,i)=>[i,r[bj].s[k]]).filter(x=>x[1]>=25).sort((a,b)=>b[1]-a[1]).slice(0,3).map(x=>x[0]);if(!idx.length)idx=[bi];
+ const ul=sd.querySelector('ul');if(ul)ul.insertAdjacentHTML('afterend',coverHTML(idx.map(i=>[L[i].n,cover(L[i],k,m,R[i][bj])]),k))}).observe($('sum'),{childList:true});
+new MutationObserver(()=>{const dt=$('detail');if(dt.querySelector('.cover')||!sel||!R.length)return;const [i,j]=sel,e=R[i]&&R[i][j];if(!e)return;
+ const k=sel[2]&&e.s[sel[2]]>=25?sel[2]:e.top;if(e.s[k]<25)return;const L=ITEMS(),ul=dt.querySelector('ul.act');
+ if(ul)ul.insertAdjacentHTML('afterend',coverHTML([[L[i].n,cover(L[i],k,D[j].m,e)]],k))}).observe($('detail'),{childList:true});
 // ① 내 농장: 고른 가축·품목만 보기 (이 기기에 저장)
 function drawMine(){const sd=$('sido').value,off=x=>x.area&&!x.area.includes(sd)&&!MY.includes(x.n);
  const chip=(x,cls='')=>`<button type="button" class="${cls}" data-n="${esc(x.n)}" aria-pressed="${MY.includes(x.n)}"${off(x)?' disabled title="이 시·도에서 재배하지 않는 품목"':''}>${esc(cls?x.n:x.n.replace(/^시설 /,''))}${x.isNew?' <em class="new">신규</em>':''}</button>`;
