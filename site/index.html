@@ -3,6 +3,7 @@
 <title>축사 기상 신호등</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+KR:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard-dynamic-subset.min.css">
 <style>
 /* VOICE work: 농가가 매일 아침 여는 기상위험 상황판, 따뜻하고 단단하게
    IDEA 크림색 바탕 위 커피색 글자, 행동(조회)은 주황 하나 — 위험 단계만 따뜻한 색 계단
@@ -255,6 +256,41 @@ p,li,.lead{line-height:1.65}
 @media(max-width:600px){.tabs{grid-template-columns:repeat(4,minmax(0,1fr))}.tabs button{font-size:14px;padding:10px 2px}}
 .tyt td,.tyt th{white-space:normal}
 @media(max-width:600px){.tycard{padding:16px}.tyt{font-size:13px}.tyt th,.tyt td{padding:5px 3px}.tyt td.num{white-space:nowrap}}
+/* GREEN 테마 (샘플): 흰 바탕 · 진한 글자 · 초록 행동색 · Pretendard · 둥근 카드(24px)·버튼(16px). 위험 4단계 색은 그대로 */
+:root{--canvas:light-dark(#ffffff,#121417);--soft:light-dark(#f5f7f9,#1b1f24);--tint:var(--soft);--warm:var(--soft);
+--hair:light-dark(#e5e8ec,#2c323a);--field:light-dark(#d5d9df,#3a414a);--ink:light-dark(#111111,#f2f4f6);--body:light-dark(#555c68,#b0b6c0);--mute:light-dark(#6b7280,#9fa4b0);
+--primary:#04875a;--on-primary:#ffffff;--accent:#13bd7e;--gtext:light-dark(#007a52,#3fd39a);--gsoft:light-dark(#e3f7ef,#123326);--deep:var(--canvas);--focus:#04875a;
+--l0:light-dark(#eef1f4,#262b31);--shadow:0 8px 24px light-dark(#dce9f3,rgba(0,0,0,.4))}
+body,.tabs button,.btn,.btn2,.pick select,.pick input,h1,.tyctl select{font-family:Pretendard,-apple-system,BlinkMacSystemFont,system-ui,"Apple SD Gothic Neo","Noto Sans KR","Malgun Gothic",sans-serif}
+h1{font-weight:700;letter-spacing:-.03em}h2{font-weight:700;letter-spacing:-.02em}h3{letter-spacing:-.3px}
+.lead{color:var(--body)}
+.mast{border-bottom-color:var(--hair)}.mast span{color:var(--accent)}
+.mast nav a{border-radius:9999px;font-weight:700}.mast nav a:hover{background:transparent;color:var(--gtext)}
+.mast nav a[aria-current]{background:var(--gsoft);color:var(--gtext)}
+form.pick,.pickbar{background:var(--soft);border-radius:24px}
+.pick select,.pick input{border-radius:12px;border-color:var(--field)}
+.btn{border-radius:16px;font-weight:700;background:var(--primary);min-height:56px}.btn:hover{background:#036e4a}
+.btn2{border-radius:16px;font-weight:700;background:var(--gsoft);color:var(--gtext)}
+.pickbar b{background:var(--gsoft);color:var(--gtext)}
+.tabs{border-radius:16px}.tabs button{border-radius:12px;font-weight:700}
+.tabs button[aria-pressed=true]{background:var(--canvas);color:var(--gtext);box-shadow:0 2px 8px rgba(0,0,0,.08)}
+.sum{background:var(--canvas);color:var(--ink);border:1px solid var(--hair);border-radius:24px;box-shadow:var(--shadow)}
+.sum .where{color:var(--body)}.sum h3{color:var(--ink)}.sum ul{color:var(--ink)}
+.sum .side{border-left-color:var(--hair)}@media(max-width:780px){.sum .side{border-top-color:var(--hair)}}
+.sum .big{font-weight:700;letter-spacing:-.03em}
+.card,details,.dt{border-radius:24px}.card{border:1px solid var(--hair);box-shadow:var(--shadow)}
+details{border:1px solid var(--hair)}details summary::before{background:var(--gsoft);color:var(--gtext)}
+.dt{border:1px solid var(--hair)}.dt tr.on td{box-shadow:inset 3px 0 0 var(--accent)}
+th{background:var(--soft)}
+.cell{border-radius:10px}.cell.sel{outline-color:var(--gtext)}
+.areaBadge{background:var(--gsoft);color:var(--gtext)}
+.chip{border-radius:6px}
+.err{border-color:var(--hair);border-radius:16px}
+.foot{background:var(--soft);color:var(--body)}
+.tycard{background:var(--canvas);color:var(--ink);border:1px solid var(--hair);border-radius:24px;box-shadow:var(--shadow)}.tycard .sub{color:var(--body)}
+#tysvg .land{fill:light-dark(#eef1f4,#2b2f34);stroke:light-dark(#c9ced6,#3a414a)}#tysvg .me{fill:#111}
+.tymap{border-radius:24px;overflow:hidden}
+.mine button[aria-pressed=true],.bigbtn[aria-pressed=true]{background:var(--primary);border-color:var(--primary);color:#fff}
 </style></head><body>
 <div class="mast"><span>농장날씨</span><b class="bsub">&nbsp;위험지수</b><nav aria-label="대시보드"><a href="index.html" aria-current="page">가축</a><a href="crop.html">농작물</a><button type="button" class="bigbtn" id="bigbtn" aria-pressed="false">큰 글씨</button></nav></div>
 <header class="band b-warm"><div class="wrap">
