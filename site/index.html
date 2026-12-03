@@ -301,17 +301,13 @@ th{background:var(--soft)}
 .wrn b{font-weight:700}.wrn .wt{font-size:13px;color:var(--body)}
 .wrn.on{background:light-dark(#fff1ec,#3a1a12);border:1px solid #c62d0a}.wrn.on .wh{color:light-dark(#a3260a,#ff9a7a);font-weight:700}
 .wrn .pre{display:block;margin-top:6px;font-size:14px;color:var(--body)}
-.share{font:700 15px Pretendard,-apple-system,"Apple SD Gothic Neo","Noto Sans KR",sans-serif;background:var(--gsoft);color:var(--gtext);border:0;border-radius:12px;padding:10px 16px;min-height:44px;cursor:pointer;margin-top:14px}
-.share:hover{filter:brightness(.97)}
-.sharebox{display:block;width:100%;margin-top:10px;min-height:150px;font:14px/1.5 Pretendard,"Apple SD Gothic Neo","Noto Sans KR",sans-serif;color:var(--ink);background:var(--canvas);border:1px solid var(--hair);border-radius:12px;padding:12px}
-.sharemsg{font-size:13px;color:var(--gtext);margin-top:6px}
 .frost{margin-top:16px;border:2px solid #3d7fc1;background:light-dark(#eef5fc,#13202c);border-radius:24px;padding:20px 22px}
 .frost h3{margin:0 0 6px;color:light-dark(#1f5c99,#8fc0ef)}.frost ul{margin:6px 0 0;padding-left:20px}.frost li{margin:2px 0}
 .frost .fd{display:flex;flex-wrap:wrap;gap:6px 14px;margin:8px 0;font-size:15px}.frost .fd span{background:var(--canvas);border-radius:10px;padding:6px 10px}
 .prank{margin:10px 0 0;font-size:15px;color:var(--ink)}.prank li{margin:2px 0}
 .ptot{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;margin-top:12px}.ptot div{background:var(--canvas);border-radius:12px;padding:10px 12px}.ptot b{display:block;font-size:20px}.ptot span{font-size:13px;color:var(--body)}
 .printhead{display:none}
-@media print{.mast,form.pick,.pickbar,.tabs,.wrn,.foot,.noprint,.share,.sharebox{display:none!important}body{background:#fff;color:#000}.band{padding-block:8px}
+@media print{.mast,form.pick,.pickbar,.tabs,.wrn,.foot,.noprint{display:none!important}body{background:#fff;color:#000}.band{padding-block:8px}
  .printhead{display:block;border:1px solid #999;border-radius:8px;padding:12px 14px;margin-bottom:12px;font-size:13px;line-height:1.6}.printhead h2{font-size:18px;margin:0 0 6px}
  .dt,.psum{box-shadow:none!important}a[href]::after{content:""}}
 </style></head><body>
@@ -377,7 +373,6 @@ th{background:var(--soft)}
   <h2 id="areaTitle">시군 위험 현황</h2>
   <p class="mute" id="areaSub">기준일자부터 고른 기간 동안 가장 높은 위험 순서입니다. 줄을 누르면 그 지역 상세로 이동합니다.</p>
   <div class="tally" id="tally"></div>
-  <button type="button" class="share" data-share="area">이 지역 안내문 보내기 (문자·카톡)</button><div id="shareArea"></div>
   <div class="scroll"><table class="dt" id="atbl"></table></div>
 </div></section>
 <section class="band b-white v-past" hidden><div class="wrap">
@@ -631,27 +626,6 @@ function showWrn(){const box=$('wrn');if(!box)return;const sido=$('sido').value,
   (part.length?` · <span>같은 시·도 일부: ${part.map(x=>`${esc(x.w)}(${esc(x.sub.slice(0,4).join(', '))}${x.sub.length>4?' 등':''})`).join(', ')}</span>`:'')+
   (r.pre.length?`<span class="pre">예비특보: ${esc(r.pre.join(' · ').slice(0,160))}</span>`:'')+` ${when}`}
 async function loadWrn(){if(STATIC){try{const res=await fetch(`data/warn.json?v=${STATIC.updated}`);WRN=res.ok?await res.json():null}catch(e){WRN=null}}else if(!DEPLOYED)WRN=WRN_DEMO;showWrn()}
-// ⑥ 안내문 보내기 (휴대폰 공유 → 안 되면 복사)
-const TX=e=>(e&&e.textContent||'').replace(/\s+/g,' ').trim();
-function shareText(kind){const sido=$('sido').value,sgg=$('sgg').value,title=document.title,url=location.href.split('#')[0].split('?')[0]+`?sido=${encodeURIComponent(sido)}&sgg=${encodeURIComponent(sgg)}`;
- const w=wrnFor(sido,sgg),L=[];
- if(kind==='farm'){const s=$('sum');L.push(`[${title}] ${TX(s.querySelector('.where'))}`);L.push(`${TX(s.querySelector('.big'))} · ${TX(s.querySelector('.who'))}`);
-  if(w&&w.list.some(x=>x.st==='mine'))L.push(`기상특보: ${w.list.filter(x=>x.st==='mine').map(x=>x.w).join(', ')} 발효 중`);
-  s.querySelectorAll('.today').forEach(e=>L.push(TX(e).replace(/(관심|주의|경계|심각)(?=\S)/,'$1 · ')));if(s.querySelector('.why'))L.push(TX(s.querySelector('.why')));
-  const fr=$('frost');if(fr&&!fr.hidden)L.push('서리 위험: '+[...fr.querySelectorAll('.fd span')].map(TX).join(' / '));
-  L.push('',TX(s.querySelector('.side h3'))+':');s.querySelectorAll('.side li').forEach(e=>L.push('- '+TX(e)))}
- else{L.push(`[${title}] ${sido} 시군 위험 (${TX($('areaSub')).split('부터')[0].replace('기준일자 ','')}부터)`,[...$('tally').children].map(TX).join(' · '));
-  const rows=[...document.querySelectorAll('#atbl tbody tr[data-sgg]')].filter(t=>!/관심/.test(TX(t.querySelector('.badge')))).slice(0,8);
-  rows.forEach(t=>{const c=t.querySelectorAll('td');L.push(`- ${t.dataset.sgg} ${TX(t.querySelector('.badge'))} ${TX(c[3])} ${TX(c[4])}${TX(c[5])&&TX(c[5])!=='–'?' · '+TX(c[5]):''}`)});
-  if(!rows.length)L.push('- 주의 이상인 시군 없음 (모두 관심 단계)');
-  if(w&&w.list.length)L.push('기상특보: '+w.list.map(x=>`${x.w}(${x.sub.length?x.sub.slice(0,5).join(', '):'전역'})`).join(', '))}
- L.push('','자세히: '+url);return L.join('\n').replace(/\n{3,}/g,'\n\n')}
-async function doShare(btn){const kind=btn.dataset.share,text=shareText(kind),host=kind==='area'?$('shareArea'):btn.parentElement;
- let note='';if(navigator.share&&isPhone()){try{await navigator.share({text});return}catch(e){if(e.name==='AbortError')return}}
- try{await navigator.clipboard.writeText(text);note='복사했어요. 문자·카톡·밴드에 붙여 넣으세요.'}catch(e){note='아래 글을 길게 눌러 복사하세요.'}
- host.querySelectorAll('.sharebox,.sharemsg').forEach(x=>x.remove());host.insertAdjacentHTML('beforeend',`<div class="sharemsg">${note}</div><textarea class="sharebox" readonly aria-label="보낼 안내문"></textarea>`);const ta=host.querySelector('.sharebox');ta.value=text;ta.style.height=Math.min(420,ta.scrollHeight+4)+'px'}
-document.addEventListener('click',ev=>{const b=ev.target.closest('button.share');if(b)doShare(b)});
-new MutationObserver(()=>{const sd=$('sum').querySelector('.side');if(sd&&!sd.querySelector('.share'))sd.insertAdjacentHTML('beforeend','<button type="button" class="share" data-share="farm">안내문 보내기 (문자·카톡)</button>')}).observe($('sum'),{childList:true});
 // ① 내 농장: 고른 가축·품목만 보기 (이 기기에 저장)
 function drawMine(){$('mine').innerHTML=`<b>내 가축</b><button type="button" data-n="" aria-pressed="${!MY.length}">전체</button>`+SP_ALL.map(x=>`<button type="button" data-n="${esc(x.n)}" aria-pressed="${MY.includes(x.n)}">${esc(x.n)}</button>`).join('')+`<small>${MY.length?'고른 가축만 보여줍니다 · 이 기기에 저장됨':'눌러서 내 가축만 골라 보세요'}</small>`}
 $('mine').addEventListener('click',ev=>{const b=ev.target.closest('button[data-n]');if(!b)return;const n=b.dataset.n;
