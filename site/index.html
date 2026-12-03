@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>우리 축사 기상 신호등</title>
+<title>축사 기상 신호등</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+KR:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
@@ -111,10 +111,19 @@ details[open]{padding-bottom:24px}
 .tally span{border-radius:12px;padding:10px 16px;font-size:15px}.tally b{font-size:22px;margin-right:4px}
 .dt td.rk{color:var(--body);width:3em}
 .go{color:var(--primary);font-weight:600;white-space:nowrap}
+.sig{display:inline-flex;align-items:center;gap:7px;background:#201515;border-radius:9999px;padding:8px 12px;vertical-align:middle}
+.sig i{display:block;width:16px;height:16px;border-radius:50%;background:var(--c);box-shadow:0 0 10px var(--c)}
+h1.withsig{display:flex;flex-wrap:wrap;align-items:center;gap:14px 18px}
+.sigbox{display:inline-flex;gap:14px;background:#120d0c;border:1px solid #3d3330;border-radius:9999px;padding:10px 18px;margin-bottom:18px}
+.sigbox span{display:flex;flex-direction:column;align-items:center;gap:6px;font-size:12px;color:#939084}
+.sigbox i{display:block;width:30px;height:30px;border-radius:50%;background:#3d3330}
+.sigbox i.on{background:var(--c);box-shadow:0 0 18px var(--c),0 0 4px var(--c)}
+.sigbox span.on{color:#fffefb;font-weight:700}
+@media(max-width:600px){.sigbox{gap:10px;padding:8px 14px}.sigbox i{width:24px;height:24px}.sig i{width:13px;height:13px}}
 </style></head><body>
 <div class="mast"><span>농장기상</span>&nbsp;위험예보<nav aria-label="대시보드"><a href="index.html" aria-current="page">가축</a><a href="crop.html">농작물</a></nav></div>
 <header class="band b-warm"><div class="wrap">
-  <h1>우리 축사 기상 신호등</h1>
+  <h1 class="withsig"><span class="sig" aria-hidden="true"><i style="--c:#2e9e5b"></i><i style="--c:#f5c542"></i><i style="--c:#ff8a1f"></i><i style="--c:#e0301e"></i></span>축사 기상 신호등</h1>
   <div class="rule"></div>
   <p class="lead">기준일자부터 앞으로의 예보를 가축별 위험 4단계로 보여줍니다.</p>
   <form class="pick" id="pick" autocomplete="off">
@@ -253,7 +262,7 @@ function render(){
  const bE=R[b[0]][b[1]],bD=D[b[1]],selKey=sel.join(','),W=D.map(warns);
  const bl=lv(bE.total),wk=d=>`${d.m}월 ${d.dd}일(${d.w})`;
  const who=R.map((r,i)=>[i,r[b[1]].total]).filter(x=>x[1]>=50).sort((a,c)=>c[1]-a[1]).slice(0,3).map(x=>SP[x[0]].n);
- $('sum').innerHTML=`<div><div class="where">${esc(place)} · 기준일자 ${D[0].m}/${D[0].dd}부터 ${n}일</div>
+ $('sum').innerHTML=`<div><div class="sigbox" role="img" aria-label="기상 신호등: ${LV[bl]}">${["#2e9e5b", "#f5c542", "#ff8a1f", "#e0301e"].map((c,i)=>`<span class="${i===bl?'on':''}"><i class="${i===bl?'on':''}" style="--c:${c}"></i>${LV[i]}</span>`).join('')}</div><div class="where">${esc(place)} · 기준일자 ${D[0].m}/${D[0].dd}부터 ${n}일</div>
   <div class="big">${bl>=1?`${wk(bD)} ${HN[bE.top]}`:'큰 위험 없음'}</div>
   <div class="who"><span class="lvl c${bl}">${LV[bl]}</span>&nbsp; ${bl>=2?`특히 위험: ${(who.length?who:[SP[b[0]].n]).join(', ')}`:bl===1?`${SP[b[0]].n} 등 주의 관리`:'평소처럼 관리하면 됩니다'}</div></div>
   <div class="side"><h3>지금 할 일</h3><ul>${(bl>=1?ACT[bE.top].slice(0,3):['환기·음수·사료 상태 매일 점검']).map(a=>`<li>${a}</li>`).join('')}</ul></div>`;
