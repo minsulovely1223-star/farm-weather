@@ -166,6 +166,9 @@ h1.withsig{display:flex;flex-wrap:wrap;align-items:center;gap:14px 18px}
 .btn2{font:600 16px Inter,"Noto Sans KR",sans-serif;background:var(--ink);color:var(--canvas);border:0;border-radius:12px;padding:12px 20px;min-height:48px;cursor:pointer;margin-top:10px}
 .dt tr.tgt td{background:var(--soft);font-weight:600}
 @media(max-width:600px){.dt tr.tgt{box-shadow:inset 3px 0 0 var(--primary);background:var(--soft)}}
+.catpick select{font:500 15px Inter,"Noto Sans KR",sans-serif;border:1px solid var(--field);border-radius:9999px;padding:8px 14px;min-height:44px;background:var(--canvas);color:var(--ink)}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+.mine em.new{font-style:normal;font-size:11px;font-weight:700;color:var(--primary);margin-left:2px}
 </style></head><body>
 <div class="mast"><span>농장날씨</span>&nbsp;위험지수<nav aria-label="대시보드"><a href="index.html">가축</a><a href="crop.html" aria-current="page">농작물</a></nav></div>
 <header class="band b-warm"><div class="wrap">
@@ -196,7 +199,7 @@ h1.withsig{display:flex;flex-wrap:wrap;align-items:center;gap:14px 18px}
   <h2>품목별 위험</h2>
   <p class="mute">숫자는 위험지수(0~100), 품목 아래는 지금 생육단계입니다. 칸을 누르면 원인과 할 일이 나옵니다.</p>
   <div class="main">
-    <div class="scroll"><div class="board" id="sp"></div><div class="legend" id="legend"></div></div>
+    <div class="scroll"><div class="board" id="sp"></div><div class="legend" id="legend"></div><p class="small mute" id="cropNote" style="margin-top:8px"></p></div>
     <div class="card" id="detail" aria-live="polite"></div>
   </div>
 </div></section>
@@ -215,7 +218,7 @@ h1.withsig{display:flex;flex-wrap:wrap;align-items:center;gap:14px 18px}
   </div>
   <div class="sec">
     <h3>계산 방식</h3>
-    <p>품목마다 달(月)별 생육단계와 그 시기에 피해를 주는 재해를 정해 두고, 해당 시기의 재해만 0~100점으로 매깁니다. 가장 큰 점수에 겹친 재해를 더해 종합 점수를 냅니다. 가뭄은 비 없는 날이 이어진 일수로 계산합니다(조회 기간 안에서만). 우박은 예보값이 없어 제외했습니다. <b>관심 0~24 · 주의 25~49 · 경계 50~74 · 심각 75 이상.</b> 기준은 농촌진흥청 재해 대응 기술자료 등을 참고한 근사치입니다.</p>
+    <p>2026년 농작물재해보험 대상 78개 품목(신규: 노지 오이·시설 깻잎)마다 달(月)별 생육단계와 그 시기에 피해를 주는 재해를 정해 두고, 해당 시기의 재해만 0~100점으로 매깁니다. 가장 큰 점수에 겹친 재해를 더해 종합 점수를 냅니다. 가뭄은 비 없는 날이 이어진 일수로 계산합니다(조회 기간 안에서만). 우박은 예보값이 없어 제외했습니다. <b>관심 0~24 · 주의 25~49 · 경계 50~74 · 심각 75 이상.</b> 기준은 농촌진흥청 재해 대응 기술자료 등을 참고한 근사치입니다.</p>
     <div class="scroll"><table id="thr"></table></div>
   </div>
 </details>
@@ -245,31 +248,80 @@ const HZ=[{k:'low',n:'저온'},{k:'heat',n:'폭염·일소'},{k:'rain',n:'호우
 const HN=Object.fromEntries(HZ.map(h=>[h.k,h.n]));
 const M=(a,b)=>{const r=[];for(let m=a;;m=m%12+1){r.push(m);if(m===b)break}return r};
 // 품목: st=월별 생육단계(1~12월), low=[[해당월],[주의,경계,심각,최대] 최저기온], heat=[[월],[최고기온 단계]], rain/wind/snow/dry=[[월],가중치]
+// 농작물재해보험 2026년 대상 78개 품목 (농림축산식품부: '25년 76 → '26년 78, 신규 노지 오이·시설 깻잎)
+// 품목: n=이름, g=분류, st=월별 생육단계("월-월단계" 목록, 없는 달은 '-'), low=[[월],[주의,경계,심각,최대] 최저기온,원인], heat=[[월],[최고기온 단계]], rain/wind/snow/dry=[[월],가중치]
+// 기준값은 농촌진흥청 재해 대응 자료 등을 참고한 근사치입니다.
+const stg=s=>{const a=Array(12).fill('-');s.split(',').forEach(p=>{const m=p.trim().match(/^(\d+)(?:-(\d+))?(.+)$/);let x=+m[1];const y=+(m[2]||m[1]);for(;;x=x%12+1){a[x-1]=m[3];if(x===y)break}});return a};
+const F=(n,g,st,o)=>({n,g,st:stg(st),...o});
+const FRZ=(t)=>[M(12,2),t,'동해'];
+const HOUSE={low:[[M(11,3),[-8,-12,-15,-18],'난방 부담·동해']],heat:[M(6,8),[33,35,37,39]],rain:[M(1,12),.8],wind:[M(1,12),1.3],snow:[M(11,3),1.4]};
+const MUSH={low:[[M(12,2),[-10,-13,-16,-20],'재배사 난방 부담']],heat:[M(6,8),[32,34,36,38]],wind:[M(1,12),1.2],snow:[M(11,3),1.3],rain:[M(6,9),.6]};
+const SOUTH=['전라남도','경상남도','제주특별자치도','부산광역시','광주광역시','울산광역시'];
 const CR=[
- {n:'사과',g:'과수',st:['휴면기','휴면기','발아기','개화기','착과기','과실비대기','과실비대기','과실비대기','수확기','수확기','휴면기','휴면기'],
-  low:[[M(3,4),[2,0,-1.5,-3],'개화기 서리(동상해)'],[[5],[3,1,0,-1.5],'어린 과실 서리'],[M(12,2),[-15,-20,-25,-28],'동해']],heat:[M(7,9),[31,33,35,37]],rain:[M(6,9),1],wind:[M(8,10),1.25],snow:[M(12,3),.8],dry:[M(5,8),1]},
- {n:'배',g:'과수',st:['휴면기','휴면기','발아기','개화기','착과기','과실비대기','과실비대기','과실비대기','수확기','수확기','휴면기','휴면기'],
-  low:[[M(3,4),[1,-1,-2,-3.5],'개화기 서리(동상해)'],[[5],[3,1,0,-1.5],'어린 과실 서리'],[M(12,2),[-15,-20,-25,-28],'동해']],heat:[M(7,9),[32,34,36,38]],rain:[M(6,9),1],wind:[M(8,10),1.3],snow:[M(12,3),.8],dry:[M(5,8),1]},
- {n:'복숭아',g:'과수',st:['휴면기','휴면기','발아기','개화기','착과기','과실비대기','수확기','수확기','수확기','낙엽기','휴면기','휴면기'],
-  low:[[M(3,4),[1,-1,-2,-3],'개화기 서리(동상해)'],[M(12,2),[-12,-15,-18,-22],'동해']],heat:[M(6,8),[32,34,36,38]],rain:[M(6,8),1.1],wind:[M(6,9),1.1],snow:[M(12,3),.9],dry:[M(5,8),1]},
- {n:'포도',g:'과수',st:['휴면기','휴면기','휴면기','발아기','개화기','과실비대기','착색기','수확기','수확기','낙엽기','휴면기','휴면기'],
-  low:[[M(4,5),[2,0,-1,-2],'발아기 늦서리'],[M(12,2),[-12,-15,-18,-21],'동해']],heat:[M(7,8),[32,34,36,38]],rain:[M(6,9),1.15],wind:[M(7,9),1],snow:[M(12,2),.8],dry:[M(5,8),1]},
- {n:'단감',g:'과수',st:['휴면기','휴면기','휴면기','발아기','개화기','착과기','과실비대기','과실비대기','과실비대기','수확기','수확기','휴면기'],
-  low:[[M(4,5),[2,0,-1,-2],'발아기 늦서리'],[M(12,2),[-10,-13,-16,-20],'동해']],heat:[M(7,9),[32,34,36,38]],rain:[M(6,9),1],wind:[M(8,10),1.2],snow:[M(12,2),.8],dry:[M(6,8),1]},
- {n:'감귤',g:'과수',area:['제주특별자치도'],st:['수확기','휴면기','발아기','발아기','개화기','착과기','과실비대기','과실비대기','과실비대기','착색기','수확기','수확기'],
-  low:[[[12,1,2],[-2,-4,-6,-8],'동해(언 피해)']],heat:[M(7,9),[32,34,36,38]],rain:[M(6,9),1],wind:[M(8,10),1.2],snow:[M(12,2),.6],dry:[M(7,9),1]},
- {n:'벼',g:'식량작물',st:['-','-','-','육묘기','이앙기','분얼기','분얼기','출수기','등숙기','수확기','-','-'],
-  low:[[[5],[12,10,8,6],'모 저온 피해'],[M(7,8),[17,15,13,11],'출수기 냉해']],heat:[[8],[35,37,39,41]],rain:[M(6,9),1],wind:[M(8,9),1.2],snow:[[],0],dry:[M(5,6),1.2]},
- {n:'고추',g:'밭작물',st:['-','-','육묘기','육묘기','정식기','생육기','수확기','수확기','수확기','수확기','-','-'],
-  low:[[[5],[5,3,1,0],'정식 직후 저온'],[[10],[3,1,0,-2],'첫서리']],heat:[M(7,8),[33,35,37,39]],rain:[M(6,9),1.2],wind:[M(6,9),1.1],snow:[[],0],dry:[M(5,8),1]},
- {n:'마늘',g:'밭작물',st:['월동기','월동기','생육재개기','생육기','구비대기','수확기','-','-','파종기','파종기','월동기','월동기'],
-  low:[[M(11,2),[-10,-13,-16,-20],'월동 동해'],[M(3,4),[-3,-5,-7,-9],'생육재개기 저온']],heat:[[],[99,99,99,99]],rain:[M(4,6),1],wind:[M(4,5),.8],snow:[M(12,2),.5],dry:[M(3,5),1.1]},
- {n:'양파',g:'밭작물',st:['월동기','월동기','생육재개기','생육기','구비대기','수확기','-','-','육묘기','정식기','월동기','월동기'],
-  low:[[M(11,2),[-8,-11,-14,-18],'월동 동해'],[M(3,4),[-2,-4,-6,-8],'생육재개기 저온']],heat:[[],[99,99,99,99]],rain:[M(4,6),1],wind:[M(4,5),.8],snow:[M(12,2),.5],dry:[M(3,5),1.1]},
- {n:'가을배추',g:'밭작물',st:['-','-','-','-','-','-','육묘기','정식기','결구기','결구기','수확기','-'],
-  low:[[[11],[-3,-5,-7,-9],'결구 동해']],heat:[M(8,9),[30,32,34,36]],rain:[M(8,10),1.1],wind:[M(8,10),.8],snow:[[11],.6],dry:[M(8,9),1.1]},
- {n:'시설작물',g:'하우스',st:['재배기','재배기','재배기','재배기','재배기','재배기','재배기','재배기','재배기','재배기','재배기','재배기'],
-  low:[[M(11,3),[-8,-12,-15,-18],'난방 부담·동해']],heat:[M(6,8),[33,35,37,39]],rain:[M(1,12),.8],wind:[M(1,12),1.3],snow:[M(11,3),1.4],dry:[[],0]}];
+ // ── 과수 (13)
+ F('사과','과수','1-2휴면기,3발아기,4개화기,5착과기,6-8과실비대기,9-10수확기,11-12휴면기',{low:[[M(3,4),[2,0,-1.5,-3],'개화기 서리(동상해)'],[[5],[3,1,0,-1.5],'어린 과실 서리'],FRZ([-15,-20,-25,-28])],heat:[M(7,9),[31,33,35,37]],rain:[M(6,9),1],wind:[M(8,10),1.25],snow:[M(12,3),.8],dry:[M(5,8),1]}),
+ F('배','과수','1-2휴면기,3발아기,4개화기,5착과기,6-8과실비대기,9-10수확기,11-12휴면기',{low:[[M(3,4),[1,-1,-2,-3.5],'개화기 서리(동상해)'],[[5],[3,1,0,-1.5],'어린 과실 서리'],FRZ([-15,-20,-25,-28])],heat:[M(7,9),[32,34,36,38]],rain:[M(6,9),1],wind:[M(8,10),1.3],snow:[M(12,3),.8],dry:[M(5,8),1]}),
+ F('단감','과수','1-3휴면기,4발아기,5개화기,6착과기,7-9과실비대기,10-11수확기,12휴면기',{area:[...SOUTH,'경상북도','대구광역시'],low:[[M(4,5),[2,0,-1,-2],'발아기 늦서리'],FRZ([-10,-13,-16,-20])],heat:[M(7,9),[32,34,36,38]],rain:[M(6,9),1],wind:[M(8,10),1.2],snow:[M(12,2),.8],dry:[M(6,8),1]}),
+ F('감귤','과수','1수확기,2휴면기,3-4발아기,5개화기,6착과기,7-9과실비대기,10착색기,11-12수확기',{area:['제주특별자치도'],low:[[[12,1,2],[-2,-4,-6,-8],'동해(언 피해)']],heat:[M(7,9),[32,34,36,38]],rain:[M(6,9),1],wind:[M(8,10),1.2],snow:[M(12,2),.6],dry:[M(7,9),1]}),
+ F('참다래','과수','1-3휴면기,4발아기,5개화기,6-9과실비대기,10-11수확기,12휴면기',{area:SOUTH,low:[[[4],[2,0,-1,-2],'발아기 늦서리'],FRZ([-8,-10,-12,-15])],heat:[M(7,8),[32,34,36,38]],rain:[M(6,9),1],wind:[M(8,10),1.3],snow:[M(12,2),.9],dry:[M(7,8),1]}),
+ F('자두','과수','1-2휴면기,3발아기,4개화기,5착과기,6-8수확기,9-10낙엽기,11-12휴면기',{low:[[M(3,4),[1,-1,-2,-3],'개화기 서리(동상해)'],FRZ([-15,-18,-21,-25])],heat:[M(6,8),[32,34,36,38]],rain:[M(6,8),1.1],wind:[M(6,8),1.1],snow:[M(12,2),.8],dry:[M(5,7),1]}),
+ F('매실','과수','1휴면기,2-3개화기,4-5과실비대기,6수확기,7-11생육기,12휴면기',{low:[[M(2,3),[0,-2,-3,-4],'개화기 서리(동상해)'],[[12,1],[-15,-18,-21,-24],'동해']],rain:[M(5,6),1],wind:[M(5,6),1],snow:[M(12,2),.7],dry:[M(4,5),1]}),
+ F('포도','과수','1-3휴면기,4발아기,5개화기,6과실비대기,7착색기,8-9수확기,10낙엽기,11-12휴면기',{low:[[M(4,5),[2,0,-1,-2],'발아기 늦서리'],FRZ([-12,-15,-18,-21])],heat:[M(7,8),[32,34,36,38]],rain:[M(6,9),1.15],wind:[M(7,9),1],snow:[M(12,2),.8],dry:[M(5,8),1]}),
+ F('복숭아','과수','1-2휴면기,3발아기,4개화기,5착과기,6과실비대기,7-9수확기,10낙엽기,11-12휴면기',{low:[[M(3,4),[1,-1,-2,-3],'개화기 서리(동상해)'],FRZ([-12,-15,-18,-22])],heat:[M(6,8),[32,34,36,38]],rain:[M(6,8),1.1],wind:[M(6,9),1.1],snow:[M(12,3),.9],dry:[M(5,8),1]}),
+ F('무화과','과수','1-3휴면기,4발아기,5-7과실비대기,8-10수확기,11-12휴면기',{area:['전라남도','경상남도','제주특별자치도'],low:[[[4],[3,1,0,-2],'새순 서리'],FRZ([-6,-8,-10,-12])],heat:[M(7,8),[33,35,37,39]],rain:[M(8,9),1.15],wind:[M(8,10),1.2],snow:[M(12,2),.7],dry:[M(6,8),1]}),
+ F('유자','과수','1-3휴면기,4발아기,5개화기,6-9과실비대기,10-11수확기,12휴면기',{area:['전라남도','경상남도'],low:[FRZ([-7,-9,-11,-13])],heat:[M(7,8),[33,35,37,39]],rain:[M(6,9),1],wind:[M(8,10),1.1],snow:[M(12,2),.6],dry:[M(7,8),1]}),
+ F('살구','과수','1-2휴면기,3-4개화기,5과실비대기,6-7수확기,8-10생육기,11-12휴면기',{low:[[M(3,4),[0,-2,-3,-4],'개화기 서리(동상해)'],FRZ([-15,-18,-21,-25])],rain:[M(6,7),1.1],wind:[M(6,7),1],snow:[M(12,2),.7],dry:[M(5,6),1]}),
+ F('블루베리','과수','1-3휴면기,4개화기,5과실비대기,6-8수확기,9-10생육기,11-12휴면기',{low:[[[4],[1,-1,-2,-3],'개화기 서리'],FRZ([-15,-20,-25,-28])],heat:[M(6,8),[32,34,36,38]],rain:[M(6,8),1],wind:[M(6,8),.9],snow:[M(12,2),.8],dry:[M(5,8),1.1]}),
+ // ── 식량작물 (11)
+ F('벼','식량작물','4육묘기,5이앙기,6-7분얼기,8출수기,9등숙기,10수확기',{low:[[[5],[12,10,8,6],'모 저온 피해'],[M(7,8),[17,15,13,11],'출수기 냉해']],heat:[[8],[35,37,39,41]],rain:[M(6,9),1],wind:[M(8,9),1.2],dry:[M(5,6),1.2]}),
+ F('밀','식량작물','10-11파종기,12-2월동기,3생육재개기,4출수기,5등숙기,6수확기',{low:[[M(12,2),[-10,-13,-16,-20],'월동 동해'],[[4],[-1,-3,-5,-7],'출수기 저온']],rain:[M(5,6),1.1],wind:[[5],1.1],snow:[M(12,2),.4],dry:[M(3,4),1]}),
+ F('보리','식량작물','10-11파종기,12-2월동기,3생육재개기,4출수기,5등숙기,6수확기',{low:[[M(12,2),[-9,-12,-15,-19],'월동 동해'],[[4],[-1,-3,-5,-7],'출수기 저온']],rain:[M(5,6),1.1],wind:[[5],1.1],snow:[M(12,2),.4],dry:[M(3,4),1]}),
+ F('귀리','식량작물','10-11파종기,12-2월동기,3생육재개기,4출수기,5등숙기,6수확기',{low:[[M(12,2),[-8,-11,-14,-18],'월동 동해'],[[4],[0,-2,-4,-6],'출수기 저온']],rain:[M(5,6),1.1],wind:[[5],1.1],snow:[M(12,2),.4],dry:[M(3,4),1]}),
+ F('감자','식량작물','3파종기,4-5생육기,6수확기',{low:[[M(3,4),[-1,-3,-5,-7],'싹 서리']],heat:[[6],[30,32,34,36]],rain:[M(6,6),1.1],dry:[M(4,5),1.1]}),
+ F('고구마','식량작물','5정식기,6-8생육기,9-10수확기',{low:[[[5],[8,6,4,2],'정식 후 저온'],[[10],[3,1,0,-2],'첫서리']],rain:[M(7,9),1],wind:[M(8,9),.9],dry:[M(5,7),1.1]}),
+ F('콩','식량작물','6파종기,7-8개화기,9결실기,10수확기',{low:[[[10],[3,1,0,-2],'첫서리']],heat:[[8],[33,35,37,39]],rain:[M(7,9),1.1],wind:[M(8,9),1],dry:[M(7,8),1.2]}),
+ F('옥수수','식량작물','4파종기,5-6생육기,7-8수확기',{low:[[M(4,5),[5,3,1,0],'파종 후 저온']],heat:[[7],[33,35,37,39]],rain:[M(7,8),1],wind:[M(7,9),1.3],dry:[M(6,7),1.2]}),
+ F('팥','식량작물','6-7파종기,8개화기,9결실기,10수확기',{low:[[[10],[3,1,0,-2],'첫서리']],heat:[[8],[33,35,37,39]],rain:[M(7,9),1.15],wind:[M(8,9),1],dry:[M(7,8),1.1]}),
+ F('메밀','식량작물','8파종기,9개화기,10수확기',{low:[[[10],[2,0,-1,-3],'첫서리']],rain:[M(8,9),1],wind:[M(9,10),1.2],dry:[[8],1]}),
+ F('녹두','식량작물','6-7파종기,8개화기,9-10수확기',{low:[[[10],[3,1,0,-2],'첫서리']],heat:[[8],[33,35,37,39]],rain:[M(7,9),1.15],wind:[M(8,9),1],dry:[M(7,8),1.1]}),
+ // ── 채소 (15)
+ F('양파','채소','1-2월동기,3생육재개기,4생육기,5구비대기,6수확기,9육묘기,10정식기,11-12월동기',{low:[[M(11,2),[-8,-11,-14,-18],'월동 동해'],[M(3,4),[-2,-4,-6,-8],'생육재개기 저온']],rain:[M(4,6),1],wind:[M(4,5),.8],snow:[M(12,2),.5],dry:[M(3,5),1.1]}),
+ F('마늘','채소','1-2월동기,3생육재개기,4생육기,5구비대기,6수확기,9-10파종기,11-12월동기',{low:[[M(11,2),[-10,-13,-16,-20],'월동 동해'],[M(3,4),[-3,-5,-7,-9],'생육재개기 저온']],rain:[M(4,6),1],wind:[M(4,5),.8],snow:[M(12,2),.5],dry:[M(3,5),1.1]}),
+ F('양배추','채소','1-3수확기,8정식기,9-10생육기,11-12결구기',{area:SOUTH,low:[[M(12,2),[-5,-8,-10,-12],'결구 동해']],heat:[M(8,9),[30,32,34,36]],rain:[M(8,10),1],wind:[M(8,10),.9],snow:[M(12,2),.5],dry:[M(8,9),1]}),
+ F('배추','채소','7육묘기,8정식기,9-10결구기,11수확기',{low:[[[11],[-3,-5,-7,-9],'결구 동해']],heat:[M(8,9),[30,32,34,36]],rain:[M(8,10),1.1],wind:[M(8,10),.8],snow:[[11],.6],dry:[M(8,9),1.1]}),
+ F('무','채소','8파종기,9-10생육기,11수확기',{low:[[[11],[-3,-5,-7,-9],'뿌리 동해']],heat:[M(8,9),[31,33,35,37]],rain:[M(8,10),1.1],wind:[M(8,10),.8],dry:[M(8,9),1]}),
+ F('파','채소','1-12재배기',{low:[FRZ([-10,-13,-16,-20])],heat:[M(7,8),[33,35,37,39]],rain:[M(7,9),1.1],wind:[M(8,9),.8],snow:[M(12,2),.5],dry:[M(5,6),1]}),
+ F('단호박','채소','4정식기,5-6생육기,7-8수확기',{low:[[M(4,5),[5,3,1,0],'정식 후 저온']],heat:[M(7,8),[33,35,37,39]],rain:[M(6,8),1.1],wind:[M(7,8),1],dry:[M(5,6),1]}),
+ F('시금치','채소','1-2월동기,3수확기,10파종기,11-12월동기',{low:[[M(12,2),[-10,-13,-16,-20],'월동 동해']],snow:[M(12,2),.4],dry:[[10],1]}),
+ F('당근','채소','1-2수확기,8파종기,9-11생육기,12수확기',{area:SOUTH,low:[[M(12,2),[-4,-6,-8,-10],'뿌리 동해']],heat:[[8],[31,33,35,37]],rain:[M(8,10),1],wind:[M(9,10),.9],dry:[M(8,9),1.1]}),
+ F('고추','채소','3-4육묘기,5정식기,6생육기,7-10수확기',{low:[[[5],[5,3,1,0],'정식 직후 저온'],[[10],[3,1,0,-2],'첫서리']],heat:[M(7,8),[33,35,37,39]],rain:[M(6,9),1.2],wind:[M(6,9),1.1],dry:[M(5,8),1]}),
+ F('브로콜리','채소','1-2수확기,8정식기,9-11생육기,12수확기',{area:SOUTH,low:[[M(12,2),[-3,-5,-7,-9],'꽃봉오리 동해']],rain:[M(8,10),1],wind:[M(9,10),1],dry:[M(8,9),1]}),
+ F('양상추','채소','8정식기,9-10생육기,11수확기',{low:[[[11],[0,-2,-4,-6],'결구 저온']],heat:[M(8,9),[30,32,34,36]],rain:[M(8,10),1.1],wind:[M(9,10),.9],dry:[M(8,9),1]}),
+ F('수박','채소','4정식기,5-6생육기,7-8수확기',{low:[[M(4,5),[5,3,1,0],'정식 후 저온']],heat:[M(7,8),[34,36,38,40]],rain:[M(6,8),1.2],wind:[M(7,8),.9],dry:[M(5,6),1]}),
+ F('생강','채소','4-5파종기,6-9생육기,10수확기',{low:[[[10],[3,1,0,-2],'첫서리']],heat:[[8],[33,35,37,39]],rain:[M(7,9),1.2],wind:[M(8,9),.9],dry:[M(6,8),1.1]}),
+ F('오이','채소','4정식기,5생육기,6-9수확기',{isNew:1,low:[[M(4,5),[8,6,4,2],'정식 후 저온']],heat:[M(7,8),[32,34,36,38]],rain:[M(6,9),1.1],wind:[M(7,9),1.1],dry:[M(6,8),1]}),
+ // ── 특용작물 (4)
+ F('오디','특용작물','1-3휴면기,4발아기,5-6수확기,7-10생육기,11-12휴면기',{low:[[[4],[2,0,-1,-2],'새순 서리'],FRZ([-18,-22,-25,-28])],rain:[M(5,6),1.1],wind:[M(5,6),.9],dry:[M(4,5),1]}),
+ F('차','특용작물','1-3월동기,4-5수확기,6-10생육기,11-12월동기',{area:['전라남도','경상남도','제주특별자치도'],low:[[[4],[1,-1,-2,-3],'새순 서리'],FRZ([-6,-9,-12,-15])],heat:[[8],[33,35,37,39]],snow:[M(12,2),.6],dry:[M(7,8),1]}),
+ F('인삼','특용작물','1-3휴면기,4-5출아기,6-9생육기,10수확기,11-12휴면기',{low:[[M(4,5),[0,-2,-4,-6],'출아기 서리']],heat:[M(7,8),[30,32,34,36]],rain:[M(6,8),1.1],wind:[M(1,12),1.2],snow:[M(12,3),1.3]}),
+ F('참깨','특용작물','5파종기,6-7생육기,8수확기',{low:[[[5],[8,6,4,2],'파종 후 저온']],rain:[M(7,8),1.2],wind:[[8],1.1],dry:[M(6,7),1]}),
+ // ── 임산물 (8)
+ F('떫은감','임산물','1-3휴면기,4발아기,5개화기,6착과기,7-9과실비대기,10-11수확기,12휴면기',{low:[[M(4,5),[2,0,-1,-2],'발아기 늦서리'],FRZ([-15,-18,-21,-24])],heat:[M(7,9),[32,34,36,38]],rain:[M(6,9),1],wind:[M(8,10),1.2],snow:[M(12,2),.8],dry:[M(6,8),1]}),
+ F('밤','임산물','1-3휴면기,4-5발아기,6개화기,7-8결실기,9-10수확기,11-12휴면기',{low:[[[4],[1,-1,-2,-3],'새순 늦서리'],FRZ([-18,-22,-25,-28])],rain:[M(8,9),1],wind:[M(8,10),1.25],snow:[M(12,2),.7],dry:[M(7,8),1]}),
+ F('대추','임산물','1-4휴면기,5발아기,6-7개화기,8결실기,9-10수확기,11-12휴면기',{low:[[[5],[2,0,-1,-2],'새순 늦서리'],FRZ([-18,-22,-25,-28])],rain:[M(6,9),1.15],wind:[M(9,10),1.1],snow:[M(12,2),.7],dry:[M(7,8),1]}),
+ F('복분자','임산물','1-3휴면기,4개화기,5결실기,6수확기,7-10생육기,11-12휴면기',{low:[[[4],[1,-1,-2,-3],'개화기 서리'],FRZ([-15,-18,-21,-24])],heat:[[6],[32,34,36,38]],rain:[[6],1.1],wind:[M(5,6),.9],dry:[M(4,5),1]}),
+ F('오미자','임산물','1-3휴면기,4발아기,5개화기,6-8결실기,9수확기,10-12휴면기',{low:[[M(4,5),[2,0,-1,-2],'새순 늦서리']],heat:[M(7,8),[31,33,35,37]],rain:[M(7,9),1],wind:[M(8,9),1.1],dry:[M(6,7),1]}),
+ F('호두','임산물','1-3휴면기,4발아기,5개화기,6-8결실기,9수확기,10-12휴면기',{low:[[M(4,5),[1,-1,-2,-3],'새순 늦서리'],FRZ([-18,-22,-25,-28])],rain:[M(7,9),1],wind:[M(8,9),1.2],snow:[M(12,2),.7],dry:[M(6,8),1]}),
+ F('표고버섯','임산물','1-12재배기',{low:[FRZ([-10,-13,-16,-20])],heat:[M(7,8),[32,34,36,38]],wind:[M(1,12),1.1],snow:[M(12,3),1.2],dry:[M(4,6),1]}),
+ F('두릅','임산물','1-3휴면기,4수확기,5-10생육기,11-12휴면기',{low:[[[4],[1,-1,-2,-3],'새순 서리'],FRZ([-18,-22,-25,-28])],heat:[[8],[33,35,37,39]],dry:[M(4,5),1]}),
+ // ── 버섯 (3) · 시설작물 (24): 재배사·하우스라 기본 화면에선 한 줄로 묶음
+ {n:'버섯 재배사(3종)',g:'버섯',rep:1,st:Array(12).fill('재배기'),...MUSH},
+ ...['느타리버섯','양송이버섯','새송이버섯'].map(n=>({n,g:'버섯',sub:1,st:Array(12).fill('재배기'),...MUSH})),
+ {n:'시설작물(24종)',g:'시설',rep:1,st:Array(12).fill('재배기'),...HOUSE},
+ ...['딸기','오이','토마토','참외','풋고추','호박','국화','수박','멜론','파프리카','상추','부추','시금치','가지','배추','백합','카네이션','미나리','쑥갓','장미','무','대파','쪽파','깻잎'].map(n=>({n:'시설 '+n,g:'시설',sub:1,isNew:n==='깻잎'?1:0,st:Array(12).fill('재배기'),...HOUSE}))];
+CR.forEach(c=>{c.low=c.low||[];c.heat=c.heat||[[],[99,99,99,99]];for(const k of ['rain','wind','snow','dry'])c[k]=c[k]||[[],0]});
+const CATS=['과수','식량작물','채소','특용작물','임산물','버섯','시설'],HOUSEG=['시설','버섯'],TOPN=12;
+let mineCat='과수',TRIM=null;
 const PT={rain:[[20,0],[50,25],[80,50],[150,75],[250,100]],snow:[[1,0],[5,25],[10,50],[20,75],[30,100]],wind:[[5,0],[9,25],[14,50],[21,75],[25,100]],dry:[[3,0],[5,25],[7,50],[10,75],[14,100]]};
 const ACT={
  low:['서리 예보 밤: 미세살수·방상팬·연소법으로 과원 온도 유지','어린 작물은 부직포·비닐 터널로 보온','피해 후 결실 상태 확인, 인공수분·적과 조절'],
@@ -283,7 +335,7 @@ const ACT_RICE=['논물을 깊게 대어(10cm 이상) 이삭 보호','질소 비
 const ACT_FIELD={heat:['차광망 설치, 미세살수로 과실·잎 온도 낮추기','아침·저녁 관수로 토양 수분 유지','일소 피해 과실 사진 기록'],
  wind:['지주·방풍망·덕 시설 고정 점검','수확 가능한 과실은 미리 수확','낙과·쓰러짐 피해 사진 기록'],
  snow:['나무 위 눈 털어 가지 찢어짐 막기','지주·덕 시설 보강','눈 녹은 물 빠지게 배수로 확보']};
-const actFor=(e,k)=>e.g!=='하우스'&&ACT_FIELD[k]?ACT_FIELD[k]:k!=='low'?ACT[k]:/동해/.test(e.lowWhy)?ACT_FREEZE:/냉해|모 저온/.test(e.lowWhy)?ACT_RICE:ACT.low;
+const actFor=(e,k)=>!HOUSEG.includes(e.g)&&ACT_FIELD[k]?ACT_FIELD[k]:k!=='low'?ACT[k]:/동해/.test(e.lowWhy)?ACT_FREEZE:/냉해|모 저온/.test(e.lowWhy)?ACT_RICE:ACT.low;
 const thiOf=(t,h)=>(1.8*t+32)-(0.55-0.0055*h)*(1.8*t-26);
 const interp=(v,p)=>{if(v<=p[0][0])return p[0][1];for(let i=1;i<p.length;i++)if(v<=p[i][0])return p[i-1][1]+(v-p[i-1][0])/(p[i][0]-p[i-1][0])*(p[i][1]-p[i-1][1]);const a=p[p.length-2],z=p[p.length-1];return z[1]+(v-z[0])/(z[0]-a[0])*(z[1]-a[1])};
 const ladder=t=>[[t[0]-(t[1]-t[0])*1.5,0],[t[0],25],[t[1],50],[t[2],75],[t[3],100]];
@@ -300,7 +352,8 @@ const inM=(rule,m)=>rule&&rule[0].includes(m);
 function scoreAll(){
  const inArea=CR.filter(c=>!c.area||c.area.includes($('sido').value)),mine=inArea.filter(c=>MY.includes(c.n));
  const season=inArea.filter(c=>D.some(d=>c.st[d.m-1]!=='-'));
- CL=MY.length&&mine.length?mine:(season.length?season:inArea);
+ const mineView=MY.length&&mine.length;
+ CL=mineView?mine:(season.length?season:inArea).filter(c=>!c.sub);
  R=CL.map(c=>{let dry=0;return D.map(d=>{
   const m=d.m,lr=c.low.find(r=>r[0].includes(m));
   const isDry=d.rain==null?(d.ptype===''&&(d.pop??0)<40):d.rain<1;dry=isDry?dry+1:0;
@@ -316,6 +369,9 @@ function scoreAll(){
   const total=Math.round(100-(100-s[top])*Object.keys(s).filter(k=>k!==top&&s[k]>=25).reduce((a,k)=>a*(1-.3*s[k]/100),1));
   return {raw:raw+total/1000,rs:rawS,s:Object.fromEntries(Object.entries(s).map(([k,v])=>[k,Math.round(v)])),top,total,comp:total-Math.round(s[top]),g:c.g,stage:c.st[m-1],lowWhy:lr?lr[2]:'',dry,typhoon};
  })});
+ TRIM=null;
+ if(!mineView&&CL.length>TOPN){const mx=R.map((r,i)=>[i,Math.max(...r.map(e=>e.total)),Math.max(...r.map(e=>e.raw))]).sort((a,b)=>b[1]-a[1]||b[2]-a[2]).slice(0,TOPN).map(x=>x[0]).sort((a,b)=>a-b);
+  TRIM={shown:TOPN,total:CL.length};CL=mx.map(i=>CL[i]);R=mx.map(i=>R[i])}
 }
 function warns(d){const w=[];
  if(d.tx>=35)w.push(['폭염경보',3]);else if(d.tx>=33)w.push(['폭염주의보',1]);
@@ -363,8 +419,9 @@ function render(){
   <dl><dt>습도</dt><dd>${u(d.rh,'%')}</dd><dt>강수</dt><dd>${d.rain==null?(d.pop!=null?`확률 ${d.pop}%`:'–'):u(d.rain,'mm')+(d.pop!=null?` · ${d.pop}%`:'')}</dd><dt>적설</dt><dd>${u(d.snow,'cm')}</dd><dt>풍속</dt><dd>${u(d.wind,'m/s')}</dd></dl>
   <div class="chips">${W[j].map(w=>`<span class="chip est" title="예보값으로 추정한 것이며 공식 특보가 아닙니다">${w[0]==='태풍 영향'?'태풍 영향 추정':w[0]+'급'}</span>`).join('')||'<span class="small mute">특보급 없음</span>'}</div></div>`}).join('');
  $('hz').innerHTML=head+HZ.map(h=>`<div class="rl">${h.n}</div>`+D.map((_,j)=>{if(NA(D[j])&&['rain','snow','wind'].includes(h.k))return '<div class="cell c0" title="중기예보는 강수량·적설·풍속을 제공하지 않습니다" style="cursor:default"><span class="v">–</span><span class="f">자료없음</span></div>';let mi=0;R.forEach((r,i)=>{if(r[j].rs[h.k]>R[mi][j].rs[h.k])mi=i});const v=R[mi][j].s[h.k];return cellBtn(v,v>=25?CL[mi].n:'',mi+','+j+','+h.k,selKey)}).join('')).join('');
- $('sp').innerHTML=head+CL.map((c,i)=>`<div class="rl"><span>${c.n}<span class="stage">${R[i][0].stage}</span></span></div>`+R[i].map((e,j)=>cellBtn(e.total,e.total>=25?HN[e.top]:'',i+','+j,selKey)).join('')).join('');
+ $('sp').innerHTML=head+CL.map((c,i)=>`<div class="rl"><span>${c.n}<span class="stage">${R[i][0].stage==='-'?'재배 시기 아님':R[i][0].stage}</span></span></div>`+R[i].map((e,j)=>cellBtn(e.total,e.total>=25?HN[e.top]:'',i+','+j,selKey)).join('')).join('');
  detail();
+ $('cropNote').textContent=TRIM?`지금 재배 시기인 ${TRIM.total}개 품목(시설·버섯은 한 줄로 묶음) 중 위험이 높은 ${TRIM.shown}개만 보여줍니다. '내 품목'을 고르면 그 품목만 봅니다.`:'';
 }
 function detail(){
  const [i,j]=sel,e=R[i][j],d=D[j],c=CL[i],l=lv(e.total),k=sel[2]&&e.s[sel[2]]>=25?sel[2]:e.top,m=d.m;
@@ -386,9 +443,9 @@ $('hz').addEventListener('click',onCell);$('sp').addEventListener('click',onCell
 $('tbl').addEventListener('click',ev=>{const t=ev.target.closest('tr[data-j]');if(!t)return;sel=[+t.dataset.i,+t.dataset.j];render();$('detail').scrollIntoView({behavior:'smooth',block:'nearest'})});
 $('legend').innerHTML=['관심 0~24','주의 25~49','경계 50~74','심각 75~100'].map((l,i)=>`<span><i class="c${i}"></i>${l}</span>`).join('');
 const mr=a=>!a.length?'–':a.length===12?'연중':a[0]+'~'+a[a.length-1]+'월';
-$('thr').innerHTML='<thead><tr><th>품목</th><th>저온 (시기: 주의/경계/심각 °C)</th><th>폭염·일소</th><th>호우</th><th>태풍·강풍</th><th>대설</th><th>가뭄</th></tr></thead><tbody>'+
- CR.map(c=>`<tr><td>${c.n}</td><td>${c.low.map(r=>`${mr(r[0])} ${r[1].slice(0,3).join('/')}`).join('<br>')}</td><td>${c.heat[0].length?`${mr(c.heat[0])} ${c.heat[1].slice(0,3).join('/')}°`:'–'}</td>${['rain','wind','snow','dry'].map(k=>`<td>${c[k][0].length?`${mr(c[k][0])} ×${c[k][1]}`:'–'}</td>`).join('')}</tr>`).join('')+
- `<tr><td>공통</td><td colspan="6">주의/경계/심각 시작점: 일강수 50/80/150mm · 적설 5/10/20cm · 최대풍속 9/14/21m/s · 비 없는 날 5/7/10일</td></tr></tbody>`;
+$('thr').innerHTML='<thead><tr><th>분류</th><th>품목</th><th>저온 (시기: 주의/경계/심각 °C)</th><th>폭염·일소</th><th>호우</th><th>태풍·강풍</th><th>대설</th><th>가뭄</th></tr></thead><tbody>'+
+ CR.filter(c=>!c.sub).map(c=>`<tr><td>${c.g}</td><td>${c.n}${c.isNew?' (2026 신규)':''}</td><td>${c.low.map(r=>`${mr(r[0])} ${r[1].slice(0,3).join('/')}`).join('<br>')}</td><td>${c.heat[0].length?`${mr(c.heat[0])} ${c.heat[1].slice(0,3).join('/')}°`:'–'}</td>${['rain','wind','snow','dry'].map(k=>`<td>${c[k][0].length?`${mr(c[k][0])} ×${c[k][1]}`:'–'}</td>`).join('')}</tr>`).join('')+
+ `<tr><td colspan="2">공통</td><td colspan="6">주의/경계/심각 시작점: 일강수 50/80/150mm · 적설 5/10/20cm · 최대풍속 9/14/21m/s · 비 없는 날 5/7/10일</td></tr></tbody>`;
 const ymd=d=>`${d.getFullYear()}${String(d.getMonth()+1).padStart(2,'0')}${String(d.getDate()).padStart(2,'0')}`;
 const iso=d=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
 const kstToday=()=>{const n=new Date(Date.now()+(9*60+new Date().getTimezoneOffset())*60000);return new Date(n.getFullYear(),n.getMonth(),n.getDate())};
@@ -447,9 +504,13 @@ async function load(){
  msg((j.mock?'[예시 데이터 모드] ':'')+'출처: 기상청 '+parts.join(' · '));
 }
 // ① 내 농장: 고른 가축·품목만 보기 (이 기기에 저장)
-function drawMine(){$('mine').innerHTML=`<b>내 품목</b><button type="button" data-n="" aria-pressed="${!MY.length}">전체</button>`+CR.map(x=>{const off=x.area&&!x.area.includes($('sido').value);return `<button type="button" data-n="${esc(x.n)}" aria-pressed="${MY.includes(x.n)}"${off?' disabled title="이 시·도에서 재배하지 않는 품목"':''}>${esc(x.n)}</button>`}).join('')+`<small>${MY.length?'고른 품목만 보여줍니다 · 이 기기에 저장됨':'눌러서 내 품목만 골라 보세요'}</small>`}
+function drawMine(){const sd=$('sido').value,off=x=>x.area&&!x.area.includes(sd);
+ $('mine').innerHTML=`<b>내 품목</b><button type="button" data-n="" aria-pressed="${!MY.length}">전체</button><label class="catpick" for="mineCat"><span class="sr">분류</span><select id="mineCat">${CATS.map(c=>`<option${c===mineCat?' selected':''}>${c}</option>`).join('')}</select></label>`+
+  CR.filter(x=>!x.rep&&x.g===mineCat).map(x=>`<button type="button" data-n="${esc(x.n)}" aria-pressed="${MY.includes(x.n)}"${off(x)?' disabled title="이 시·도에서 재배하지 않는 품목"':''}>${esc(x.n.replace(/^시설 /,''))}${x.isNew?' <em class="new">신규</em>':''}</button>`).join('')+
+  `<small>${MY.length?`고른 품목 ${MY.length}개: ${esc(MY.join(', '))} · 이 기기에 저장됨`:'분류를 고른 뒤 내 품목을 눌러 보세요 · 고르지 않으면 위험 높은 12개 품목을 보여줍니다'}</small>`;
+ $('mineCat').onchange=e=>{mineCat=e.target.value;drawMine()}}
 $('mine').addEventListener('click',ev=>{const b=ev.target.closest('button[data-n]');if(!b)return;const n=b.dataset.n;
- MY=!n?[]:MY.includes(n)?MY.filter(x=>x!==n):[...MY,n];if(MY.length>=CR.length)MY=[];try{localStorage.setItem('myCrop',JSON.stringify(MY))}catch(e){}
+ MY=!n?[]:MY.includes(n)?MY.filter(x=>x!==n):[...MY,n];if(MY.length>=CR.filter(x=>!x.rep).length)MY=[];try{localStorage.setItem('myCrop',JSON.stringify(MY))}catch(e){}
  drawMine();updPick();sel=null;if(TAB==='area')loadArea();else if(D.length)render()});
 // ② 지역 현황 (농협 직원용): 도 안의 모든 시군구를 위험 순으로
 function setTab(t){TAB=t;try{localStorage.setItem('farmTab',t)}catch(e){}document.querySelectorAll('.tabs button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.tab===t));
