@@ -157,7 +157,7 @@ h1.withsig{display:flex;flex-wrap:wrap;align-items:center;gap:14px 18px}
 .pastpick{display:flex;flex-wrap:wrap;gap:12px;align-items:end;margin:18px 0 20px}
 .pastpick label{display:flex;flex-direction:column;gap:6px;font-size:14px;font-weight:600}
 .pastpick input{font:400 17px Inter,"Noto Sans KR",sans-serif;color:var(--ink);background:var(--canvas);border:1px solid var(--field);border-radius:6px;padding:11px 14px;min-height:48px}
-.psum{display:grid;gap:18px 32px;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);align-items:start;margin-bottom:24px}
+.psum{display:block;margin-bottom:24px;max-width:860px}
 @media(max-width:780px){.psum{grid-template-columns:minmax(0,1fr)}}
 .psum .big{font-size:clamp(24px,3vw,32px);font-weight:500;line-height:1.15;margin:4px 0 10px}
 .obsg{display:grid;grid-template-columns:repeat(auto-fit,minmax(7.5em,1fr));gap:8px;margin-top:12px}
@@ -166,6 +166,13 @@ h1.withsig{display:flex;flex-wrap:wrap;align-items:center;gap:14px 18px}
 .btn2{font:600 16px Inter,"Noto Sans KR",sans-serif;background:var(--ink);color:var(--canvas);border:0;border-radius:12px;padding:12px 20px;min-height:48px;cursor:pointer;margin-top:10px}
 .dt tr.tgt td{background:var(--soft);font-weight:600}
 @media(max-width:600px){.dt tr.tgt{box-shadow:inset 3px 0 0 var(--primary);background:var(--soft)}}
+@media(max-width:600px){
+ .dt.pt{display:table;width:100%}.dt.pt thead{display:table-header-group}.dt.pt tbody{display:table-row-group}
+ .dt.pt tr{display:table-row;padding:0}.dt.pt th,.dt.pt td{display:table-cell;padding:9px 5px;font-size:13px;white-space:nowrap;border-bottom:1px solid var(--hair)}
+ .dt.pt th{font-size:12px}.dt.pt td::before{content:none}.dt.pt td.k{font-size:13px;font-weight:600}.dt.pt td.x{color:var(--ink)}
+ .dt.pt .hm{display:none}.dt.pt .badge{padding:2px 7px;font-size:12px}
+ .dt.pt tr.tgt td{background:var(--soft);font-weight:700}.dt.pt tr.tgt td:first-child{box-shadow:inset 3px 0 0 var(--primary)}
+}
 </style></head><body>
 <div class="mast"><span>농장날씨</span>&nbsp;위험지수<nav aria-label="대시보드"><a href="index.html" aria-current="page">가축</a><a href="crop.html">농작물</a></nav></div>
 <header class="band b-warm"><div class="wrap">
@@ -228,11 +235,11 @@ h1.withsig{display:flex;flex-wrap:wrap;align-items:center;gap:14px 18px}
 </div></section>
 <section class="band b-white v-past" hidden><div class="wrap">
   <h2 id="pastTitle">피해일 날씨 조회</h2>
-  <p class="mute">피해가 난 날을 고르면 가장 가까운 기상청 관측소의 <b>실제 관측값</b>과 그날의 가축별 위험 단계를 보여줍니다. 보험 사고 접수·손해평가 참고용입니다.</p>
+  <p class="mute">피해가 난 날을 고르면 가장 가까운 기상청 관측소의 <b>실제 관측값</b>과 그날의 가축별 위험 단계를 보여줍니다. 피해 확인·손해평가 참고용입니다.</p>
   <div class="pastpick"><label for="pday">피해 날짜 <small id="pdayHint" class="mute"></small><input type="date" id="pday"></label></div>
   <div id="psum"></div>
   <h3 style="margin-top:8px">앞뒤 3일 관측값</h3>
-  <div class="scroll"><table class="dt" id="ptbl"></table></div>
+  <div class="scroll"><table class="dt pt" id="ptbl"></table></div>
 </div></section>
 <footer class="wrap foot band" id="msg"></footer>
 
@@ -459,17 +466,15 @@ async function loadPast(){
  const who=R.map((x,i)=>[i,x[jt].total,x[jt].raw]).filter(x=>x[1]>=25).sort((a,c)=>c[1]-a[1]||c[2]-a[2]).slice(0,4).map(x=>SP[x[0]].n+' '+LV[lv(x[1])]);
  const isSim=!STATIC&&!live,stTxt=isSim?'예시 날씨(가상)':`기상청 ${got.st.name} 관측소(지점 ${got.st.id}, 약 ${got.st.km}km)`;
  const vals=[['최고기온',f1(d.tx)+'°C'],['최저기온',f1(d.tn)+'°C'],['일강수량',u(d.rain,'mm')],['신적설',u(d.snow,'cm')],['최대풍속',u(d.wind,'m/s')],['평균습도',u(d.rh,'%')]];
- const text=`[피해일 기상 확인]\n날짜: ${pd.getFullYear()}년 ${d.m}월 ${d.dd}일(${d.w})\n지역: ${sido} ${r[0]}\n자료: ${stTxt} 일자료\n관측값: ${vals.map(v=>v[0]+' '+v[1]).join(', ')}\n위험 판정: ${LV[l]}${l?` (${HN[e.top]})`:''}${who.length?` - ${who.join(', ')}`:''}\n※ 농장날씨 위험지수 자체 판정이며, 공식 특보·손해평가 결과가 아닙니다.`;
+
  $('pastTitle').innerHTML=`피해일 날씨 조회${isSim?'<span class="areaBadge">예시 날씨</span>':''}`;
  $('psum').innerHTML=`<div class="psum"><div><div class="mute small">${esc(sido)} ${esc(r[0])} · ${esc(stTxt)}</div>
   <div class="big">${pd.getFullYear()}년 ${d.m}월 ${d.dd}일(${d.w}) ${wx(d)[1]}</div>
   <div><span class="lvl c${l}">${LV[l]}</span>&nbsp; ${l?`${HN[e.top]} · ${esc(who.join(', '))}`:'큰 기상 위험 없음'}</div>
-  <div class="obsg">${vals.map(v=>`<div><b>${v[1]}</b><span>${v[0]}</span></div>`).join('')}</div></div>
-  <div><h3>보험 접수용 문구</h3><div class="copybox" id="ptext">${esc(text)}</div><button type="button" class="btn2" id="pcopy">문구 복사</button> <span class="small mute" id="pcopied" aria-live="polite"></span></div></div>`;
- $('pcopy').onclick=async()=>{let ok=false;try{await navigator.clipboard.writeText(text);ok=true}catch(e){try{const rg=document.createRange();rg.selectNodeContents($('ptext'));const sl=getSelection();sl.removeAllRanges();sl.addRange(rg);ok=document.execCommand('copy')}catch(e2){}}
-  $('pcopied').textContent=ok?'복사했습니다':'복사가 안 되면 문구를 길게 눌러 직접 복사하세요'};
- $('ptbl').innerHTML=`<thead><tr><th>날짜</th><th>날씨</th><th>최고 / 최저</th><th>강수</th><th>적설</th><th>최대풍속</th><th>위험</th></tr></thead><tbody>`+D.map((x,j)=>{let k=0;R.forEach((y,i)=>{if(y[j].total>R[k][j].total)k=i});const q=R[k][j],ql=lv(q.total);
-  return `<tr class="${j===jt?'tgt':''}"><td class="k">${x.m}/${x.dd} (${x.w})${j===jt?' <span class="src">피해일</span>':''}</td><td class="x" data-l="날씨">${wx(x)[1]}</td><td class="x num" data-l="기온">${f1(x.tx)}° / ${f1(x.tn)}°</td><td class="x" data-l="강수">${u(x.rain,'mm')}</td><td class="x" data-l="적설">${u(x.snow,'cm')}</td><td class="x" data-l="풍속">${u(x.wind,'m/s')}</td><td class="lv"><span class="badge c${ql}">${LV[ql]}</span>${ql?` <span class="small">${HN[q.top]}·${esc(SP[k].n)}</span>`:''}</td></tr>`}).join('')+'</tbody>';
+  <div class="obsg">${vals.map(v=>`<div><b>${v[1]}</b><span>${v[0]}</span></div>`).join('')}</div></div></div>`;
+
+ $('ptbl').innerHTML=`<thead><tr><th>날짜</th><th>날씨</th><th>최고 / 최저</th><th>강수</th><th class="hm">적설</th><th class="hm">최대풍속</th><th>위험</th></tr></thead><tbody>`+D.map((x,j)=>{let k=0;R.forEach((y,i)=>{if(y[j].total>R[k][j].total)k=i});const q=R[k][j],ql=lv(q.total);
+  return `<tr class="${j===jt?'tgt':''}"><td class="k">${x.m}/${x.dd} (${x.w})${j===jt?' <span class="src hm">피해일</span>':''}</td><td class="x" data-l="날씨">${wx(x)[1]}</td><td class="x num" data-l="기온">${f1(x.tx)}° / ${f1(x.tn)}°</td><td class="x" data-l="강수">${u(x.rain,'mm')}</td><td class="x hm" data-l="적설">${u(x.snow,'cm')}</td><td class="x hm" data-l="풍속">${u(x.wind,'m/s')}</td><td class="lv"><span class="badge c${ql}">${LV[ql]}</span>${ql?` <span class="small hm">${HN[q.top]}·${esc(SP[k].n)}</span>`:''}</td></tr>`}).join('')+'</tbody>';
  D=keep.D;R=keep.R;sel=keep.sel;
  msg(STATIC?`관측: 기상청 지상(ASOS) 일자료 · ${STATIC.updatedText} 갱신`:live?'관측: 기상청 지상(ASOS) 일자료 (내 컴퓨터 서버)':'예시 화면입니다(가상 날씨). 실제 관측값은 https://minsulovely1223-star.github.io/farm-weather/ 에서 봅니다.');
 }
