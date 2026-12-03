@@ -137,7 +137,7 @@ h1.withsig{display:flex;flex-wrap:wrap;align-items:center;gap:14px 18px}
     <button class="btn" type="submit">조회</button>
     <div class="mine" id="mine"><b>내 가축</b></div>
   </form>
-  <div class="tabs" role="group" aria-label="보기"><button type="button" data-tab="farm" aria-pressed="true">우리 농장</button><button type="button" data-tab="area" aria-pressed="false">지역 현황</button></div>
+  <div class="tabs" role="group" aria-label="보기"><button type="button" data-tab="area" aria-pressed="true">지역 현황</button><button type="button" data-tab="farm" aria-pressed="false">우리 농장</button></div>
 </div></header>
 <section class="band b-deep v-farm"><div class="wrap" style="padding-bottom:8px"><div class="sum" id="sum"></div></div></section>
 <section class="band b-white v-farm"><div class="wrap">
@@ -215,7 +215,7 @@ const u=(x,un)=>x==null?'–':f1(x)+un;
 const NA=d=>d.src==='mid';
 const WD='일월화수목금토',$=id=>document.getElementById(id);
 let MY=[];try{MY=JSON.parse(localStorage.getItem('myLive'))||[]}catch(e){}
-let TAB='farm';
+let TAB='area'; // 처음 열면 지역 현황부터
 let REF=null,D=[],R=[],sel=null,mode='app',sc=1,req=0,place='';
 
 // 하루 요약 → 재해별 점수
@@ -408,7 +408,7 @@ drawMine();
  $('pick').addEventListener('submit',e=>{e.preventDefault();refresh()});
  (async()=>{
   if(!live&&location.protocol.startsWith('http')){try{const r=await fetch('data/meta.json',{cache:'no-store'});if(r.ok)STATIC=await r.json()}catch(e){}}
-  load();
+  setTab(TAB);
  })();
 }
 }
