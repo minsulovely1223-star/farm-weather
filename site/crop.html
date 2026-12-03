@@ -142,12 +142,25 @@ h1.withsig{display:flex;flex-wrap:wrap;align-items:center;gap:14px 18px}
  .cell{min-height:44px}
  .days{grid-template-columns:repeat(var(--n),minmax(168px,1fr))}
 }
+.pickbar{display:none}
+@media(max-width:600px){
+ .pickbar{display:flex;width:100%;align-items:center;gap:12px;margin-top:20px;background:var(--soft);border:0;border-radius:12px;padding:14px 16px;min-height:56px;font:inherit;color:var(--ink);text-align:left;cursor:pointer}
+ .pickbar span{flex:1;font-size:16px;font-weight:600;line-height:1.35}
+ .pickbar small{display:block;font-size:13px;font-weight:400;color:var(--body);margin-top:2px}
+ .pickbar b{flex:none;background:var(--ink);color:var(--canvas);border-radius:9999px;padding:8px 16px;font-size:15px}
+ form.pick{margin-top:12px}
+ form.pick.closed{display:none}
+ header.band{padding-block:28px 24px}
+ header .lead{font-size:16px;margin-top:10px}
+ .tabs{margin-top:16px}
+}
 </style></head><body>
 <div class="mast"><span>농장날씨</span>&nbsp;위험지수<nav aria-label="대시보드"><a href="index.html">가축</a><a href="crop.html" aria-current="page">농작물</a></nav></div>
 <header class="band b-warm"><div class="wrap">
   <h1 class="withsig"><span class="sig" aria-hidden="true"><i style="--c:#2e9e5b"></i><i style="--c:#f5c542"></i><i style="--c:#ff8a1f"></i><i style="--c:#e0301e"></i></span>농작물 기상 신호등</h1>
   <div class="rule"></div>
   <p class="lead">기준일자부터 앞으로의 예보를, 지금 생육단계에서 약한 재해 중심으로 품목별 위험 4단계로 보여줍니다.</p>
+  <button type="button" class="pickbar" id="pickbar" aria-expanded="true" aria-controls="pick"><span id="pickSum">지역을 골라 주세요</span><b id="pickBtn">접기</b></button>
   <form class="pick" id="pick" autocomplete="off">
     <label for="sido">시·도<select id="sido"></select></label>
     <label for="sgg">시군구<select id="sgg"></select></label>
@@ -302,7 +315,7 @@ function cellBtn(score,lab,key,selKey){const l=lv(score),[ci,cj,ch]=key.split(',
 const DEPLOYED=/github\.io$/.test(location.hostname);
 function todayLine(){if(!D.length)return '';let mi=0;R.forEach((r,i)=>{const c=R[mi][0];if(r[0].total>c.total||(r[0].total===c.total&&r[0].raw>c.raw))mi=i});const e=R[mi][0],l=lv(e.total),d=D[0],t=kstToday(),isT=d.m===t.getMonth()+1&&d.dd===t.getDate();
  return `<div class="today">${isT?'오늘':'기준일'} ${d.m}/${d.dd}: <span class="badge c${l}">${LV[l]}</span>${l?`${HN[e.top]} · ${esc(CL[mi].n)}`:'평소 관리'}</div>`}
-function mineNote(){if(!MY.length)return '';const have=CL.map(x=>x.n),eff=MY.filter(n=>have.includes(n));return eff.length?` · 내 ${품목}(${eff.join(', ')})만 반영`:` · 고른 ${품목}이(가) 이 지역에 없어 전체 표시`}
+function mineNote(){if(!MY.length)return '';const have=CL.map(x=>x.n),eff=MY.filter(n=>have.includes(n));return eff.length?` · 내 품목(${eff.join(', ')})만 반영`:` · 고른 품목이(가) 이 지역에 없어 전체 표시`}
 function clampStart(){const t0=kstToday(),mx=new Date(t0);mx.setDate(t0.getDate()+10);let st=$('start').value?new Date($('start').value+'T00:00:00'):t0,note='';
  if(st<t0||st>mx){note=` · 고른 날짜가 예보 범위(${t0.getMonth()+1}/${t0.getDate()}~${mx.getMonth()+1}/${mx.getDate()}) 밖이라 ${(st<t0?t0:mx).getMonth()+1}/${(st<t0?t0:mx).getDate()}로 바꿨습니다`;st=st<t0?t0:mx}
  $('start').value=iso(st);if(note){clampMsg=note;clampedTo=iso(st)}else if(iso(st)!==clampedTo)clampMsg='';return {start:st,note:clampMsg}}
@@ -417,13 +430,20 @@ async function load(){
 function drawMine(){$('mine').innerHTML=`<b>내 품목</b><button type="button" data-n="" aria-pressed="${!MY.length}">전체</button>`+CR.map(x=>{const off=x.area&&!x.area.includes($('sido').value);return `<button type="button" data-n="${esc(x.n)}" aria-pressed="${MY.includes(x.n)}"${off?' disabled title="이 시·도에서 재배하지 않는 품목"':''}>${esc(x.n)}</button>`}).join('')+`<small>${MY.length?'고른 품목만 보여줍니다 · 이 기기에 저장됨':'눌러서 내 품목만 골라 보세요'}</small>`}
 $('mine').addEventListener('click',ev=>{const b=ev.target.closest('button[data-n]');if(!b)return;const n=b.dataset.n;
  MY=!n?[]:MY.includes(n)?MY.filter(x=>x!==n):[...MY,n];if(MY.length>=CR.length)MY=[];try{localStorage.setItem('myCrop',JSON.stringify(MY))}catch(e){}
- drawMine();sel=null;if(TAB==='area')loadArea();else if(D.length)render()});
+ drawMine();updPick();sel=null;if(TAB==='area')loadArea();else if(D.length)render()});
 // ② 지역 현황 (농협 직원용): 도 안의 모든 시군구를 위험 순으로
 function setTab(t){TAB=t;try{localStorage.setItem('farmTab',t)}catch(e){}document.querySelectorAll('.tabs button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.tab===t));
  document.querySelectorAll('.v-farm').forEach(e=>e.hidden=t!=='farm');document.querySelectorAll('.v-area').forEach(e=>e.hidden=t!=='area');
  t==='area'?loadArea():load()}
 document.querySelector('.tabs').addEventListener('click',ev=>{const b=ev.target.closest('button[data-tab]');if(b)setTab(b.dataset.tab)});
-const refresh=()=>TAB==='area'?loadArea():load();
+const refresh=()=>{updPick();return TAB==='area'?loadArea():load()};
+// 휴대폰: 입력칸을 한 줄 요약으로 접기
+const isPhone=()=>window.matchMedia('(max-width:600px)').matches;
+function updPick(){const sd=$('sido').value.replace(/특별자치도|특별자치시|특별시|광역시/,'').replace(/^(충청|전라|경상)(남|북)도$/,(m,a,b)=>a[0]+b).replace(/도$/,'');
+ const v=$('start').value,dt=v?`${+v.slice(5,7)}/${+v.slice(8,10)}부터`:'';
+ $('pickSum').innerHTML=`${esc(sd)} ${esc($('sgg').value)}<small>${esc(MY.length?MY.join(', '):'전체 품목')} · ${dt}</small>`}
+function setPick(open){$('pick').classList.toggle('closed',!open);$('pickbar').setAttribute('aria-expanded',open);$('pickBtn').textContent=open?'접기':'변경'}
+$('pickbar').addEventListener('click',()=>{const open=$('pick').classList.contains('closed');setPick(open);if(open)$('sido').focus()});
 async function daysFor(sido,r,start,nd){
  if(STATIC){const res=await fetch(`data/${encodeURIComponent(sido)}/${encodeURIComponent(r[0])}.json?v=${STATIC.updated}`);if(!res.ok)throw 0;const j=await res.json();return prepApi(j.days.filter(d=>d.date>=ymd(start)).slice(0,nd))}
  if(live){const g=toGrid(r[1],r[2]);const res=await fetch(`/api/range?nx=${g.nx}&ny=${g.ny}&lat=${r[1]}&lon=${r[2]}&start=${ymd(start)}&days=${nd}&sido=${encodeURIComponent(sido)}&sgg=${encodeURIComponent(r[0])}`);const j=await res.json();if(!res.ok)throw 0;return prepApi(j.days)}
@@ -474,7 +494,10 @@ drawMine();
   $('sido').addEventListener('change',()=>{fillSgg();drawMine();refresh()});
  for(const id of ['start','scen','ndays'])$(id).addEventListener('change',refresh);
  $('sgg').addEventListener('change',()=>TAB==='area'?markRow():load());
- $('pick').addEventListener('submit',e=>{e.preventDefault();refresh()});
+ $('pick').addEventListener('submit',e=>{e.preventDefault();refresh();if(isPhone()){setPick(false);document.querySelector(TAB==='area'?'.v-area':'#sum').scrollIntoView({behavior:'smooth',block:'start'})}});
+ {let had=false;try{had=!!localStorage.getItem('farmRegion')}catch(e){}setPick(!had)}
+ updPick();
+ $('sgg').addEventListener('change',updPick);
  (async()=>{
   if(!live&&location.protocol.startsWith('http')){try{const r=await fetch('data/meta.json',{cache:'no-store'});if(r.ok)STATIC=await r.json()}catch(e){}}
   setTab(TAB);
