@@ -296,6 +296,27 @@ th{background:var(--soft)}
 .mine button[aria-pressed=true],.bigbtn[aria-pressed=true]{background:var(--primary);border-color:var(--primary);color:#fff}
 .today{color:var(--ink);border-top-color:var(--hair)}.why{color:var(--body)}
 .tyt th{color:var(--body)}.tyt td{color:var(--ink);border-bottom-color:var(--hair)}
+
+/* 2026-12 추가: 간격·특보 띠·공유·서리·인쇄 */
+.band{padding-block:40px}header.band{padding-bottom:20px}
+.wxc .pp small{display:block;font-size:10px;color:var(--body);font-weight:400}
+.wrn{margin-top:16px;border-radius:16px;padding:14px 18px;font-size:15px;line-height:1.5;background:var(--soft);color:var(--ink)}
+.wrn b{font-weight:700}.wrn .wt{font-size:13px;color:var(--body)}
+.wrn.on{background:light-dark(#fff1ec,#3a1a12);border:1px solid #c62d0a}.wrn.on .wh{color:light-dark(#a3260a,#ff9a7a);font-weight:700}
+.wrn .pre{display:block;margin-top:6px;font-size:14px;color:var(--body)}
+.share{font:700 15px Pretendard,-apple-system,"Apple SD Gothic Neo","Noto Sans KR",sans-serif;background:var(--gsoft);color:var(--gtext);border:0;border-radius:12px;padding:10px 16px;min-height:44px;cursor:pointer;margin-top:14px}
+.share:hover{filter:brightness(.97)}
+.sharebox{display:block;width:100%;margin-top:10px;min-height:150px;font:14px/1.5 Pretendard,"Apple SD Gothic Neo","Noto Sans KR",sans-serif;color:var(--ink);background:var(--canvas);border:1px solid var(--hair);border-radius:12px;padding:12px}
+.sharemsg{font-size:13px;color:var(--gtext);margin-top:6px}
+.frost{margin-top:16px;border:2px solid #3d7fc1;background:light-dark(#eef5fc,#13202c);border-radius:24px;padding:20px 22px}
+.frost h3{margin:0 0 6px;color:light-dark(#1f5c99,#8fc0ef)}.frost ul{margin:6px 0 0;padding-left:20px}.frost li{margin:2px 0}
+.frost .fd{display:flex;flex-wrap:wrap;gap:6px 14px;margin:8px 0;font-size:15px}.frost .fd span{background:var(--canvas);border-radius:10px;padding:6px 10px}
+.prank{margin:10px 0 0;font-size:15px;color:var(--ink)}.prank li{margin:2px 0}
+.ptot{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;margin-top:12px}.ptot div{background:var(--canvas);border-radius:12px;padding:10px 12px}.ptot b{display:block;font-size:20px}.ptot span{font-size:13px;color:var(--body)}
+.printhead{display:none}
+@media print{.mast,form.pick,.pickbar,.tabs,.wrn,.foot,.noprint,.share,.sharebox{display:none!important}body{background:#fff;color:#000}.band{padding-block:8px}
+ .printhead{display:block;border:1px solid #999;border-radius:8px;padding:12px 14px;margin-bottom:12px;font-size:13px;line-height:1.6}.printhead h2{font-size:18px;margin:0 0 6px}
+ .dt,.psum{box-shadow:none!important}a[href]::after{content:""}}
 </style></head><body>
 <div class="mast"><span>농장날씨</span><b class="bsub">&nbsp;위험지수</b><nav aria-label="대시보드"><a href="index.html">가축</a><a href="crop.html" aria-current="page">농작물</a><button type="button" class="bigbtn" id="bigbtn" aria-pressed="false">큰 글씨</button></nav></div>
 <header class="band b-warm"><div class="wrap">
@@ -310,13 +331,14 @@ th{background:var(--soft)}
     <select id="ndays" hidden aria-hidden="true"><option value="7" selected>7일</option></select>
     <label for="scen" id="scenL" hidden>가정할 날씨<select id="scen">
       <option value="">평년</option><option value="heat">폭염</option><option value="cold">저온</option>
-      <option value="rain">집중호우</option><option value="snow">폭설</option><option value="typhoon">태풍</option></select></label>
+      <option value="rain">집중호우</option><option value="snow">폭설</option><option value="typhoon">태풍</option><option value="frost">봄 서리(4월 가정)</option></select></label>
     <button class="btn" type="submit">조회</button>
     <div class="mine" id="mine"><b>내 품목</b></div>
   </form>
+  <div class="wrn" id="wrn" hidden aria-live="polite"></div>
   <div class="tabs" role="group" aria-label="보기"><button type="button" data-tab="area" aria-pressed="true">지역 현황</button><button type="button" data-tab="farm" aria-pressed="false">우리 농장</button><button type="button" data-tab="past" aria-pressed="false">피해일 조회</button><button type="button" data-tab="typh" aria-pressed="false">태풍 경로</button></div>
 </div></header>
-<section class="band b-deep v-farm"><div class="wrap" style="padding-bottom:8px"><div class="sum" id="sum"></div></div></section>
+<section class="band b-deep v-farm"><div class="wrap" style="padding-bottom:8px"><div class="sum" id="sum"></div><div class="frost" id="frost" hidden></div></div></section>
 <section class="band b-white v-farm"><div class="wrap">
   <h2>날짜별 위험</h2>
   <p class="mute">줄을 누르면 아래에 그날 가장 위험한 품목의 상세가 나옵니다.</p>
@@ -358,14 +380,16 @@ th{background:var(--soft)}
   <h2 id="areaTitle">시군 위험 현황</h2>
   <p class="mute" id="areaSub">기준일자부터 고른 기간 동안 가장 높은 위험 순서입니다. 줄을 누르면 그 지역 상세로 이동합니다.</p>
   <div class="tally" id="tally"></div>
+  <button type="button" class="share" data-share="area">이 지역 안내문 보내기 (문자·카톡)</button><div id="shareArea"></div>
   <div class="scroll"><table class="dt" id="atbl"></table></div>
 </div></section>
 <section class="band b-white v-past" hidden><div class="wrap">
   <h2 id="pastTitle">피해일 날씨 조회</h2>
   <p class="mute">피해가 난 날을 고르면 가장 가까운 기상청 관측소의 <b>실제 관측값</b>과 그날의 품목별 위험 단계를 보여줍니다. 피해 확인·손해평가 참고용입니다.</p>
-  <div class="pastpick"><label for="pday">피해 날짜 <small id="pdayHint" class="mute"></small><input type="date" id="pday"></label></div>
+  <div class="pastpick"><label for="pday">피해 날짜 <small id="pdayHint" class="mute"></small><input type="date" id="pday"></label><label for="pend">기간 끝 <small class="mute">(선택, 최대 31일)</small><input type="date" id="pend"></label><button type="button" class="btn2 noprint" id="pclear" style="margin:0">하루만 보기</button><button type="button" class="btn2 noprint" id="pprint" style="margin:0">인쇄·PDF 저장</button></div>
+  <div class="printhead" id="phead"></div>
   <div id="psum"></div>
-  <h3 style="margin-top:8px">앞뒤 3일 관측값</h3>
+  <h3 style="margin-top:8px" id="ptblH">앞뒤 3일 관측값</h3>
   <div class="scroll"><table class="dt pt" id="ptbl"></table></div>
 </div></section>
 <section class="band b-white v-typh" hidden><div class="wrap">
@@ -472,12 +496,14 @@ const ACT={
  wind:['지주·방풍망·하우스 비닐 고정 점검','수확 가능한 과실은 미리 수확','하우스 출입문·환기창 닫고 결박끈 조이기'],
  snow:['하우스 지붕 눈 즉시 쓸어내기, 보조지주 설치','난방기 가동으로 지붕 눈 녹이기','정전 대비 비상 발전기·보온 점검'],
  dry:['점적관수·스프링클러로 물 주기','짚·비닐 멀칭으로 수분 증발 줄이기','관정·양수기 사전 점검']};
-const ACT_FREEZE=['나무 줄기를 짚·보온재로 감싸 동해 예방','월동작물은 부직포·비닐로 덮어 보온','하우스 난방기·보온커튼 점검, 정전 대비'];
+const ACT_FREEZE=['하우스 난방기·보온커튼 점검, 정전 대비','보온재·이중 비닐 틈새 막기','배관·관수 시설 동파 방지'];
+const ACT_FREEZE_TREE=['나무 줄기를 짚·보온재로 감싸거나 흰색 도포제 칠하기','배수가 나쁜 곳은 물빠짐 정비(언 땅 습해 예방)','추위 뒤 가지 단면 갈변 확인, 봄 가지치기 때 정리'];
+const ACT_FREEZE_FIELD=['밭 배수로 정비, 서릿발로 들뜬 곳은 밟아 주기','부직포·비닐로 덮어 보온','봄 생육 재개 때 웃거름으로 회복 돕기'];
 const ACT_RICE=['논물을 깊게 대어(10cm 이상) 이삭 보호','질소 비료 추가 시비 미루기','저온 뒤 도열병 방제 준비'];
 const ACT_FIELD={heat:['차광망 설치, 미세살수로 과실·잎 온도 낮추기','아침·저녁 관수로 토양 수분 유지','일소 피해 과실 사진 기록'],
  wind:['지주·방풍망·덕 시설 고정 점검','수확 가능한 과실은 미리 수확','낙과·쓰러짐 피해 사진 기록'],
  snow:['나무 위 눈 털어 가지 찢어짐 막기','지주·덕 시설 보강','눈 녹은 물 빠지게 배수로 확보']};
-const actFor=(e,k)=>!HOUSEG.includes(e.g)&&ACT_FIELD[k]?ACT_FIELD[k]:k!=='low'?ACT[k]:/동해/.test(e.lowWhy)?ACT_FREEZE:/냉해|모 저온/.test(e.lowWhy)?ACT_RICE:ACT.low;
+const actFor=(e,k)=>!HOUSEG.includes(e.g)&&ACT_FIELD[k]?ACT_FIELD[k]:k!=='low'?ACT[k]:/동해|재배사|난방/.test(e.lowWhy)?(HOUSEG.includes(e.g)?ACT_FREEZE:['과수','임산물','특용작물'].includes(e.g)?ACT_FREEZE_TREE:ACT_FREEZE_FIELD):/냉해|모 저온/.test(e.lowWhy)?ACT_RICE:ACT.low;
 const thiOf=(t,h)=>(1.8*t+32)-(0.55-0.0055*h)*(1.8*t-26);
 const interp=(v,p)=>{if(v<=p[0][0])return p[0][1];for(let i=1;i<p.length;i++)if(v<=p[i][0])return p[i-1][1]+(v-p[i-1][0])/(p[i][0]-p[i-1][0])*(p[i][1]-p[i-1][1]);const a=p[p.length-2],z=p[p.length-1];return z[1]+(v-z[0])/(z[0]-a[0])*(z[1]-a[1])};
 const ladder=t=>[[t[0]-(t[1]-t[0])*1.5,0],[t[0],25],[t[1],50],[t[2],75],[t[3],100]];
@@ -544,10 +570,10 @@ let clampMsg='',clampedTo='';
 function wxChart(){const n=D.length,box=$('wxc');if(!box)return;if(!n){box.innerHTML='';return}
  const T=D.flatMap(d=>[d.tx,d.tn]).filter(v=>v!=null),lo=Math.floor(Math.min(...T)/5)*5,hi=Math.ceil(Math.max(...T)/5)*5,span=Math.max(5,hi-lo),pad=18,H=150-pad*2;
  const rmax=Math.max(20,...D.map(d=>d.rain||0)),y=v=>pad+(hi-v)/span*H,zl=lo<0&&hi>0?`<span class="zero" style="top:${y(0).toFixed(1)}px"></span>`:'';
- const lab=`<div class="lab"><span>날짜</span><span>날씨</span><span>기온<br><small>${hi}° ~ ${lo}°</small>${zl?'<br><small class="z">점선 0°</small>':''}</span><span>강수</span><span>적설</span><span>바람</span><span>위험</span></div>`;
+ const lab=`<div class="lab"><span>날짜</span><span>날씨</span><span>기온<br><small>${hi}° ~ ${lo}°</small>${zl?'<br><small class="z">점선 0°</small>':''}</span><span>강수<br><small>mm · 먼 날은 확률</small></span><span>적설</span><span>바람</span><span>위험</span></div>`;
  box.innerHTML=lab+D.map((d,j)=>{let mi=0;R.forEach((r,i)=>{const c=R[mi][j];if(r[j].total>c.total||(r[j].total===c.total&&r[j].raw>c.raw))mi=i});const e=R[mi][j],l=lv(e.total);
   const top=y(d.tx),h=Math.max(4,y(d.tn)-y(d.tx)),rh=d.rain==null?0:Math.round(Math.min(1,d.rain/rmax)*44);
-  const rain=d.rain==null?`<span class="pp">${d.pop!=null?d.pop+'%':'–'}</span>`:`<span class="rb" style="height:${rh}px"></span><i>${d.rain>0?f1(d.rain):'0'}</i>`;
+  const rain=d.rain==null?`<span class="pp"><small>확률</small>${d.pop!=null?d.pop+'%':'–'}</span>`:`<span class="rb" style="height:${rh}px"></span><i>${d.rain>0?f1(d.rain):'0'}</i>`;
   const tip=`${d.m}월 ${d.dd}일(${d.w}) ${wx(d)[1]} · 최고 ${f1(d.tx)}° 최저 ${f1(d.tn)}° · ${d.rain==null?`강수확률 ${d.pop??'–'}%`:`강수 ${f1(d.rain)}mm`}${d.snow>0?` · 적설 ${f1(d.snow)}cm`:''}${d.wind!=null?` · 바람 ${f1(d.wind)}m/s`:''} · 위험 ${LV[l]}${l?` (${HN[e.top]}·${esc(CL[mi].n)})`:''}`;
   return `<button type="button" class="${sel&&sel[1]===j?'on':''}" data-j="${j}" data-i="${mi}" title="${esc(tip)}" aria-label="${esc(tip)}">
    <span class="dd"><b>${d.w}</b>${d.m}/${d.dd}</span><span class="ic"><svg viewBox="0 0 34 34" aria-hidden="true">${ICON[wx(d)[0]]}</svg></span>
@@ -593,7 +619,7 @@ function detail(){
   return `<div class="frow"><span>${h.n}<small>${esc(note)}</small></span><div class="bar"><i style="width:${v}%;background:var(--l${Math.max(1,lv(v))})"></i></div><span><b class="num">${v}</b> ${LV[lv(v)]}</span></div>`}).join('')+(HZ.some(h=>!on[h.k])?`<p class="small mute" style="margin:8px 0 0">지금 시기에 해당 없는 재해: ${HZ.filter(h=>!on[h.k]).map(h=>h.n).join(', ')}</p>`:'');
  $('detail').innerHTML=`<div class="mute small">${d.m}월 ${d.dd}일 (${d.w}) · ${wx(d)[1]} · ${f1(d.tx)}°/${f1(d.tn)}°</div>
  <h2 style="margin:8px 0 4px">${esc(c.n)} <span class="num" style="font-size:30px">${e.total}</span> <span class="badge c${l}">${LV[l]}</span></h2>
- <p class="small mute">${c.g} · 생육단계 <b>${e.stage}</b> · 주 원인 ${HN[e.top]} ${e.s[e.top]}점${e.comp?` + 겹친 재해 ${e.comp}점`:''}</p>${rows}
+ <p class="small mute">${c.g} · 생육단계 <b>${e.stage}</b> · ${e.s[e.top]>0?`주 원인 ${HN[e.top]} ${e.s[e.top]}점`:'뚜렷한 위험 요인 없음'}${e.comp?` + 겹친 재해 ${e.comp}점`:''}</p>${rows}
  <h3 style="font-size:16px;margin:16px 0 0">${e.s[k]>=25?HN[k]+' 대비 지금 할 일':'평소 관리 유지'}</h3>
  <ul class="act">${(e.s[k]>=25?actFor(e,k):['포장·하우스 상태 일상 점검']).map(a=>`<li>${a}</li>`).join('')}</ul>
  <p class="small mute" style="margin-top:12px">${NA(d)?'중기예보 날짜는 강수량·적설·풍속이 없어 저온·폭염·가뭄 위주로 계산합니다. ':''}${l>=2?'피해가 나면 사진·날짜를 기록하고 가입한 지역 농협에 바로 사고 접수하세요.':'같은 단계가 여러 날 이어지면 피해 위험이 커집니다.'}</p>`;
@@ -616,7 +642,7 @@ const HILL=['평창군','정선군','태백시','인제군','홍천군','진안�
 function simulate(r,start,scen,n,off=0){
  const [name,lat,lon]=r;let seed=Math.round(lat*1000+lon*100+start.getTime()/864e5);const rnd=()=>(seed=seed*16807%2147483647)/2147483647;
  const A=[.4,.8,1,.7,.3],hill=HILL.includes(name)?1:0,out=[];
- for(let i=0;i<n;i++){const t=new Date(start);t.setDate(start.getDate()+i);const m=t.getMonth(),dl=lat-37,wint=[0,1,11].includes(m);
+ for(let i=0;i<n;i++){const t=new Date(start);t.setDate(start.getDate()+i);if(scen==='frost')t.setFullYear(start.getFullYear()+(start.getMonth()>3?1:0),3,8+i);const m=t.getMonth(),dl=lat-37,wint=[0,1,11].includes(m);
   let tx=NX[m]-0.9*dl-2.5*hill+(lat<34&&wint?3:0)+(lon>128.8&&lat>35.5&&wint?2:0)+(rnd()*4-2);
   let tn=NN[m]-1.1*dl-3*hill+(lat<34&&wint?4:0)+(lon>128.8&&lat>35.5&&wint?2:0)+(rnd()*4-2);
   let rh=NR[m]+Math.round(rnd()*10-5),wind=+(2+rnd()*4).toFixed(1),rain=rnd()<(m>=5&&m<=8?.35:.2)?+(rnd()*15).toFixed(1):0,rmh=rain/4,snow=0,sky=rain?4:rnd()<.4?3:1;
@@ -625,6 +651,7 @@ function simulate(r,start,scen,n,off=0){
   if(scen==='cold'){tx-=9*a;tn-=12*a;rain=0;sky=1;wind+=3*a}
   if(scen==='rain'&&on){rain=[30,140,220,60,5][k]??0;rmh=[10,40,60,20,2][k]??0;rh=95;sky=4;tx-=2*a}
   if(scen==='snow'&&on){snow=[2,8,22,3,0][k]??0;tx=Math.min(tx,1-2*a);tn=Math.min(tn,-4-4*a);rain=snow?snow:0;rh=85;sky=4}
+  if(scen==='frost'&&on){tn=[3,-0.5,-2.5,1,4][k];tx=Math.max(tx,15);rain=0;sky=1;wind=1}
   if(scen==='typhoon'&&on){wind=[5,12,19,26,9][k]??0;rain=[5,40,130,260,20][k]??0;rmh=[2,10,35,55,5][k]??0;rh=96;sky=4}
   if(!scen&&rain&&tx<2){snow=+(rain*0.8).toFixed(1)}
   tx=Math.round(tx*10)/10;tn=Math.round(Math.min(tn,tx-3)*10)/10;
@@ -663,6 +690,61 @@ async function load(){
  if(D.length<nd)parts.push(`${D.length}일치만 있음 (예보는 10일 뒤까지)`);
  msg((j.mock?'[예시 데이터 모드] ':'')+'출처: 기상청 '+parts.join(' · '));
 }
+
+// ⑤ 기상청 기상특보 (발효 현황 글을 읽어 우리 시군에 해당하는지 확인)
+const WRN_DEMO={demo:1,tmFc:'예시',t6:'o 한파주의보 : 충청북도(제천, 단양, 충주, 청주), 강원도(강원북부산지, 철원, 화천)\no 건조주의보 : 경상북도(포항, 경주), 부산',t7:'(1) 대설 예비특보\n o 12월 5일 밤: 전북자치도(무주, 진안, 장수)'};
+let WRN=null;
+const PROV={'서울특별시':['서울'],'부산광역시':['부산'],'대구광역시':['대구'],'인천광역시':['인천'],'광주광역시':['광주'],'대전광역시':['대전'],'울산광역시':['울산'],'세종특별자치시':['세종'],'경기도':['경기'],'강원특별자치도':['강원'],'충청북도':['충청북도','충북'],'충청남도':['충청남도','충남'],'전북특별자치도':['전라북도','전북'],'전라남도':['전라남도','전남'],'경상북도':['경상북도','경북'],'경상남도':['경상남도','경남'],'제주특별자치도':['제주']};
+function splitTop(t){const o=[];let d=0,b='';for(const ch of t){if(ch==='('||ch==='（')d++;if(ch===')'||ch==='）')d--;if(ch===','&&!d){o.push(b.trim());b=''}else b+=ch}if(b.trim())o.push(b.trim());return o}
+function wrnFor(sido,sgg){if(!WRN||WRN.error||!WRN.t6&&WRN.t6!=='')return null;
+ const al=PROV[sido]||[sido.slice(0,2)],base=sgg.replace(/(특별자치시|시|군|구)$/,''),out=[];
+ for(const line of String(WRN.t6).split(/\r?\n/)){const m=line.match(/^\s*o\s*([^:：]+?)\s*[:：]\s*(.+)$/);if(!m)continue;
+  for(const seg of splitTop(m[2])){const mm=seg.match(/^([^(（]+)(?:[(（](.*)[)）])?$/);if(!mm)continue;const nm=mm[1].trim();if(!al.some(a=>nm.startsWith(a)))continue;
+   const sub=mm[2]?mm[2].split(',').map(x=>x.trim()).filter(Boolean):[];
+   const hit=!sub.length||(base.length>=2&&sub.some(x=>x.includes(base)||base.includes(x.replace(/(평지|산지|북부|남부|동부|서부|중부)$/,''))&&x.replace(/(평지|산지|북부|남부|동부|서부|중부)$/,'').length>=2));
+   out.push({w:m[1].trim(),st:hit?'mine':'part',sub})}}
+ const pre=String(WRN.t7||'').split(/\r?\n/).filter(l=>al.some(a=>l.includes(a))).map(l=>l.replace(/^\s*o\s*/,'').trim());
+ return {list:out,pre}}
+function showWrn(){const box=$('wrn');if(!box)return;const sido=$('sido').value,sgg=$('sgg').value,r=wrnFor(sido,sgg);if(!r){box.hidden=true;return}
+ const mine=r.list.filter(x=>x.st==='mine'),part=r.list.filter(x=>x.st==='part'),when=`<span class="wt">기상청 특보 · ${WRN.demo?'예시 화면':esc(WRN.tmFc||'')}</span>`;
+ box.className='wrn'+(mine.length?' on':'');box.hidden=false;
+ box.innerHTML=(mine.length?`<span class="wh">${esc(sgg)} 특보 발효 중: ${mine.map(x=>esc(x.w)).join(', ')}</span>`:`<b>${esc(sgg)}</b>: 발효 중인 특보 없음`)+
+  (part.length?` · <span>같은 시·도 일부: ${part.map(x=>`${esc(x.w)}(${esc(x.sub.slice(0,4).join(', '))}${x.sub.length>4?' 등':''})`).join(', ')}</span>`:'')+
+  (r.pre.length?`<span class="pre">예비특보: ${esc(r.pre.join(' · ').slice(0,160))}</span>`:'')+` ${when}`}
+async function loadWrn(){if(STATIC){try{const res=await fetch(`data/warn.json?v=${STATIC.updated}`);WRN=res.ok?await res.json():null}catch(e){WRN=null}}else if(!DEPLOYED)WRN=WRN_DEMO;showWrn()}
+// ⑥ 안내문 보내기 (휴대폰 공유 → 안 되면 복사)
+const TX=e=>(e&&e.textContent||'').replace(/\s+/g,' ').trim();
+function shareText(kind){const sido=$('sido').value,sgg=$('sgg').value,title=document.title,url=location.href.split('#')[0].split('?')[0]+`?sido=${encodeURIComponent(sido)}&sgg=${encodeURIComponent(sgg)}`;
+ const w=wrnFor(sido,sgg),L=[];
+ if(kind==='farm'){const s=$('sum');L.push(`[${title}] ${TX(s.querySelector('.where'))}`);L.push(`${TX(s.querySelector('.big'))} · ${TX(s.querySelector('.who'))}`);
+  if(w&&w.list.some(x=>x.st==='mine'))L.push(`기상특보: ${w.list.filter(x=>x.st==='mine').map(x=>x.w).join(', ')} 발효 중`);
+  s.querySelectorAll('.today').forEach(e=>L.push(TX(e).replace(/(관심|주의|경계|심각)(?=\S)/,'$1 · ')));if(s.querySelector('.why'))L.push(TX(s.querySelector('.why')));
+  const fr=$('frost');if(fr&&!fr.hidden)L.push('서리 위험: '+[...fr.querySelectorAll('.fd span')].map(TX).join(' / '));
+  L.push('',TX(s.querySelector('.side h3'))+':');s.querySelectorAll('.side li').forEach(e=>L.push('- '+TX(e)))}
+ else{L.push(`[${title}] ${sido} 시군 위험 (${TX($('areaSub')).split('부터')[0].replace('기준일자 ','')}부터)`,[...$('tally').children].map(TX).join(' · '));
+  const rows=[...document.querySelectorAll('#atbl tbody tr[data-sgg]')].filter(t=>!/관심/.test(TX(t.querySelector('.badge')))).slice(0,8);
+  rows.forEach(t=>{const c=t.querySelectorAll('td');L.push(`- ${t.dataset.sgg} ${TX(t.querySelector('.badge'))} ${TX(c[3])} ${TX(c[4])}${TX(c[5])&&TX(c[5])!=='–'?' · '+TX(c[5]):''}`)});
+  if(!rows.length)L.push('- 주의 이상인 시군 없음 (모두 관심 단계)');
+  if(w&&w.list.length)L.push('기상특보: '+w.list.map(x=>`${x.w}(${x.sub.length?x.sub.slice(0,5).join(', '):'전역'})`).join(', '))}
+ L.push('','자세히: '+url);return L.join('\n').replace(/\n{3,}/g,'\n\n')}
+async function doShare(btn){const kind=btn.dataset.share,text=shareText(kind),host=kind==='area'?$('shareArea'):btn.parentElement;
+ let note='';if(navigator.share&&isPhone()){try{await navigator.share({text});return}catch(e){if(e.name==='AbortError')return}}
+ try{await navigator.clipboard.writeText(text);note='복사했어요. 문자·카톡·밴드에 붙여 넣으세요.'}catch(e){note='아래 글을 길게 눌러 복사하세요.'}
+ host.querySelectorAll('.sharebox,.sharemsg').forEach(x=>x.remove());host.insertAdjacentHTML('beforeend',`<div class="sharemsg">${note}</div><textarea class="sharebox" readonly aria-label="보낼 안내문"></textarea>`);const ta=host.querySelector('.sharebox');ta.value=text;ta.style.height=Math.min(420,ta.scrollHeight+4)+'px'}
+document.addEventListener('click',ev=>{const b=ev.target.closest('button.share');if(b)doShare(b)});
+new MutationObserver(()=>{const sd=$('sum').querySelector('.side');if(sd&&!sd.querySelector('.share'))sd.insertAdjacentHTML('beforeend','<button type="button" class="share" data-share="farm">안내문 보내기 (문자·카톡)</button>')}).observe($('sum'),{childList:true});
+
+// ⑦ 서리 위험 밤 (과수·특용·임산물 꽃·새순 시기)
+const ACT_FROST=['해 지기 전 방상팬·미세살수 장치 점검, 새벽 2~6시 가동','연소법(왕겨·고체연료)은 기온이 0℃로 내려가기 전에 불 붙이기','서리 뒤 꽃 암술이 갈색인지 확인, 인공수분 다시 하기','피해 사진·날짜를 남기고 가입한 지역 농협에 사고 접수'];
+function drawFrost(){const box=$('frost');if(!box)return;const days=[];
+ D.forEach((d,j)=>{const hit=R.map((r,i)=>[i,r[j]]).filter(([i,e])=>e.s.low>=25&&/서리|늦서리|새순|출아/.test(e.lowWhy)).sort((a,b)=>b[1].s.low-a[1].s.low);if(hit.length)days.push({d,hit})});
+ if(!days.length){box.hidden=true;return}
+ box.hidden=false;const top=Math.max(...days.flatMap(x=>x.hit.map(h=>h[1].s.low))),l=lv(top);
+ box.innerHTML=`<h3>서리 위험 밤 ${days.length}일 <span class="lvl c${l}" style="font-size:14px;vertical-align:2px">${LV[l]}</span></h3>
+ <p class="small mute" style="margin:0">꽃·새순이 나온 시기에 새벽 기온이 내려가 서리 피해가 날 수 있는 날입니다.</p>
+ <div class="fd">${days.map(x=>`<span><b>${x.d.m}/${x.d.dd}(${x.d.w}) 새벽 ${f1(x.d.tn)}°</b> · ${x.hit.slice(0,3).map(([i,e])=>`${esc(CL[i].n)}(${esc(e.stage)}) ${LV[lv(e.s.low)]}`).join(', ')}</span>`).join('')}</div>
+ <b>전날 저녁부터 할 일</b><ul>${ACT_FROST.map(a=>`<li>${a}</li>`).join('')}</ul>`}
+new MutationObserver(()=>drawFrost()).observe($('sum'),{childList:true});
 // ① 내 농장: 고른 가축·품목만 보기 (이 기기에 저장)
 function drawMine(){const sd=$('sido').value,off=x=>x.area&&!x.area.includes(sd)&&!MY.includes(x.n);
  const chip=(x,cls='')=>`<button type="button" class="${cls}" data-n="${esc(x.n)}" aria-pressed="${MY.includes(x.n)}"${off(x)?' disabled title="이 시·도에서 재배하지 않는 품목"':''}>${esc(cls?x.n:x.n.replace(/^시설 /,''))}${x.isNew?' <em class="new">신규</em>':''}</button>`;
@@ -687,6 +769,7 @@ document.querySelector('.tabs').addEventListener('click',ev=>{const b=ev.target.
 const TY_LAND='M466.7,-2.4L468.8,-2.2L471.3,-2.0L477.7,1.0L479.7,1.4L481.7,1.4L484.3,0.4L488.1,-3.3L492.2,-6.7L492.4,-4.6L490.5,-1.5L488.5,2.6L488.1,4.7L488.8,6.7L490.0,8.4L491.0,10.7L492.2,14.0L493.7,14.3L496.2,13.4L497.7,12.2L500.4,12.3L498.6,13.1L496.9,14.2L495.4,16.2L493.2,16.4L490.3,17.3L488.5,18.2L486.9,19.4L485.1,20.0L483.2,20.1L480.2,21.0L478.3,21.1L474.7,20.3L473.0,20.5L469.2,22.4L465.7,25.0L462.6,28.0L460.1,31.6L459.1,33.5L458.5,35.6L458.1,38.3L456.8,40.0L454.7,39.6L451.3,37.6L444.7,34.8L437.6,30.6L433.6,28.4L426.2,29.1L419.1,33.2L415.8,30.0L414.5,28.9L412.9,28.6L410.6,28.8L409.0,30.2L408.0,32.5L408.1,34.1L409.6,36.0L411.4,37.4L414.0,37.5L417.8,40.5L421.2,43.0L420.7,44.8L417.8,45.1L413.6,43.7L410.8,46.6L409.8,48.7L407.1,50.9L405.0,51.5L403.2,50.5L402.5,48.5L402.9,46.1L404.0,43.9L404.4,41.7L403.5,38.7L400.8,36.2L399.8,34.4L399.5,32.3L400.2,28.4L401.7,26.6L404.5,25.4L406.3,24.1L408.1,22.7L409.8,20.9L410.7,19.0L409.2,16.6L409.1,13.9L410.7,13.2L412.3,13.8L415.7,15.7L418.6,16.0L421.6,16.4L423.5,16.3L425.6,14.4L426.2,12.4L426.0,9.8L426.0,7.2L426.8,5.0L429.4,1.6L430.2,-0.4L430.4,-5.3L431.4,-7.4L432.1,-9.6L455.0,-10.0L457.7,-7.9L461.5,-5.5L463.9,-4.4L465.6,-2.6ZM423.2,52.5L427.0,51.9L426.4,55.0L426.1,58.1L426.3,63.2L426.5,65.5L427.1,67.8L428.4,69.4L430.2,70.5L432.7,74.2L434.1,78.6L435.0,80.8L435.7,83.1L436.0,85.2L436.0,87.8L435.7,91.4L434.6,95.6L434.4,97.8L432.9,99.2L430.9,100.1L430.2,101.6L429.1,103.7L428.0,107.4L427.9,110.0L427.2,111.9L425.5,112.4L423.6,112.4L421.2,113.2L418.7,117.0L418.1,119.0L418.1,121.0L418.7,123.5L419.4,126.0L420.0,130.7L419.3,137.7L418.8,140.0L417.6,141.5L415.8,143.1L414.8,145.3L413.1,149.9L412.9,152.3L412.5,153.9L412.5,157.2L413.0,158.8L415.3,163.1L417.2,165.5L413.3,166.8L410.2,169.8L409.5,172.1L409.6,174.6L408.5,176.4L405.2,178.1L403.5,179.2L401.9,181.0L400.0,181.7L399.9,179.8L400.1,175.3L401.0,173.1L401.6,171.5L403.0,170.3L404.2,168.3L402.4,166.6L399.8,166.8L398.7,169.0L396.7,171.8L396.9,173.6L398.3,175.0L397.1,177.0L395.3,175.1L393.7,174.0L391.9,174.0L390.0,174.4L388.5,175.8L387.7,178.1L387.8,180.9L387.2,183.2L386.1,185.3L384.1,187.4L382.3,187.0L382.5,182.5L382.5,180.5L384.1,179.5L382.8,178.1L381.1,177.5L378.7,178.3L377.6,180.3L376.3,181.7L374.8,183.1L373.3,185.3L372.2,188.1L368.7,187.2L366.8,187.0L364.8,187.0L361.4,186.7L357.6,187.3L353.3,188.3L357.1,185.9L356.0,184.5L353.9,184.8L352.3,183.7L351.3,185.6L350.3,183.9L349.8,181.8L350.5,179.3L348.9,179.0L347.1,180.3L345.1,184.2L344.4,186.4L345.8,188.2L349.6,190.7L350.3,192.4L348.8,194.0L344.6,194.9L341.0,196.5L339.9,198.1L336.7,204.4L334.1,208.8L330.3,210.3L326.3,208.9L325.3,207.4L324.5,205.6L323.0,203.9L321.6,202.0L320.9,199.9L321.0,196.3L320.4,194.2L323.2,192.4L325.1,190.0L325.7,187.6L322.0,186.9L319.4,187.4L317.5,186.8L315.1,185.1L311.7,184.6L309.9,184.9L308.0,185.5L306.1,185.7L303.2,188.1L301.4,189.4L299.8,190.1L296.5,190.3L294.8,190.7L293.1,191.4L290.8,192.3L288.7,193.1L285.5,193.4L281.4,194.9L279.4,195.1L277.3,194.3L275.5,192.9L273.6,193.5L272.4,195.4L271.8,199.4L271.0,201.1L270.8,203.2L264.4,199.1L259.6,199.6L257.0,200.7L254.1,200.5L252.8,199.6L250.2,200.5L249.7,194.8L250.8,193.0L253.8,191.8L256.0,192.1L258.8,190.6L260.2,189.0L261.8,187.7L263.9,186.7L266.0,185.5L267.8,183.8L269.5,182.0L271.0,180.7L272.7,179.5L275.3,176.9L278.8,173.9L280.1,171.6L283.8,169.8L287.8,168.8L289.6,168.9L291.5,170.8L293.4,170.1L295.5,169.8L297.6,170.1L299.6,170.1L301.6,169.9L305.5,169.2L307.6,168.4L309.6,167.4L316.7,166.7L321.6,165.1L323.2,166.8L323.2,169.0L328.8,169.6L332.0,169.0L333.8,167.9L335.7,166.4L337.0,164.6L335.8,162.5L335.6,160.2L336.6,157.7L338.1,155.5L339.9,154.2L341.5,152.8L344.8,148.6L347.2,145.2L348.0,141.0L347.6,136.0L349.6,132.4L351.6,131.7L355.6,130.0L357.6,129.5L357.9,131.2L354.8,134.3L353.0,135.6L351.0,136.6L352.1,139.5L352.4,142.1L354.3,144.5L356.4,144.9L358.0,144.6L360.4,141.5L367.5,138.7L370.9,137.0L372.7,136.5L374.4,135.6L378.2,132.2L379.6,130.6L380.9,128.8L382.0,126.7L382.8,124.5L383.8,123.1L389.9,119.8L391.9,118.0L393.3,114.6L393.8,112.0L394.5,110.0L395.5,108.0L396.8,106.0L398.3,104.2L399.2,102.4L400.5,97.9L401.1,95.4L402.2,93.8L403.2,91.8L403.6,87.5L403.5,85.0L402.5,82.9L400.8,82.3L398.2,81.6L399.7,80.7L401.0,79.6L402.1,77.3L402.7,74.8L402.0,71.7L401.3,69.3L402.0,66.5L404.0,65.0L405.9,64.5L407.3,63.1L408.1,61.0L407.9,56.8L409.0,55.4L410.9,55.9L413.1,56.1L414.0,62.1L415.1,63.4L416.8,62.5L418.3,61.2L421.3,62.4L423.1,60.2L423.8,58.0L423.5,55.9L421.9,55.3L420.5,56.1L416.0,57.2L416.0,54.9L417.0,51.5L418.3,49.9L420.2,50.5L423.2,52.5ZM307.9,194.9L310.2,195.7L312.6,195.5L312.6,199.1L313.6,201.5L313.3,203.1L311.1,205.4L308.2,207.8L307.0,209.5L306.0,211.2L305.3,213.0L305.0,215.1L301.2,211.0L299.5,210.1L296.6,209.7L289.9,212.8L289.2,215.0L287.6,218.3L286.0,219.8L284.8,223.2L282.9,224.9L280.0,224.5L280.3,221.9L278.5,221.6L276.7,221.7L276.7,219.9L276.4,217.5L276.8,215.8L277.0,214.1L275.1,213.4L275.3,211.4L273.1,211.7L269.8,213.2L273.2,210.6L277.4,207.4L279.1,206.2L280.1,204.2L281.0,201.9L281.6,200.2L284.1,198.1L286.0,200.1L287.4,201.5L290.2,200.6L293.1,200.6L294.9,199.6L295.9,197.3L295.3,195.1L297.0,195.2L299.0,193.8L301.1,193.1L303.2,192.8L305.6,193.6L307.9,194.9ZM254.6,207.9L256.8,208.5L258.6,208.3L260.0,207.5L262.4,207.3L263.7,208.9L261.9,212.1L260.6,214.5L263.6,215.0L266.6,214.9L265.9,216.4L266.8,218.3L267.3,219.8L268.5,221.6L263.9,228.2L262.7,230.7L261.9,233.5L261.1,235.5L260.5,237.7L260.1,240.0L259.3,242.3L259.6,244.4L259.3,246.6L257.3,251.9L254.0,251.2L252.2,252.5L253.2,254.9L250.0,257.8L246.3,259.7L246.6,258.1L248.1,254.6L247.8,252.4L246.7,249.5L247.9,247.9L247.9,245.9L245.8,245.6L244.2,248.7L243.7,250.8L244.3,252.9L245.6,254.6L244.7,256.4L240.1,254.7L238.2,254.2L237.3,251.8L239.2,251.3L240.2,248.0L239.3,246.1L238.0,244.6L238.4,243.0L238.1,241.0L238.1,238.2L240.2,237.1L241.5,235.6L242.6,233.9L244.2,230.9L245.6,227.6L243.2,226.9L244.4,225.3L244.0,223.4L242.2,221.0L241.2,218.2L239.6,216.9L237.8,217.1L237.7,219.8L237.8,223.0L239.5,222.7L240.7,223.8L240.5,226.0L238.9,226.5L237.3,225.0L235.7,224.6L234.0,225.5L232.3,227.6L230.9,228.6L231.6,227.1L231.9,225.5L229.6,222.5L229.1,220.1L231.1,220.3L232.0,222.1L234.7,223.0L233.5,220.2L231.4,218.3L229.2,216.3L227.8,215.3L228.3,213.1L229.9,212.8L232.2,213.6L232.1,211.9L233.5,210.3L236.0,209.6L237.7,208.0L239.5,208.0L241.0,207.3L242.2,205.3L243.0,203.3L246.0,201.7L248.9,201.7L250.8,202.6L251.8,204.5L252.6,206.6L254.6,207.9ZM84.0,427.6L83.0,429.9L82.2,432.4L81.8,434.8L81.9,437.2L81.6,439.4L81.2,441.5L79.6,440.9L78.7,439.4L78.5,436.8L77.3,433.8L75.2,431.2L73.6,430.3L72.4,429.0L71.7,427.4L71.0,425.6L69.6,420.5L68.5,418.1L68.5,415.7L69.1,413.9L69.5,412.0L69.2,409.5L69.3,406.9L77.6,390.4L79.8,387.2L81.1,385.5L82.2,383.7L83.2,381.4L84.6,379.4L90.0,376.8L91.4,375.0L93.8,374.5L95.4,376.4L98.2,377.9L99.4,380.5L98.2,382.1L97.5,385.1L97.7,387.2L97.7,389.3L96.2,394.3L94.6,397.4L93.6,402.8L92.7,406.6L91.9,411.5L90.6,416.5L89.8,418.7L88.8,420.7L86.6,424.5L84.0,427.6ZM338.0,-10.0L335.2,-8.8L333.4,-7.5L327.6,0.6L326.9,2.0L323.0,6.3L320.9,9.5L317.3,11.5L313.6,14.2L304.6,19.2L302.1,21.0L297.1,23.4L295.0,23.4L290.7,24.7L287.8,26.0L286.1,25.6L285.1,23.8L282.9,24.1L280.3,22.5L278.0,22.6L276.5,21.8L273.5,22.3L274.0,15.2L272.3,15.1L268.9,17.6L266.2,18.1L266.7,16.6L268.6,14.4L264.9,14.9L260.2,20.1L258.2,23.5L256.5,24.6L255.7,26.0L254.3,27.5L252.0,27.1L247.5,26.5L248.8,29.6L247.1,33.5L245.5,34.5L242.5,34.0L240.1,35.7L237.8,38.1L236.0,39.1L233.6,42.1L232.8,43.9L230.8,45.8L229.6,48.1L229.5,50.1L230.8,52.2L230.9,53.9L230.0,57.5L230.5,61.4L229.9,62.9L223.8,65.5L222.2,66.8L219.9,70.2L217.1,71.4L215.4,72.8L213.1,73.6L211.5,76.0L209.9,77.4L207.9,78.2L206.4,79.3L203.1,79.3L200.7,80.1L199.1,82.1L194.1,84.4L193.3,86.1L193.7,88.8L193.7,90.8L193.3,92.5L191.6,92.5L190.9,94.1L191.2,95.8L192.8,96.4L196.2,97.5L197.7,98.3L200.8,102.0L203.4,103.7L205.5,105.1L206.8,106.4L211.7,116.5L215.5,122.3L218.9,126.5L223.7,134.5L225.1,138.8L225.2,141.5L226.0,145.2L225.3,147.3L225.5,150.6L225.2,152.3L224.6,156.0L224.8,159.0L226.6,159.2L227.5,161.0L226.2,166.2L225.1,170.0L223.6,173.3L221.6,176.4L219.4,177.5L217.7,178.0L214.6,178.1L212.0,177.6L209.9,178.0L208.3,179.7L208.8,181.4L205.9,181.8L203.8,181.7L201.9,179.5L199.1,180.7L196.5,180.9L195.3,182.2L197.0,184.3L195.1,186.2L194.0,184.7L193.3,183.2L191.3,183.5L191.0,185.1L192.5,187.5L191.2,189.0L189.9,190.7L187.4,189.1L188.9,186.8L188.7,184.9L185.0,187.9L182.8,191.2L181.1,190.1L178.0,191.9L177.5,193.6L176.2,191.4L173.3,188.2L172.2,186.5L174.9,186.1L176.5,186.0L176.8,184.4L174.8,183.5L174.4,181.4L173.2,179.1L172.6,176.9L173.8,175.7L174.4,173.7L175.5,170.9L177.5,169.3L175.9,167.9L177.8,165.7L179.7,164.6L180.3,162.6L178.6,161.6L179.4,159.7L177.7,157.9L177.1,155.3L176.8,153.2L177.0,151.4L176.2,148.3L175.9,146.1L174.2,147.0L171.6,146.2L170.4,144.5L171.3,142.6L173.6,140.8L175.9,139.9L179.3,140.8L180.9,141.0L181.8,143.1L183.8,141.9L182.3,140.5L180.9,138.0L180.2,136.1L181.0,134.1L179.4,131.8L178.8,129.0L177.4,126.9L177.4,125.1L173.9,122.4L171.2,123.4L169.7,125.1L168.6,122.6L166.8,122.5L163.9,120.3L162.3,121.6L160.7,123.7L158.5,125.4L156.2,123.1L152.7,122.4L150.8,121.4L154.2,119.2L150.9,118.4L149.4,117.7L147.3,118.0L148.9,115.3L148.9,113.2L150.5,110.4L152.1,108.9L156.1,106.7L157.9,106.4L160.2,106.3L158.1,105.1L156.0,105.1L153.8,103.9L157.8,94.2L157.2,91.5L157.0,89.5L154.0,88.3L148.8,86.0L147.2,84.8L146.5,86.9L144.9,87.7L144.4,85.7L143.5,84.2L141.0,82.7L140.5,80.1L138.7,81.5L136.0,83.2L130.2,83.5L128.4,82.4L127.1,84.3L123.3,84.7L121.2,86.3L118.0,86.5L116.8,87.6L114.7,88.0L106.3,92.7L104.4,94.7L102.7,96.9L101.4,98.1L99.4,99.3L97.4,100.2L95.2,99.9L95.1,102.2L92.5,103.4L89.2,103.8L87.8,104.7L85.9,103.8L85.7,101.6L88.3,100.8L95.3,97.8L94.4,95.6L96.6,93.1L92.5,92.5L89.8,92.5L88.9,90.9L88.4,89.1L90.7,87.6L92.5,87.2L91.8,84.9L92.5,83.1L97.3,81.0L98.5,79.1L100.3,77.3L103.8,72.9L105.0,70.0L103.7,68.0L103.0,66.3L98.3,63.2L97.9,60.5L96.7,62.5L93.9,63.1L86.8,62.0L85.3,63.2L83.9,65.0L82.6,66.3L80.0,68.2L75.2,75.4L73.3,75.9L64.6,80.2L60.2,81.9L56.9,85.0L55.7,86.8L54.7,88.8L54.1,91.8L51.0,95.6L48.8,96.7L46.2,96.8L44.1,96.5L41.5,97.6L38.6,98.6L36.0,96.1L34.2,95.5L31.3,96.2L29.9,97.3L27.1,103.0L26.1,106.2L27.8,111.5L29.6,113.8L33.8,116.3L42.7,118.1L44.7,117.5L47.0,117.5L49.3,119.1L50.8,121.9L50.9,123.8L51.8,126.0L50.2,127.2L49.6,130.1L49.6,133.4L52.2,136.0L55.2,137.2L57.9,137.5L63.1,136.9L65.2,134.9L65.1,133.0L69.7,130.1L72.3,127.5L73.3,126.0L79.7,123.3L84.7,125.5L87.5,128.0L90.4,128.4L92.4,129.7L94.6,130.8L97.6,130.9L100.0,131.1L101.6,129.4L103.5,130.9L106.3,131.9L108.9,131.8L110.7,131.5L110.2,133.6L110.5,136.4L108.1,138.6L109.4,140.0L108.3,141.7L106.4,143.4L104.7,143.0L104.1,141.5L101.5,140.6L99.5,140.8L95.1,143.3L90.8,145.2L86.3,146.8L84.8,147.8L81.9,147.3L81.9,149.2L82.1,151.1L80.1,150.9L78.5,153.2L78.5,156.6L75.8,157.8L73.7,158.9L72.9,156.2L70.1,155.9L68.7,157.6L70.1,159.7L71.9,160.3L68.0,162.8L66.8,165.2L64.8,167.1L62.4,168.2L60.5,170.6L59.2,172.8L57.5,174.0L56.3,177.7L54.0,179.8L53.1,183.0L53.7,185.0L56.2,185.0L60.1,188.4L63.3,190.1L66.5,191.0L70.4,193.5L72.5,196.6L74.2,202.7L75.5,205.7L75.6,207.3L77.4,210.2L79.4,215.3L81.7,219.7L82.2,223.1L81.4,224.7L81.4,226.8L83.7,228.7L88.8,230.9L90.6,232.6L90.6,235.9L92.1,237.6L95.2,239.0L96.5,240.1L97.9,242.0L98.2,243.7L98.4,245.9L96.7,246.0L89.8,242.8L86.3,243.2L83.4,242.6L80.3,239.4L78.2,238.4L75.8,237.9L70.2,240.7L68.3,240.8L70.3,241.9L72.9,241.0L75.5,239.6L79.1,240.3L80.3,243.6L82.8,245.0L84.8,245.6L87.3,247.4L89.8,250.3L95.0,253.6L97.1,256.7L97.9,258.8L98.6,261.7L96.8,262.6L92.7,263.2L90.9,264.2L89.0,266.0L83.9,268.8L82.8,270.6L82.2,272.1L77.6,272.2L74.6,272.2L71.2,274.3L73.0,275.1L75.4,273.9L77.7,277.4L82.3,276.8L86.6,273.9L88.2,273.9L91.1,275.5L95.3,280.4L97.5,281.0L99.7,282.1L102.0,282.6L99.1,284.4L95.2,288.3L93.5,289.3L95.4,289.8L97.7,287.9L99.7,287.9L100.1,290.2L99.2,297.3L97.1,295.5L94.8,295.3L92.8,295.3L91.4,297.4L95.0,299.8L94.6,301.7L92.9,301.4L95.0,303.0L94.4,304.6L92.5,305.7L91.8,307.2L92.9,309.6L94.0,312.7L92.4,313.5L89.8,315.4L87.5,313.1L85.5,314.2L84.5,316.9L83.2,319.3L80.7,319.7L81.1,322.2L78.6,325.1L78.2,327.2L77.0,328.4L77.6,330.4L76.1,333.6L75.0,334.9L73.5,336.9L71.8,338.0L69.4,342.3L68.8,344.4L68.6,346.6L66.6,348.3L65.1,346.3L64.0,344.0L62.2,345.4L60.2,344.3L60.8,346.5L62.5,347.8L63.5,349.1L64.3,351.0L65.0,352.6L63.7,354.0L61.9,355.3L59.8,357.5L58.1,358.9L55.6,358.7L54.2,357.9L52.6,357.6L54.7,360.5L57.3,360.9L58.7,359.8L60.7,359.9L61.2,361.6L60.7,363.5L59.6,366.0L59.4,368.2L60.7,371.2L58.7,371.8L57.4,370.8L54.7,370.6L52.8,371.7L54.4,373.9L55.1,375.4L50.8,375.5L48.9,377.4L49.6,379.9L48.8,381.4L45.4,383.0L45.6,385.1L44.5,387.6L43.0,388.4L40.4,388.0L38.5,388.6L36.8,387.5L35.0,387.4L33.8,388.8L32.5,390.5L31.0,391.3L34.0,392.4L34.5,395.1L31.9,397.9L30.8,399.7L29.2,399.7L28.0,401.2L27.3,403.3L24.6,403.2L24.6,405.3L23.8,407.6L22.3,405.8L20.6,407.1L19.2,408.0L17.3,407.5L15.3,407.1L14.5,411.0L12.7,412.3L10.5,412.9L11.8,414.5L9.8,415.6L8.7,419.9L5.8,421.2L4.2,420.4L2.6,422.2L-2.5,424.0L-4.1,423.5L-6.0,422.9L-7.8,424.7L-8.4,-10.0ZM180.3,193.1L178.6,193.0L180.3,193.1ZM307.8,190.3L306.1,191.5L305.1,190.1L307.4,189.3ZM506.7,-10.0L509.2,-8.5L511.6,-8.7L508.2,-5.6L506.1,-5.4L501.8,-2.1L499.3,1.2L496.3,3.1L495.7,6.7L493.8,5.3L494.2,2.6L497.6,0.0L499.0,-1.4L500.7,-3.8L502.2,-5.4L505.1,-10.0ZM139.1,389.7L138.1,392.8L136.4,393.0L135.6,391.3L137.7,390.8L139.2,388.2ZM132.3,394.4L130.0,394.3L130.0,392.2L133.1,392.8L132.3,394.4ZM158.4,385.1L155.5,385.4L155.7,382.6L157.7,384.5ZM205.6,346.9L204.0,347.9L201.9,349.3L200.5,350.9L199.1,352.4L197.7,354.9L198.0,356.6L196.8,358.0L195.4,356.9L196.7,353.8L196.7,351.3L198.3,350.7L200.0,348.9L199.4,347.4L201.2,346.4L202.9,346.7L204.9,344.0L205.6,342.3L206.9,343.8L206.5,345.6ZM218.0,325.6L216.4,325.4L216.1,323.1L217.2,321.8L217.9,323.8L218.0,325.6ZM225.6,315.8L224.2,317.5L222.7,316.0L220.8,315.0L222.3,313.7L225.9,312.1L227.4,311.4L229.6,309.6L230.0,311.3L227.7,312.8L226.7,314.0L225.6,315.8ZM223.5,317.9L221.3,316.1L222.7,317.1ZM245.3,274.7L243.3,275.2L241.3,272.2L243.1,270.7L245.6,272.2L245.3,274.7ZM250.9,272.1L249.4,271.1L250.6,268.5L250.7,266.6L251.8,264.2L252.6,267.1L251.5,269.4L250.9,272.1ZM212.5,224.3L214.8,224.5L216.0,226.1L214.5,227.3L212.9,227.9L212.5,224.3ZM236.2,235.4L234.1,235.1L235.1,233.7L235.2,230.6L237.7,229.2L238.2,233.2L236.2,235.4ZM241.2,231.5L239.1,231.4L241.0,229.5L241.9,230.9ZM291.3,155.9L289.2,156.4L288.6,154.1L290.1,153.2L291.5,155.1ZM374.8,123.5L372.8,123.4L373.8,122.1L374.4,120.2L373.2,118.4L374.2,116.8L376.8,114.2L376.8,117.5L378.6,118.7L377.3,121.9L374.8,123.5ZM393.9,38.4L392.7,36.8L394.1,35.5L394.3,38.1ZM399.9,218.9L398.8,217.5L400.4,218.1ZM393.4,185.5L392.0,184.5L393.4,185.5ZM317.5,194.2L315.7,195.9L313.4,195.1L314.6,192.6L315.9,190.6L318.0,189.1L317.1,192.0L317.5,194.2ZM219.4,223.2L218.4,221.6L219.9,217.4L220.6,219.9L219.9,221.4L219.4,223.2ZM226.3,215.5L224.2,216.5L225.2,214.9L225.8,213.4L227.6,212.8L226.6,214.3ZM231.4,205.0L229.4,205.2L229.8,203.4L231.4,205.0ZM222.7,197.5L221.2,197.1L221.6,193.6L223.7,194.3L222.7,197.5ZM224.5,192.9L222.6,192.6L223.6,189.6L223.5,187.8L225.6,186.3L226.1,189.2L224.4,191.7ZM278.0,197.7L276.1,198.3L277.1,196.7ZM272.9,201.1L275.6,201.5L274.4,203.1L272.9,202.6L271.9,201.0ZM40.4,389.6L40.8,391.7L38.5,391.3L40.4,389.6ZM36.6,390.1L35.1,391.1L35.1,389.2L36.6,390.1ZM213.7,184.0L212.1,185.3L210.0,183.6L211.1,181.4L212.5,179.8L213.7,184.0ZM202.4,183.9L202.2,185.8L200.3,184.7L198.6,183.7L199.8,181.6L201.9,182.4ZM173.2,215.5L171.6,215.5L170.5,213.7L173.4,210.8L179.4,209.0L182.8,209.7L182.9,212.4L179.6,214.6L177.5,215.2L173.2,215.5ZM171.7,192.6L170.0,192.2L171.5,189.3L173.5,189.1L173.3,191.5L171.7,192.6ZM176.5,125.3L176.4,127.9L174.5,127.0L173.9,124.5L176.0,124.3ZM98.3,250.2L92.6,249.0L89.5,247.1L87.7,244.9L89.5,244.1L91.6,244.9L93.0,246.5L97.4,249.0ZM105.6,280.7L103.3,280.0L101.1,279.7L100.2,277.1L102.5,277.2L105.4,278.6L105.6,280.7ZM103.5,286.4L102.0,285.5L103.5,286.4ZM64.1,370.9L62.1,371.3L62.5,369.0L62.4,367.2L64.2,367.9L63.9,369.8ZM230.1,246.9L231.2,244.3L230.1,246.9ZM174.7,150.1L173.1,147.7L174.7,150.1ZM88.1,318.3L86.1,318.7L87.3,315.9L88.1,318.3ZM170.6,185.4L168.9,184.3L167.8,182.6L170.6,183.4L170.6,185.4ZM439.3,347.7L437.9,345.6L439.5,347.0ZM250.2,130.4L248.5,130.4L250.0,128.9ZM146.7,120.4L145.2,121.5L146.2,120.2Z';
 const TY_DEMO={demo:1,tmFc:'예시',active:[{name:'가상 태풍 (시험용)',en:'SAMPLE',track:[{t:'1일 09시',lat:22.6,lon:131.8,ps:965,ws:37},{t:'1일 21시',lat:24.1,lon:130.6,ps:955,ws:40},{t:'2일 09시',lat:25.8,lon:129.4,ps:950,ws:43}],
  fcst:[{t:'2일 21시',lat:27.9,lon:128.4,ps:950,ws:43,r15:380,err:80},{t:'3일 09시',lat:30.4,lon:127.8,ps:955,ws:40,r15:360,err:120},{t:'3일 21시',lat:33.1,lon:127.9,ps:965,ws:35,r15:330,err:170},{t:'4일 09시',lat:35.9,lon:128.9,ps:980,ws:27,r15:280,err:230},{t:'4일 21시',lat:38.6,lon:131.2,ps:990,ws:22,r15:220,err:300}]}]};
+for(const p of [...TY_DEMO.active[0].track,...TY_DEMO.active[0].fcst]){const t=kstToday();t.setDate(t.getDate()+parseInt(p.t)-2);p.t=`${t.getMonth()+1}/${t.getDate()} ${p.t.split(' ')[1]}`}
 let TYD=null;
 const tyX=lon=>(lon-116)*Math.cos(33*Math.PI/180)*20,tyY=lat=>(44-lat)*20,kmPx=km=>km/111*20;
 const hav=(a,b,c,d)=>{const R=6371,r=Math.PI/180,x=Math.sin((c-a)*r/2)**2+Math.cos(a*r)*Math.cos(c*r)*Math.sin((d-b)*r/2)**2;return 2*R*Math.asin(Math.sqrt(x))};
@@ -699,7 +782,7 @@ async function loadTyph(){
  let g=`<rect class="sea" width="503" height="440"/><path class="land" d="${TY_LAND}"/>`;
  for(let lo=120;lo<=145;lo+=5)g+=`<line class="grid" x1="${tyX(lo)}" y1="0" x2="${tyX(lo)}" y2="440"/><text class="gl" x="${tyX(lo)+2}" y="436">${lo}°E</text>`;
  for(let la=25;la<=40;la+=5)g+=`<line class="grid" x1="0" y1="${tyY(la)}" x2="503" y2="${tyY(la)}"/><text class="gl" x="3" y="${tyY(la)-2}">${la}°N</text>`;
- g+=`<text class="nm" x="${tyX(122.5)}" y="${tyY(39.5)}">중국</text><text class="nm" x="${tyX(127.3)}" y="${tyY(36.4)}">한국</text><text class="nm" x="${tyX(136.5)}" y="${tyY(36.3)}">일본</text><text class="nm" x="${tyX(126.2)}" y="${tyY(32.9)}">제주</text>`;
+ g+=`<text class="nm" x="${tyX(122.5)}" y="${tyY(39.5)}">중국</text><text class="nm" x="${tyX(136.5)}" y="${tyY(36.3)}">일본</text><text class="nm" x="${tyX(126.2)}" y="${tyY(32.9)}">제주</text>`;
  if(ty){const pts=[...ty.track,...ty.fcst],last=ty.track[ty.track.length-1];
   for(const p of ty.fcst)if(p.err)g+=`<circle class="err" cx="${tyX(p.lon).toFixed(1)}" cy="${tyY(p.lat).toFixed(1)}" r="${kmPx(p.err).toFixed(1)}"/>`;
   const cur=ty.fcst[0]||last;if(cur.r15)g+=`<circle class="r15" cx="${tyX(last.lon).toFixed(1)}" cy="${tyY(last.lat).toFixed(1)}" r="${kmPx(cur.r15).toFixed(1)}"/>`;
@@ -741,14 +824,16 @@ async function obsDays(sido,r,from,to){
 async function loadPast(){
  const my=++pastReq,sido=$('sido').value,list=REGIONS[sido],r=list.find(x=>x[0]===$('sgg').value)||list[0];
  const mn=ago(365),mx=ago(1);let pd=$('pday').value?new Date($('pday').value+'T00:00:00'):mx;if(pd<mn||pd>mx){const to2=pd<mn?mn:mx;PNOTE=`고른 날짜가 조회 가능 기간(최근 1년, 어제까지) 밖이라 ${to2.getFullYear()}.${to2.getMonth()+1}.${to2.getDate()}로 바꿨습니다.`;PNOTE_TO=iso(to2);pd=to2}else if(iso(pd)!==PNOTE_TO)PNOTE='';const pnote=PNOTE;$('pday').value=iso(pd);updPick();
- const from=new Date(pd);from.setDate(pd.getDate()-3);if(from<mn)from.setTime(mn.getTime());const to=new Date(pd);to.setDate(pd.getDate()+3);if(to>mx)to.setTime(mx.getTime());
+ let pe=$('pend').value?new Date($('pend').value+'T00:00:00'):null;if(pe&&pe<=pd)pe=null;if(pe){const lim=new Date(pd);lim.setDate(pd.getDate()+30);if(pe>lim)pe=lim;if(pe>mx)pe=new Date(mx);$('pend').value=iso(pe)}
+ const from=new Date(pd);if(!pe)from.setDate(pd.getDate()-3);if(from<mn)from.setTime(mn.getTime());const to=pe?new Date(pe):new Date(pd);if(!pe)to.setDate(pd.getDate()+3);if(to>mx)to.setTime(mx.getTime());
  if(DEPLOYED&&!live&&!STATIC){$('psum').innerHTML='<div class="err">관측 자료를 불러오지 못했습니다. 잠시 뒤 새로고침해 주세요.</div>';$('ptbl').innerHTML='';return}
  $('psum').innerHTML='<p class="mute">불러오는 중…</p>';$('ptbl').innerHTML='';
  let got;try{got=await obsDays(sido,r,from,to)}catch(e){if(my===pastReq){$('psum').innerHTML=`<div class="err">이 지역 관측소 자료를 불러오지 못했습니다(${esc(e.message||e)}). 다른 날짜를 골라 보거나, 기상청 기상자료개방포털(https://data.kma.go.kr)에서 "종관기상관측(ASOS) 일자료"로 직접 확인할 수 있습니다.</div>`}return}
  if(my!==pastReq)return;
  if(!got.days.length){$('psum').innerHTML='<div class="err">이 날짜의 관측 자료가 없습니다. 다른 날짜를 골라 보세요.</div>';return}
+ let YR=null;try{YR=(await obsDays(sido,r,mn,mx)).days}catch(e){}if(my!==pastReq)return;
  const keep={D,R,sel};D=STATIC||live?prepApi(got.days):got.days;scoreAll();
- const jt=D.findIndex(d=>d.m===pd.getMonth()+1&&d.dd===pd.getDate()),jj=jt<0?0:jt,d=D[jj];
+ let jt=D.findIndex(d=>d.m===pd.getMonth()+1&&d.dd===pd.getDate());if(pe&&D.length){jt=0;D.forEach((_,j)=>{const mj=Math.max(...R.map(x=>x[j].total)),mb=Math.max(...R.map(x=>x[jt].total));if(mj>mb)jt=j})}const jj=jt<0?0:jt,d=D[jj];
  let mi=0;R.forEach((x,i)=>{const c=R[mi][jj];if(x[jj].total>c.total||(x[jj].total===c.total&&x[jj].raw>c.raw))mi=i});const e=R[mi][jj],l=lv(e.total);
  const who=R.map((x,i)=>[i,x[jj].total,x[jj].raw]).filter(x=>x[1]>=25).sort((a,c)=>c[1]-a[1]||c[2]-a[2]).slice(0,4).map(x=>CL[x[0]].n+' '+LV[lv(x[1])]);
  const isSim=!STATIC&&!live,stTxt=isSim?'예시 날씨(가상)':`기상청 ${got.st.name} 관측소(지점 ${got.st.id}, 약 ${got.st.km}km)`;
@@ -756,9 +841,22 @@ async function loadPast(){
 
  $('pastTitle').innerHTML=`피해일 날씨 조회${isSim?'<span class="areaBadge">예시 날씨</span>':''}`;
  $('psum').innerHTML=(pnote?`<p class="small mute">${pnote}</p>`:'')+(jt<0?`<div class="err">${pd.getFullYear()}년 ${pd.getMonth()+1}월 ${pd.getDate()}일은 ${esc(stTxt)}의 관측값이 없습니다(기상청 결측). 아래 앞뒤 날짜 값을 참고하거나 가까운 다른 시군을 골라 보세요.</div>`:`<div class="psum"><div><div class="mute small">${esc(sido)} ${esc(r[0])} · ${esc(stTxt)}</div>
-  <div class="big">${pd.getFullYear()}년 ${d.m}월 ${d.dd}일(${d.w}) ${wx(d)[1]}</div>
+  ${pe?`<div class="mute small" style="margin-top:6px">기간 ${pd.getMonth()+1}/${pd.getDate()} ~ ${pe.getMonth()+1}/${pe.getDate()} 중 가장 위험한 날</div>`:''}<div class="big">${pd.getFullYear()}년 ${d.m}월 ${d.dd}일(${d.w}) ${wx(d)[1]}</div>
   <div><span class="lvl c${l}">${LV[l]}</span>&nbsp; ${l?`${HN[e.top]} · ${esc(who.join(', '))}`:'큰 기상 위험 없음'}</div>
   <div class="obsg">${vals.map(v=>`<div><b>${v[1]}</b><span>${v[0]}</span></div>`).join('')}</div></div></div>`);
+ {// 기간 합계와 최근 1년 중 순위
+  const Y=(YR||[]).filter(x=>x),num=v=>v==null||v===''?null:+v,rk=(k,v,desc=true)=>v==null?99:1+Y.filter(x=>num(x[k])!=null&&(desc?num(x[k])>v:num(x[k])<v)).length,out=[];
+  if(pe&&D.length){const sum=D.reduce((a,x)=>a+(+x.rain||0),0),txm=Math.max(...D.map(x=>x.tx??-99)),tnm=Math.min(...D.map(x=>x.tn??99)),wm=Math.max(...D.map(x=>x.wind??0)),sm=Math.max(...D.map(x=>x.snow??0)),rd=D.filter(x=>(+x.rain||0)>=1).length;
+   $('psum').insertAdjacentHTML('beforeend',`<h3 style="margin-top:18px">기간 합계 (${D.length}일)</h3><div class="ptot"><div><b>${f1(Math.round(sum*10)/10)}mm</b><span>누적 강수 (비 온 날 ${rd}일)</span></div><div><b>${f1(txm)}°</b><span>가장 높은 최고기온</span></div><div><b>${f1(tnm)}°</b><span>가장 낮은 최저기온</span></div><div><b>${f1(wm)}m/s</b><span>가장 센 바람</span></div><div><b>${f1(sm)}cm</b><span>가장 많은 적설</span></div></div>`);
+   if(Y.length>D.length&&sum>=10){const n=D.length,rs=Y.map(x=>+x.rain||0);let c=0;for(let i=0;i+n<=rs.length;i++){const w=rs.slice(i,i+n).reduce((a,b)=>a+b,0);if(w>sum+0.05)c++}if(c<10)out.push(`누적 강수 ${f1(Math.round(sum*10)/10)}mm: 최근 1년 같은 길이(${n}일) 기간 중 ${c+1}번째로 많음`)}}
+  else if(jt>=0&&Y.length){const a=rk('rain',num(d.rain)),b=rk('tx',num(d.tx)),c=rk('tn',num(d.tn),false),w=rk('wind',num(d.wind)),sn=rk('snow',num(d.snow));
+   if(num(d.rain)>=1&&a<=10)out.push(`일강수량 ${u(d.rain,'mm')}: 최근 1년 중 ${a}번째로 많음`);if(b<=10)out.push(`최고기온 ${f1(d.tx)}°: 최근 1년 중 ${b}번째로 높음`);
+   if(c<=10)out.push(`최저기온 ${f1(d.tn)}°: 최근 1년 중 ${c}번째로 낮음`);if(num(d.wind)>=5&&w<=10)out.push(`최대풍속 ${u(d.wind,'m/s')}: 최근 1년 중 ${w}번째로 셈`);if(num(d.snow)>0&&sn<=10)out.push(`적설 ${u(d.snow,'cm')}: 최근 1년 중 ${sn}번째로 많음`)}
+  if(out.length)$('psum').insertAdjacentHTML('beforeend',`<ul class="prank">${out.map(x=>`<li><b>${x}</b></li>`).join('')}</ul>`);
+  else if(Y.length)$('psum').insertAdjacentHTML('beforeend',`<p class="small mute" style="margin-top:10px">최근 1년 관측값과 비교해 특별히 높거나 낮은 값은 없었습니다(상위 10위 밖).</p>`);
+  const now=new Date(Date.now()+(9*60+new Date().getTimezoneOffset())*60000);
+  $('phead').innerHTML=`<h2>기상 관측 확인 자료 (참고용)</h2>조회 지역: ${esc(sido)} ${esc(r[0])}<br>관측소: ${esc(stTxt)}<br>조회 날짜: ${pd.getFullYear()}.${pd.getMonth()+1}.${pd.getDate()}${pe?` ~ ${pe.getFullYear()}.${pe.getMonth()+1}.${pe.getDate()}`:' (앞뒤 3일 포함)'}<br>자료 출처: 기상청 지상관측(ASOS) 일자료 (공공데이터포털)<br>출력 시각: ${now.getFullYear()}.${now.getMonth()+1}.${now.getDate()} ${String(now.getHours()).padStart(2,'0')}:${String(now.getMinutes()).padStart(2,'0')} (한국 시간)<br><small>공식 증빙이 필요하면 기상청 '기상증명(날씨확인)' 발급을 함께 받으세요.</small>`;
+  $('ptblH').textContent=pe?`기간 관측값 (${D.length}일)`:'앞뒤 3일 관측값'}
 
  $('ptbl').innerHTML=`<thead><tr><th>날짜</th><th>날씨</th><th>최고 / 최저</th><th>강수</th><th class="hm">적설</th><th class="hm">최대풍속</th><th>위험</th></tr></thead><tbody>`+D.map((x,j)=>{let k=0;R.forEach((y,i)=>{if(y[j].total>R[k][j].total)k=i});const q=R[k][j],ql=lv(q.total);
   return `<tr class="${j===jt?'tgt':''}"><td class="k">${x.m}/${x.dd} (${x.w})${j===jt?' <span class="src hm">피해일</span>':''}</td><td class="x" data-l="날씨">${wx(x)[1]}</td><td class="x num" data-l="기온">${f1(x.tx)}° / ${f1(x.tn)}°</td><td class="x" data-l="강수">${u(x.rain,'mm')}</td><td class="x hm" data-l="적설">${u(x.snow,'cm')}</td><td class="x hm" data-l="풍속">${u(x.wind,'m/s')}</td><td class="lv"><span class="badge c${ql}">${LV[ql]}</span>${ql?` <span class="small hm">${HN[q.top]}·${esc(CL[k].n)}</span>`:''}</td></tr>`}).join('')+'</tbody>';
@@ -767,7 +865,7 @@ async function loadPast(){
 }
 // 휴대폰: 입력칸을 한 줄 요약으로 접기
 const isPhone=()=>window.matchMedia('(max-width:600px)').matches;
-function updPick(){const sd=$('sido').value.replace(/특별자치도|특별자치시|특별시|광역시/,'').replace(/^(충청|전라|경상)(남|북)도$/,(m,a,b)=>a[0]+b).replace(/도$/,'');
+function updPick(){showWrn();const sd=$('sido').value.replace(/특별자치도|특별자치시|특별시|광역시/,'').replace(/^(충청|전라|경상)(남|북)도$/,(m,a,b)=>a[0]+b).replace(/도$/,'');
  const v=TAB==='past'?$('pday').value:$('start').value,dt=v?(TAB==='past'?`피해일 ${+v.slice(5,7)}/${+v.slice(8,10)}`:`${+v.slice(5,7)}/${+v.slice(8,10)}부터`):'';
  $('pickSum').innerHTML=`${esc(sd)} ${esc($('sgg').value)}<small>${esc(MY.length?MY.join(', '):'전체 품목')} · ${dt}</small>`}
 function setPick(open){$('pick').classList.toggle('closed',!open);$('pickbar').setAttribute('aria-expanded',open);$('pickBtn').textContent=open?'접기':'변경'}
@@ -795,11 +893,11 @@ async function loadArea(){
   const bad=D.filter((_,j)=>R.some(x=>x[j].total>=50)).length;
   rows.push({n:r[0],j:b[1],nd:D.length,t:e.total,l:lv(e.total),raw:e.raw,when:`${d.m}/${d.dd}(${d.w})`,why:HN[e.top],who:who.length?who:(e.total>=25?[L[b[0]].n]:[]),bad})}
  D=keep.D;R=keep.R;sel=keep.sel;
- rows.sort((a,c)=>(c.none?-1:c.l)-(a.none?-1:a.l)||(c.bad??0)-(a.bad??0)||(a.j??99)-(c.j??99)||(c.t??-1)-(a.t??-1));
+ rows.sort((a,c)=>(c.none?-1:c.l)-(a.none?-1:a.l)||(c.bad??0)-(a.bad??0)||(c.t??-1)-(a.t??-1)||(a.j??99)-(c.j??99));
  const realN=Math.max(0,...rows.filter(x=>!x.none).map(x=>x.nd));
  const cnt=[0,0,0,0];rows.forEach(x=>{if(!x.none)cnt[x.l]++});
  $('tally').innerHTML=[3,2,1,0].map(l=>`<span class="c${l}"><b>${cnt[l]}</b>곳 ${LV[l]}</span>`).join('');
- $('areaSub').textContent=`기준일자 ${start.getMonth()+1}/${start.getDate()}부터 ${realN}일 동안 위험이 높은 순서(단계 → 경계 이상 일수 → 빠른 날짜)${mineNote()}${realN<nd?` · 예보는 ${realN}일치만 있음`:''}${cnote}. 시군 이름을 누르면 상세로 이동합니다.`;
+ $('areaSub').textContent=`기준일자 ${start.getMonth()+1}/${start.getDate()}부터 ${realN}일 동안 위험이 높은 순서(단계 → 경계 이상 일수 → 위험 점수)${mineNote()}${realN<nd?` · 예보는 ${realN}일치만 있음`:''}${cnote}. 시군 이름을 누르면 상세로 이동합니다.`;
  $('areaTitle').innerHTML=`${esc(sido)} 시군 위험 현황${!STATIC&&!live?'<span class="areaBadge">예시 날씨</span>':''}`;
  msg(STATIC?`출처: 기상청 단기·중기예보 · ${STATIC.updatedText} 갱신 (3시간마다 자동)`:live?'출처: 기상청 단기·중기예보 (내 컴퓨터 서버)':'예시 화면입니다(가상 날씨). 실제 기상청 예보는 https://minsulovely1223-star.github.io/farm-weather/ 에서 봅니다.');
  lastAreaKey=akey;
@@ -814,6 +912,7 @@ drawMine();
 {
  let saved=null;try{saved=JSON.parse(localStorage.getItem('farmRegion'))}catch(e){}
  if(!saved||!REGIONS[saved[0]])saved=['충청북도','청주시'];
+ {const q=new URLSearchParams(location.search),qs=q.get('sido'),qg=q.get('sgg');if(qs&&REGIONS[qs]&&REGIONS[qs].some(x=>x[0]===qg))saved=[qs,qg]}
  const fillSgg=v=>{$('sgg').innerHTML=REGIONS[$('sido').value].map(x=>`<option${x[0]===v?' selected':''}>${esc(x[0])}</option>`).join('')};
  $('sido').innerHTML=Object.keys(REGIONS).map(s=>`<option${s===saved[0]?' selected':''}>${s}</option>`).join('');
  fillSgg(saved[1]);drawMine();
@@ -823,14 +922,15 @@ drawMine();
  for(const id of ['start','scen','ndays'])$(id).addEventListener('change',refresh);
  $('sgg').addEventListener('change',()=>TAB==='area'?markRow():TAB==='past'?loadPast():load());
  $('pday').min=iso(ago(365));$('pday').max=iso(ago(1));$('pday').value=iso(ago(1));{const dt=d=>`${d.getFullYear()}.${d.getMonth()+1}.${d.getDate()}`;$('pdayHint').textContent=`(${dt(ago(365))} ~ ${dt(ago(1))})`}
- $('pday').addEventListener('change',loadPast);
+ $('pday').addEventListener('change',loadPast);$('pend').min=iso(ago(365));$('pend').max=iso(ago(1));$('pend').addEventListener('change',loadPast);
+ $('pclear').addEventListener('click',()=>{$('pend').value='';loadPast()});$('pprint').addEventListener('click',()=>window.print());
  $('pick').addEventListener('submit',e=>{e.preventDefault();refresh();if(isPhone()){setPick(false);document.querySelector(TAB==='area'?'.v-area':'#sum').scrollIntoView({behavior:'smooth',block:'start'})}});
  {let had=false;try{had=!!localStorage.getItem('farmRegion')}catch(e){}setPick(!had)}
  updPick();
  $('sgg').addEventListener('change',updPick);
  (async()=>{
   if(!live&&location.protocol.startsWith('http')){try{const r=await fetch('data/meta.json',{cache:'no-store'});if(r.ok)STATIC=await r.json()}catch(e){}}
-  setTab(TAB);
+  await loadWrn();setTab(TAB);
  })();
 }
 }

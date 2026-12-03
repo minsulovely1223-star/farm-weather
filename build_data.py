@@ -142,7 +142,7 @@ def build_typhoon():
             if lat is None or lon is None:
                 continue
             tm = str(pick(it, "typTm", "tmFc") or "")
-            label = f"{int(tm[6:8])}일 {tm[8:10]}시" if len(tm) >= 10 and tm[:8].isdigit() else tm
+            label = f"{int(tm[4:6])}/{int(tm[6:8])} {tm[8:10]}시" if len(tm) >= 10 and tm[:8].isdigit() else tm
             track.append({"t": label, "lat": lat, "lon": lon, "ps": app.f(pick(it, "typPs"), None), "ws": app.f(pick(it, "typWs"), None),
                           "r15": app.f(pick(it, "typ15"), None)})
         if track:
@@ -154,6 +154,29 @@ def build_typhoon():
     with open(os.path.join(OUT, "typhoon.json"), "w", encoding="utf-8") as f:
         json.dump(res, f, ensure_ascii=False, separators=(",", ":"))
     print(f"태풍 정보: 활동 태풍 {len(res['active'])}개" + (f", 오류: {res['error']}" if res.get("error") else "") + (f", 필드: {res.get('fieldsSeen')}" if items else ""))
+
+
+WARN_URL = "https://apis.data.go.kr/1360000/WthrWrnInfoService/getPwnStatus"
+
+
+def build_warn():
+    """기상특보 발효 현황(t6)과 예비특보(t7) 글을 그대로 저장. 화면에서 시군 이름으로 찾아 보여줌."""
+    now = datetime.now(app.KST)
+    res = {"checked": f"{now.month}월 {now.day}일 {now:%H:%M} 확인"}
+    try:
+        items = [] if app.MOCK else retry(app.call_api, WARN_URL, "기상청_기상특보 조회서비스", {"numOfRows": 10})
+        it = (items[0] if isinstance(items, list) else items) if items else {}
+        tm = str(it.get("tmFc") or "")
+        res["tmFc"] = f"{int(tm[4:6])}/{int(tm[6:8])} {tm[8:10]}:{tm[10:12]} 발표" if len(tm) >= 12 and tm.isdigit() else res["checked"]
+        res["t6"] = str(it.get("t6") or "")
+        res["t7"] = str(it.get("t7") or "")
+        if it:
+            res["fieldsSeen"] = sorted(it.keys())
+    except Exception as e:
+        res["error"] = str(e)[:200]
+    with open(os.path.join(OUT, "warn.json"), "w", encoding="utf-8") as f:
+        json.dump(res, f, ensure_ascii=False, separators=(",", ":"))
+    print("기상특보: " + (f"오류 {res['error']}" if res.get("error") else f"{res.get('tmFc')} · 발효 {res['t6'].count('o ')}건 · 필드 {res.get('fieldsSeen')}"))
 
 
 def main():
@@ -183,6 +206,7 @@ def main():
         print(f"재시도: {len(again)}개 중 {len(again) - len(fail)}개 성공")
     obs_ok, obs_fail = build_obs(regions)
     build_typhoon()
+    build_warn()
     now = datetime.now(app.KST)
     meta = {"obsStations": obs_ok, "obsFailed": obs_fail, "updated": int(now.timestamp()), "updatedText": f"{now.month}월 {now.day}일 {now:%H:%M}",
             "regions": ok, "failed": len(fail)}
