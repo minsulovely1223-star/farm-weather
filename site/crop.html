@@ -384,6 +384,39 @@ dialog#ntf::backdrop{background:rgba(17,17,17,.45)}
  #atbl td.rk,#atop td.rk,#atbl td.go,#atop td.go,#atbl td.nil,#atop td.nil{display:none}
  #atbl tr.hit,#atbl tr.home,#atop tr.home{background:var(--soft)}#atbl tr.hit{box-shadow:inset 3px 0 0 var(--primary)}}
 @media(max-width:420px){body.bigtext .mast>span{display:none}body.bigtext .mast{padding-left:12px;padding-right:12px}body.bigtext .mast nav{margin-left:0;width:100%;justify-content:space-between}body.bigtext .mast nav a{padding:8px 8px}}
+.sum ul.todo,ul.todo{list-style:none;padding:0;margin:0;display:grid;gap:10px}
+.todo li{display:flex;gap:12px;align-items:flex-start;margin:0}.todo li>span:last-child{padding-top:5px}
+ul.todo.act{margin-top:10px}
+.ti{flex:none;width:36px;height:36px;border-radius:10px;background:var(--gsoft);color:var(--gtext);display:grid;place-items:center}
+.ti svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.sum .side{display:flex;flex-direction:column;align-self:stretch}
+.scene{margin:auto 0 0;padding-top:18px}
+.scene svg{display:block;width:100%;height:auto;border-radius:16px}
+.scene figcaption{font-size:14px;color:var(--body);margin-top:6px;text-align:center}
+@media(max-width:780px){.scene svg{max-height:150px}}
+.sc .sky{fill:light-dark(#eef6ff,#1b2733)}.sc .night{fill:light-dark(#2b3a55,#121a26)}
+.sc .gnd{fill:light-dark(#cfe6c1,#24382a)}.sc.nt .gnd{fill:light-dark(#3f5a48,#1d2b22)}.sc .gndd{fill:light-dark(#e6d2a8,#4a3d2a)}
+.sc .bar{fill:light-dark(#d2694f,#a84e3a)}.sc .roof{fill:light-dark(#8a3426,#6e2a20)}.sc .door{fill:light-dark(#f3e3cf,#d9c4ab)}
+.sc .doorx{stroke:light-dark(#8a3426,#6e2a20);stroke-width:2;fill:none}
+.sc .gh{fill:light-dark(#e3f1f6,#2b3d47);stroke:light-dark(#8fb3c4,#6e8fa0);stroke-width:2}.sc .ghr{stroke:light-dark(#b5cfda,#557585);stroke-width:1.5;fill:none}
+.sc .trk{fill:#8a5a3b}.sc .lf{fill:light-dark(#4aa865,#3a8a52)}.sc .lf2{stroke:#4aa865;stroke-width:3;stroke-linecap:round;fill:none}
+.sc .sun{fill:#ffb21c}.sc .sunr{stroke:#ffb21c;stroke-width:3;stroke-linecap:round;fill:none}
+.sc .cl{fill:light-dark(#b9c3cd,#5b6672)}.sc .rn{stroke:#2f7de1;stroke-width:2.5;stroke-linecap:round;fill:none}
+.sc .wd{stroke:light-dark(#7d8b99,#a3b3c2);stroke-width:3;stroke-linecap:round;fill:none}
+.sc .tyc{fill:light-dark(#7d8b99,#a3b3c2)}.sc .tys{stroke:light-dark(#7d8b99,#a3b3c2);stroke-width:4;stroke-linecap:round;fill:none}
+.sc .snw,.sc .fl{fill:#fff;stroke:light-dark(#a9bccd,#8ea3b6);stroke-width:1}
+.sc .acf{fill:#04875a}.sc .acw{stroke:#fff;stroke-width:2.5;stroke-linecap:round;fill:none}
+.sc .acs{stroke:#04875a;stroke-width:3.5;stroke-linecap:round;stroke-linejoin:round;fill:none}
+.sc .wtr{fill:#4aa3ff}.sc .wch{stroke:#4aa3ff;stroke-width:5;stroke-linecap:round;fill:none}
+.sc .trough{fill:light-dark(#8d99a6,#6f7b88)}.sc .hose{stroke:light-dark(#3a4650,#9aa7b3);stroke-width:3;fill:none}
+.sc .rope{stroke:light-dark(#7a5534,#c79a6b);stroke-width:2.5;fill:none;stroke-dasharray:5 3}
+.sc .pole{stroke:light-dark(#5b6670,#9aa7b3);stroke-width:3;fill:none}
+.sc .glow{fill:#ffcf5a;opacity:.5}.sc .win{fill:#ffe08a}.sc .moon{fill:#ffe7a3}.sc .star{fill:#fff}
+.sc .thb{fill:#fff;stroke:#2f7de1;stroke-width:2}.sc .thc{fill:#2f7de1}
+.sc .net{stroke:light-dark(#4b5b52,#7e8f84);stroke-width:7;fill:none;opacity:.8}
+.sc .crack{stroke:light-dark(#9c7a52,#7a5f40);stroke-width:2;fill:none}
+.sc .cov{fill:light-dark(#ffffff,#d9e2ea);fill-opacity:.85;stroke:light-dark(#b8c6d2,#8a9aa8);stroke-width:1.5}
+.sc .okc{fill:#04875a}.sc .okm{stroke:#fff;stroke-width:3.5;fill:none;stroke-linecap:round;stroke-linejoin:round}
 </style></head><body>
 <div class="mast"><span>농장날씨</span><b class="bsub">&nbsp;위험지수</b><nav aria-label="대시보드"><a href="index.html">가축</a><a href="crop.html" aria-current="page">농작물</a><button type="button" class="bigbtn ntfb" id="ntfbtn" aria-haspopup="dialog" aria-label="위험 알림 받기">🔔<span class="t"> 알림</span></button><button type="button" class="bigbtn" id="bigbtn" aria-pressed="false">큰 글씨</button></nav></div>
 <header class="band b-warm"><div class="wrap">
@@ -688,6 +721,48 @@ function dayLine(k,lab){let mi=0;R.forEach((r,i)=>{const c=R[mi][k];if(r[k].tota
  return `<div class="today">${lab} ${d.m}/${d.dd}: <span class="badge c${l}">${LV[l]}</span>${l?`${HN[e.top]} · ${esc(CL[mi].n)}`:'평소 관리'}</div>`}
 function wrnLine(bl){if(!D.length||isAll()||!WRN)return '';const t=kstToday(),d=D[0];if(d.m!==t.getMonth()+1||d.dd!==t.getDate())return '';const w=wrnFor(SD(),$('sgg').value);if(!w)return '';const on=w.list.filter(x=>x.st==='mine').map(x=>x.w);
  return `<div class="today">기상청 특보: ${on.length?`<b>${esc(on.join(', '))}</b> 발효 중`:'없음'}${WRN.demo?' (예시)':''}</div>`+((on.length&&!bl)||(!on.length&&bl>=2)?'<div class="small mute">신호등은 품목별 기준이라 특보와 다를 수 있어요.</div>':'')}
+// 할 일 그림: 문장의 낱말로 작은 그림을 고름 (직접 그린 그림)
+const TI=[[/태풍/,'ty'],[/연소법|불 붙/,'fire'],[/정전|발전기|누전|전기/,'pw'],[/사진|기록/,'cam'],[/동파|급수관|배관/,'pipe'],[/눈 |눈$/,'snow'],[/병해|방제|도열병/,'spray'],[/높은 곳|옮|미루|이동/,'move'],[/배수|침수|물길|물 빠짐|습해|물 넘침/,'drain'],[/고정|결박|묶|지주|보강|덕 시설|보수/,'tie'],[/바람막이|외풍|방풍|출입구 좁/,'wall'],[/부직포|비닐|터널|멀칭|짚|덮|도포제|감싸/,'cover'],[/보온|방한|난방|온도 유지|따뜻|미지근/,'warm'],[/송풍|환기|팬|포그|안개분무|측창|천창|통풍/,'fan'],[/차광|그늘/,'shade'],[/사료|먹이|당액/,'feed'],[/전해질|비타민|웃거름|비료|시비/,'vit'],[/밀도/,'space'],[/수확|과실|적과|인공수분/,'fruit'],[/물|음수|관수|급수|살수|논물|니플/,'drop'],[/관찰|확인|점검|살피|관리/,'eye']];
+const TICO={ty:'<circle cx="12" cy="12" r="2.6"/><path d="M12 4.5c4.6 0 7.4 3.6 6 7.6M12 19.5c-4.6 0-7.4-3.6-6-7.6"/>',
+ pw:'<path d="M13 2.5 5.5 13.5h6l-1 8 8-11.5h-6z"/>',
+ cam:'<rect x="3" y="7" width="18" height="13" rx="2.5"/><circle cx="12" cy="13.5" r="3.5"/><path d="M8.5 7 10 4.5h4L15.5 7"/>',
+ pipe:'<path d="M3 8h9a4 4 0 0 1 4 4v9M3 12.5h8.5a.5.5 0 0 1 .5.5v8"/><path d="M19 3v5M16.8 4.2l4.4 2.6M21.2 4.2l-4.4 2.6"/>',
+ snow:'<path d="M3 13 12 5.5l9 7.5"/><path d="M5.5 12v8.5h13V12"/><path d="M6 9.6c1.6-.9 2.6.6 4.2-.3M13.6 9.3c1.6-.9 2.6.6 4.2-.3"/>',
+ drain:'<path d="M3 18c2 0 2-1.6 4.5-1.6S9.5 18 12 18s2.5-1.6 4.5-1.6S19 18 21 18"/><path d="M12 3v9M8.5 8.5 12 12l3.5-3.5"/>',
+ tie:'<path d="M6 21V4M18 21V4"/><path d="M6 8c4 3 8 3 12 0M6 13.5c4 3 8 3 12 0"/>',
+ wall:'<path d="M3 8h8.5a2.5 2.5 0 1 0-2.5-2.5M3 12.5h10.5"/><path d="M3 17h7"/><rect x="16" y="3.5" width="4" height="17" rx="1"/>',
+ spray:'<path d="M8 10h7v11H8zM9.5 10V6.5h4V10M13.5 6.5h3.5l1.5-2"/><path d="M19.5 8h2M19.5 5.5l1.5-1M19.5 10.5l1.5 1"/>',
+ cover:'<path d="M2.5 19.5h19"/><path d="M4.5 19.5a7.5 7.5 0 0 1 15 0"/><path d="M9.5 19.5v-3M12 19.5v-4M14.5 19.5v-3"/>',
+ warm:'<path d="M8 3h8l2.5 6h-13z"/><path d="M9 13l-1.2 2.6M12 13.2v3.3M15 13l1.2 2.6M7.5 19.5h9"/>',
+ shade:'<path d="M3 7.5 12 3l9 4.5"/><path d="M5 10.5h14"/><circle cx="12" cy="16.5" r="3"/><path d="M12 11.5v.5M7.5 16.5H7M17 16.5h-.5"/>',
+ fan:'<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="1.4"/><path d="M12 10.6c-.6-2.6.4-4.8 2.4-4.6s1.6 3.4-1.3 5M13.3 12.7c2.6.6 4 2.6 2.8 4.1s-3.8-.4-4.2-3.4M10.7 12.5c-2.3 1.3-4.7.9-5-1s2.8-2.6 5-.6"/>',
+ feed:'<path d="M3 11.5h18a9 9 0 0 1-18 0z"/><circle cx="9" cy="8" r="1"/><circle cx="12.5" cy="6.5" r="1"/><circle cx="15.5" cy="8.5" r="1"/>',
+ vit:'<rect x="3.5" y="9" width="17" height="7" rx="3.5" transform="rotate(-35 12 12.5)"/><path d="M10.3 9.5l3.6 5.4"/>',
+ space:'<path d="M14 4h6v6M20 4l-6 6M10 20H4v-6M4 20l6-6"/>',
+ fruit:'<path d="M12 7.5c-4.5-2.5-9 1-7.6 6.4 1 4 4.4 7.6 7.6 5.6 3.2 2 6.6-1.6 7.6-5.6C21 8.5 16.5 5 12 7.5z"/><path d="M12 7.5c0-2 1-3.5 2.6-4.5"/>',
+ move:'<path d="M4 20 20 4M9 4h11v11"/>',
+ drop:'<path d="M12 3s6.5 7 6.5 11.5a6.5 6.5 0 0 1-13 0C5.5 10 12 3 12 3z"/>',
+ eye:'<path d="M2 12s3.8-7 10-7 10 7 10 7-3.8 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',
+ fire:'<path d="M12 21c-3.9 0-6.5-2.6-6.5-6.2 0-3.8 3.2-5.6 3.9-9.3 2 1.3 3 3 3.1 4.8 1-.8 1.6-2 1.7-3.3 2.4 1.9 4.3 4.6 4.3 7.8 0 3.6-2.6 6.2-6.5 6.2z"/>',
+ ok:'<path d="M5 12.5 10 17.5 19.5 7"/>'};
+const tIco=a=>{const k=(TI.find(([r])=>r.test(a))||[0,'ok'])[1];return `<span class="ti" aria-hidden="true"><svg viewBox="0 0 24 24">${TICO[k]}</svg></span>`};
+const todoL=(list,cls='')=>`<ul class="todo ${cls}">${list.map(a=>`<li>${tIco(a)}<span>${a}</span></li>`).join('')}</ul>`;
+// 대비 장면 그림 (위험별 한 장)
+const SC_SUN='<circle class="sun" cx="44" cy="34" r="13"/><path class="sunr" d="M44 12v-5M44 61v-5M22 34h-5M71 34h-5M28.4 18.4 25 15M63 53l-3.4-3.4M28.4 49.6 25 53M63 15l-3.4 3.4"/>';
+const SC_CL=(x,y,s=1)=>`<path class="cl" transform="translate(${x} ${y}) scale(${s})" d="M0 20h46a12 12 0 0 0 0-24 16 16 0 0 0-30 4A10 10 0 0 0 0 20z"/>`;
+const SC_RN='<path class="rn" d="M38 46l-4 10M54 46l-4 10M70 46l-4 10M214 46l-4 10M232 46l-4 10M250 46l-4 10M268 46l-4 10M286 46l-4 10"/>';
+const SC_FL=(pts)=>pts.map(([x,y])=>`<circle class="fl" cx="${x}" cy="${y}" r="3"/>`).join('');
+const SC_TY='<circle class="tyc" cx="46" cy="36" r="5"/><path class="tys" d="M46 20c11 0 17 8 14 17M46 52c-11 0-17-8-14-17"/><path class="wd" d="M84 30h52a8 8 0 1 0-8-8M90 44h66M232 30h62a8 8 0 1 1-8 8"/>';
+const SC_GH='<path class="gh" d="M100 122V96a54 34 0 0 1 108 0v26z"/><path class="ghr" d="M127 122V67M154 122V62M181 122V67M100 104h108"/>';
+const SC_TR='<rect class="trk" x="252" y="92" width="7" height="30"/><circle class="lf" cx="255" cy="80" r="20"/><circle class="lf" cx="241" cy="91" r="11"/><circle class="lf" cx="270" cy="91" r="11"/>';
+const SCN={low:['서리·저온: 덮고 데우고 방상팬','<rect class="night" width="320" height="122"/><path class="moon" d="M48 16a16 16 0 1 0 15 24 13 13 0 1 1-15-24z"/><circle class="star" cx="110" cy="22" r="1.6"/><circle class="star" cx="170" cy="34" r="1.6"/><circle class="star" cx="300" cy="18" r="1.6"/>'+SC_GH+'<circle class="glow" cx="154" cy="104" r="16"/>'+SC_TR+SC_FL([[246,74],[262,72],[256,86],[238,88],[272,88]]).replace(/r="3"/g,'r="2"')+'<path class="pole" d="M224 122V60"/><circle class="acf" cx="224" cy="56" r="8"/><path class="acw" d="M224 56v-5M224 56l4 3M224 56l-4 3"/><path class="cov" d="M18 122a32 18 0 0 1 64 0z"/><path class="lf2" d="M36 121v-6M50 121v-8M64 121v-6"/>'],
+ heat:['고온: 그늘·물·환기',SC_SUN+SC_GH+'<path class="net" d="M97 96a57 37 0 0 1 114 0"/>'+SC_TR+'<path class="wch" d="M236 104h0M246 110h0M268 108h0M278 102h0"/>'],
+ rain:['폭우: 배수로 정비',SC_CL(24,14)+SC_CL(204,10,1.2)+SC_RN+SC_GH+SC_TR+'<path class="wch" d="M20 132H296"/><path class="acs" d="M282 125l12 7-12 7"/>'],
+ wind:['강풍: 지주·결박 점검',SC_TY+SC_GH+'<path class="acs" d="M112 122V96M196 122V96"/><path class="rope" d="M104 90q50-40 100 0"/>'+SC_TR+'<path class="pole" d="M270 122V76"/><path class="acs" d="M258 96l12-2M258 108l12-2"/>'],
+ snow:['폭설: 하우스 눈 쓸기·지주 보강',SC_FL([[30,24],[60,40],[92,20],[226,22],[290,40]])+SC_GH+'<path class="snw" d="M96 97a58 39 0 0 1 116 0l-7 4a51 31 0 0 0-102 0z"/><path class="snw" d="M84 122c4-12 20-12 24 0zM200 122c4-12 20-12 24 0z"/><path class="acs" d="M140 122V72M168 122V72"/>'+SC_TR+'<path class="snw" d="M236 70a20 12 0 0 1 38 0z"/>'],
+ dry:['가뭄: 물 대고 멀칭',SC_SUN+'<rect class="gndd" x="0" y="122" width="320" height="28"/><path class="crack" d="M20 134l10 4 8-6M70 140l12-5 6 7M200 136l10 4 8-6"/>'+SC_GH+SC_TR+'<path class="hose" d="M14 127H306"/><path class="wch" d="M60 133h0M110 133h0M230 133h0M280 133h0"/>'],
+ ok:['평소: 매일 둘러보기',SC_SUN+SC_GH+SC_TR+'<circle class="okc" cx="276" cy="36" r="15"/><path class="okm" d="M268 36l6 6 10-11"/>']};
+function scene(k){const s=SCN[k]||SCN.ok,dry=/gndd/.test(s[1]);return `<figure class="scene"><svg class="sc${/night/.test(s[1])?' nt':''}" viewBox="0 0 320 150" role="img" aria-label="${s[0]} 그림"><rect class="sky" width="320" height="150"/>${dry?'':'<rect class="gnd" x="0" y="122" width="320" height="28"/>'}${s[1]}</svg><figcaption>${s[0]}</figcaption></figure>`}
 function todayLine(){if(!D.length)return '';const t=kstToday(),d=D[0],isT=d.m===t.getMonth()+1&&d.dd===t.getDate();return dayLine(0,isT?'오늘':'기준일')+(D.length>1?dayLine(1,isT?'내일':'다음 날'):'')}
 function whyLine(e,d){if(!e||e.total<25)return '';const k=e.top,v={heat:`최고 ${f1(d.tx)}°`+(d.thiMax&&0?` · 더위지수 ${f1(d.thiMax)}`:''),cold:`최저 ${f1(d.tn)}°`,low:`최저 ${f1(d.tn)}°`,rain:`비 ${u(d.rain,'mm')}`,snow:`눈 ${u(d.snow,'cm')}`,wind:`바람 ${u(d.wind,'m/s')}`,dry:`비 없는 날 ${e.dry||'?'}일째`}[k]||'';
  return `<div class="why">근거: ${HN[k]} ${e.s[k]}점 · ${d.m}/${d.dd} ${v} 예상${k==='low'&&e.lowWhy?` (${esc(e.lowWhy)})`:''}</div>`}
@@ -723,7 +798,7 @@ function render(){
   <div class="big">${bl>=1?`${wk(bD)} ${HN[bE.top]}`:'큰 위험 없음'}</div>
   <div class="who"><span class="lvl c${bl}">${LV[bl]}</span>&nbsp; ${bl>=2?`특히 위험: ${(who.length?who:[CL[b[0]].n]).join(', ')}`:bl===1?`${CL[b[0]].n}(${bE.stage}) 등 주의 관리`:'평소대로 관리'}</div>
   ${whyLine(bE,bD)}${todayLine()}${wrnLine(bl)}</div>
-  <div class="side"><h3>${bl>=1&&b[1]>0?`미리 할 일 (${wk(bD)} 대비)`:'지금 할 일'}</h3><ul>${(bl>=1?actFor(bE,bE.top):['포장·하우스 상태 매일 점검']).map(a=>`<li>${a}</li>`).join('')}</ul></div>`;
+  <div class="side"><h3>${bl>=1&&b[1]>0?`미리 할 일 (${wk(bD)} 대비)`:'지금 할 일'}</h3>${todoL(bl>=1?actFor(bE,bE.top):['포장·하우스 상태 매일 점검'])}${scene(bl>=1?bE.top:'ok')}</div>`;
  $('tbl').innerHTML='<thead><tr><th>날짜</th><th>날씨</th><th>최고 / 최저</th><th>위험</th><th>원인</th><th>가장 위험한 품목</th></tr></thead><tbody>'+D.map((d,j)=>{
   let mi=0;R.forEach((r,i)=>{const c=R[mi][j];if(r[j].total>c.total||(r[j].total===c.total&&r[j].raw>c.raw))mi=i});const e=R[mi][j],l=lv(e.total);
   return `<tr data-j="${j}" data-i="${mi}"${sel[1]===j?' class="on"':''}><td class="k"><button type="button" class="rowbtn">${d.m}/${d.dd} (${d.w})</button>${j===0?' <span class="src">기준일</span>':''}</td><td class="x" data-l="날씨">${wx(d)[1]}</td><td class="x num" data-l="기온">${f1(d.tx)}° / ${f1(d.tn)}°</td><td class="lv"><span class="badge c${l}">${LV[l]}</span> <span class="num">${e.total}점</span></td><td class="x" data-l="원인">${l?HN[e.top]:'–'}</td><td class="x" data-l="위험 품목">${l?`${CL[mi].n} <span class="mute small">${e.stage}</span>`:'–'}</td></tr>`}).join('')+'</tbody>';
@@ -750,7 +825,7 @@ function detail(){
  <h2 style="margin:8px 0 4px">${esc(c.n)} <span class="num" style="font-size:30px">${e.total}</span> <span class="badge c${l}">${LV[l]}</span></h2>
  <p class="small mute">${c.g} · 생육단계 <b>${e.stage}</b> · ${e.s[e.top]>0?`주 원인 ${HN[e.top]} ${e.s[e.top]}점`:'뚜렷한 위험 없음'}${e.comp?` + 겹친 재해 ${e.comp}점`:''}</p>${rows}
  <h3 style="font-size:16px;margin:16px 0 0">${e.s[k]>=25?HN[k]+' 대비 지금 할 일':'평소 관리 유지'}</h3>
- <ul class="act">${(e.s[k]>=25?actFor(e,k):['포장·하우스 상태 일상 점검']).map(a=>`<li>${a}</li>`).join('')}</ul>
+ ${todoL(e.s[k]>=25?actFor(e,k):['포장·하우스 상태 일상 점검'],'act')}
  <p class="small mute" style="margin-top:12px">${NA(d)?'중기예보 날은 저온·폭염·가뭄만 계산해요. ':''}${l>=2?'피해 나면 사진 남기고 농협에 바로 접수하세요.':'같은 단계가 며칠 이어지면 더 위험해요.'}</p>`;
 }
 function onCell(ev){const c=ev.target.closest('.cell');if(!c)return;const p=c.dataset.c.split(',');sel=[+p[0],+p[1]].concat(p[2]?[p[2]]:[]);render();const fc=document.querySelector(`#${ev.currentTarget.id} [data-c="${c.dataset.c}"]`);if(fc)fc.focus({preventScroll:true})}
@@ -862,7 +937,7 @@ function drawFrost(){const box=$('frost');if(!box)return;const days=[];
  box.innerHTML=`<h3>서리 위험 밤 ${days.length}일 <span class="lvl c${l}" style="font-size:14px;vertical-align:2px">${LV[l]}</span></h3>
  <p class="small mute" style="margin:0">꽃·새순 시기, 새벽 서리 피해가 날 수 있어요.</p>
  <div class="fd">${days.map(x=>`<span><b>${x.d.m}/${x.d.dd}(${x.d.w}) 새벽 ${f1(x.d.tn)}°</b> · ${x.hit.slice(0,3).map(([i,e])=>`${esc(CL[i].n)}(${esc(e.stage)}) ${LV[lv(e.s.low)]}`).join(', ')}</span>`).join('')}</div>
- <b>전날 저녁부터 할 일</b><ul>${ACT_FROST.map(a=>`<li>${a}</li>`).join('')}</ul>`}
+ <b>전날 저녁부터 할 일</b>${todoL(ACT_FROST)}`}
 new MutationObserver(()=>drawFrost()).observe($('sum'),{childList:true});
 // 주산지: 통계청(국가데이터처) 2025년 농림어업총조사 시군구별 재배면적 상위 시군 (품목별 최대 8곳, 전국의 1.5% 이상)
 // [시도, 시군, 재배면적(ha, 표고버섯은 재배 농가 수), 전국 대비 %]
