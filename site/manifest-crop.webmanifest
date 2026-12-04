@@ -1,0 +1,29 @@
+{
+ "name": "농작물 기상 신호등",
+ "short_name": "농작물 신호등",
+ "id": "./crop.html",
+ "start_url": "./crop.html",
+ "scope": "./",
+ "display": "standalone",
+ "lang": "ko",
+ "background_color": "#ffffff",
+ "theme_color": "#04875a",
+ "icons": [
+  {
+   "src": "icon-192.png",
+   "sizes": "192x192",
+   "type": "image/png"
+  },
+  {
+   "src": "icon-512.png",
+   "sizes": "512x512",
+   "type": "image/png"
+  },
+  {
+   "src": "icon-512.png",
+   "sizes": "512x512",
+   "type": "image/png",
+   "purpose": "maskable"
+  }
+ ]
+}

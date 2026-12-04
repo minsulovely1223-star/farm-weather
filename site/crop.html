@@ -1,5 +1,6 @@
 <!doctype html>
 <html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<link rel="manifest" href="manifest-crop.webmanifest"><meta name="theme-color" content="#04875a"><link rel="apple-touch-icon" href="icon-192.png">
 <title>농작물 기상 신호등</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+KR:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -321,8 +322,34 @@ th{background:var(--soft)}
 .jsc{display:inline-flex;gap:4px;flex-wrap:wrap}.jsc .badge{font-size:12px}
 .jsmode{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0 4px}.jsmode button{font:600 15px Pretendard,-apple-system,"Apple SD Gothic Neo","Noto Sans KR",sans-serif;border:1px solid var(--hair);background:var(--canvas);color:var(--body);border-radius:999px;padding:9px 18px;min-height:44px;cursor:pointer}.jsmode button[aria-pressed="true"]{background:var(--primary);border-color:var(--primary);color:#fff}
 #jsPick{margin:12px 0 4px}.jsq{display:flex;gap:6px;flex-wrap:wrap}.jsq button{font:600 14px Pretendard,-apple-system,"Apple SD Gothic Neo","Noto Sans KR",sans-serif;border:0;background:var(--gsoft);color:var(--gtext);border-radius:12px;padding:10px 14px;min-height:44px;cursor:pointer}
+
+/* 휴대폰 알림 (샘플) */
+.ntfb.on{background:var(--gsoft);color:var(--gtext);border-color:transparent}
+dialog#ntf{border:0;border-radius:24px;padding:0;width:min(560px,calc(100vw - 24px));max-height:calc(100dvh - 24px);background:var(--canvas);color:var(--ink);box-shadow:0 20px 60px rgba(0,0,0,.25)}
+dialog#ntf::backdrop{background:rgba(17,17,17,.45)}
+.ntfbox{padding:22px 22px 18px;display:grid;gap:14px}
+.ntfhd{display:flex;justify-content:space-between;align-items:center;gap:8px}.ntfhd h2{margin:0;font-size:22px}
+.ntfx{border:0;background:var(--soft);color:var(--ink);border-radius:12px;min-width:44px;min-height:44px;font-size:18px;cursor:pointer}
+.ntfrow{display:flex;flex-wrap:wrap;gap:6px;align-items:center}.ntfrow>b{min-width:44px}
+.ntfchip{background:var(--gsoft);color:var(--gtext);border-radius:999px;padding:4px 10px;font-size:14px;font-weight:600}
+.ntflink{font:inherit;font-weight:700;color:var(--gtext);background:none;border:0;padding:6px 0;min-height:44px;cursor:pointer;text-decoration:underline}
+#ntf fieldset{border:0;padding:0;margin:0;display:flex;flex-wrap:wrap;gap:8px}#ntf legend{font-weight:700;margin-bottom:8px;padding:0}
+.ntflv{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--hair);border-radius:999px;padding:8px 14px;min-height:44px;cursor:pointer;font-size:15px}
+.ntflv:has(input:checked){border-color:var(--primary);background:var(--gsoft);color:var(--gtext);font-weight:700}
+.ntfq{display:flex;gap:8px;align-items:center;font-size:15px;min-height:44px}
+.ntfcard{background:light-dark(#f2f4f6,#262b31);border-radius:18px;padding:12px 14px;display:grid;gap:3px;margin-top:8px;font-size:15px;line-height:1.4;box-shadow:0 2px 10px rgba(0,0,0,.08)}
+.ntfcard.ex{opacity:.7}.ntfcard span{color:var(--body)}
+.ntfapp{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--body)}.ntfapp em{font-style:normal;font-weight:700;color:var(--gtext)}
+.ntfapp svg{width:18px;height:18px;flex:none}
+#ntfMsg{font-size:14px;color:var(--gtext);background:var(--gsoft);border-radius:12px;padding:10px 12px;margin:0}
+.ntfbtns{display:flex;flex-wrap:wrap;gap:8px}.ntfbtns .btn,.ntfbtns .btn2{margin:0}.ntfbtns .btn:disabled{opacity:.45;cursor:not-allowed}
+.ntftoast{position:fixed;left:50%;top:12px;width:min(420px,calc(100vw - 24px));transform:translate(-50%,-160%);transition:transform .35s ease;z-index:20;cursor:pointer}
+.ntftoast .ntfcard{margin:0;box-shadow:0 10px 30px rgba(0,0,0,.25);background:light-dark(#ffffff,#2c3137)}
+.ntftoast.show{transform:translate(-50%,0)}
+@media(prefers-reduced-motion:reduce){.ntftoast{transition:none}}
+@media(max-width:380px){.ntfb .t{display:none}}
 </style></head><body>
-<div class="mast"><span>농장날씨</span><b class="bsub">&nbsp;위험지수</b><nav aria-label="대시보드"><a href="index.html">가축</a><a href="crop.html" aria-current="page">농작물</a><button type="button" class="bigbtn" id="bigbtn" aria-pressed="false">큰 글씨</button></nav></div>
+<div class="mast"><span>농장날씨</span><b class="bsub">&nbsp;위험지수</b><nav aria-label="대시보드"><a href="index.html">가축</a><a href="crop.html" aria-current="page">농작물</a><button type="button" class="bigbtn ntfb" id="ntfbtn" aria-haspopup="dialog" aria-label="위험 알림 받기">🔔<span class="t"> 알림</span></button><button type="button" class="bigbtn" id="bigbtn" aria-pressed="false">큰 글씨</button></nav></div>
 <header class="band b-warm"><div class="wrap">
   <h1 class="withsig"><span class="sig" aria-hidden="true"><i style="--c:#2e9e5b"></i><i style="--c:#f5c542"></i><i style="--c:#ff8a1f"></i><i style="--c:#e0301e"></i></span>농작물 기상 신호등</h1>
   <div class="rule"></div>
@@ -417,6 +444,22 @@ th{background:var(--soft)}
   <div id="jsDetail" style="margin-top:28px"></div>
   <p class="small mute" style="margin-top:16px">주산지: 통계청(국가데이터처) 「2025년 농림어업총조사」 시군구별 재배면적 상위 시군입니다(품목별 최대 8곳, 전국 재배면적의 1.5% 이상). 무화과·유자·생강·차는 「시군구 작물」 조사에 참여한 시군만, 오미자는 임업 조사, 표고버섯은 재배 농가 수 기준입니다.</p>
 </div></section>
+<dialog id="ntf" aria-labelledby="ntfH"><form method="dialog" class="ntfbox">
+  <div class="ntfhd"><h2 id="ntfH">🔔 위험 알림 받기</h2><button value="close" class="ntfx" aria-label="닫기">✕</button></div>
+  <p class="mute" style="margin:0">고른 지역의 내 품목에 위험 신호등이 켜지면 이 휴대폰으로 알려드려요. 3시간마다 새 예보로 확인하고, 같은 위험은 한 번만 알려요.</p>
+  <div class="ntfrow"><b>지역</b><span id="ntfReg"></span></div>
+  <div class="ntfrow"><b>품목</b><span id="ntfItems" class="ntfrow"></span></div>
+  <fieldset><legend>언제 알릴까요</legend>
+    <label class="ntflv"><input type="radio" name="ntfL" value="1">주의 이상</label>
+    <label class="ntflv"><input type="radio" name="ntfL" value="2" checked>경계 이상 (추천)</label>
+    <label class="ntflv"><input type="radio" name="ntfL" value="3">심각만</label></fieldset>
+  <label class="ntfq"><input type="checkbox" id="ntfQuiet" checked>밤 10시~아침 7시에는 보류했다가 아침에 알리기</label>
+  <div><b>알림 미리 보기</b><div id="ntfPrev"></div></div>
+  <p id="ntfMsg" role="status"></p>
+  <div class="ntfbtns"><button type="button" class="btn" id="ntfOn">알림 켜기</button><button type="button" class="btn2" id="ntfTest">시험 알림 보내기</button><button type="button" class="btn2" id="ntfOff" hidden>알림 끄기</button></div>
+  <p class="small mute" style="margin:0">아이폰은 Safari 공유 버튼 → 「홈 화면에 추가」 후 홈 화면 아이콘으로 열어야 알림을 받을 수 있어요(iOS 16.4 이상).</p>
+  <div class="ntftoast" id="ntfToast" aria-hidden="true"></div>
+</form></dialog>
 <footer class="wrap foot band" id="msg"></footer>
 
 <script src="regions.js"></script>
@@ -934,6 +977,62 @@ async function loadPast(){
  D=keep.D;R=keep.R;sel=keep.sel;
  msg(STATIC?`관측: 기상청 지상(ASOS) 일자료 · ${STATIC.updatedText} 갱신`:live?'관측: 기상청 지상(ASOS) 일자료 (내 컴퓨터 서버)':'예시 화면입니다(가상 날씨). 실제 관측값은 https://minsulovely1223-star.github.io/farm-weather/ 에서 봅니다.');
 }
+// 휴대폰 알림 (샘플): 설정은 이 기기에 저장. 실제 발송은 알림 서비스 연결 후 3시간마다 예보 갱신 때 함
+const PUSH_CFG=null; // 알림 서비스 연결 정보 (연결 전에는 비어 있음)
+const NTF_KEY='farmNtf_crop',NTF_ITEM='품목',NTF_APP='농작물 기상 신호등',NTF_URL='crop.html';
+const NTF_ICO='<svg viewBox="0 0 24 24" aria-hidden="true"><rect width="24" height="24" rx="6" fill="#04875a"/><rect x="3" y="8" width="18" height="8" rx="4" fill="#fff"/><circle cx="6.5" cy="12" r="2" fill="#2e9e5b"/><circle cx="10.2" cy="12" r="2" fill="#f5c542"/><circle cx="13.8" cy="12" r="2" fill="#ff8a1f"/><circle cx="17.5" cy="12" r="2" fill="#e0301e"/></svg>';
+let ntfReq=0,NTF_LAST=[],ntfT=0;
+const ntfGet=()=>{try{return {on:false,lv:2,quiet:true,...(JSON.parse(localStorage.getItem(NTF_KEY))||{})}}catch(e){return {on:false,lv:2,quiet:true}}};
+const ntfSet=S=>{try{localStorage.setItem(NTF_KEY,JSON.stringify(S))}catch(e){}};
+const ntfL=()=>+((document.querySelector('#ntf input[name=ntfL]:checked')||{value:2}).value);
+const ntfEnv=()=>{let inFrame=true;try{inFrame=window.top!==window.self}catch(e){}const ios=/iP(hone|ad|od)/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+ return {inFrame,web:location.protocol.startsWith('http'),sup:'serviceWorker' in navigator&&'PushManager' in window&&'Notification' in window,ios,standalone:matchMedia('(display-mode: standalone)').matches||navigator.standalone===true,perm:'Notification' in window?Notification.permission:'none'}};
+// 기간 중 가장 위험한 날 (L 단계 이상인 날이 있을 때만)
+const ntfPick=(n,e,days,L)=>{const th=[0,25,50,75][L];let mx=0;e.forEach((x,i)=>{if(x.total>e[mx].total)mx=i});const cnt=e.filter(x=>x.total>=th).length;if(!cnt)return null;const d=days[mx];
+ return {n,l:lv(e[mx].total),t:e[mx].total,when:`${d.m}/${d.dd}(${d.w})`,why:HN[e[mx].top],cnt}};
+function ntfScore(days,L){return CR.filter(c=>MY.includes(c.n)).map(c=>ntfPick(c.n,scoreCrop(c,days),days,L)).filter(Boolean)}
+const ntfCard=(x,ex)=>`<div class="ntfcard${ex?' ex':''}"><div class="ntfapp">${NTF_ICO}${esc(NTF_APP)} · 지금${ex?' <em>예시</em>':''}</div><b>${esc(x.title)}</b><span>${esc(x.body)}</span></div>`;
+function ntfFake(x){const t=$('ntfToast');t.innerHTML=ntfCard(x);t.classList.add('show');clearTimeout(ntfT);ntfT=setTimeout(()=>t.classList.remove('show'),5000)}
+function ntfStatus(){const E=ntfEnv(),S=ntfGet();let t;
+ if(E.inFrame||!E.web)t='샘플 화면이라 실제 알림은 켜지지 않아요. 「시험 알림 보내기」를 누르면 휴대폰에 오는 모양을 볼 수 있어요.';
+ else if(E.ios&&!E.standalone)t='아이폰은 Safari 공유 버튼 → 「홈 화면에 추가」 후, 홈 화면 아이콘으로 열어야 알림을 켤 수 있어요(iOS 16.4 이상).';
+ else if(!E.sup)t='이 브라우저는 웹 알림을 지원하지 않아요. 안드로이드는 크롬, 아이폰은 홈 화면에 추가한 Safari에서 열어 주세요.';
+ else if(E.perm==='denied')t='알림이 차단되어 있어요. 브라우저 설정 → 사이트 설정 → 알림에서 「허용」으로 바꿔 주세요.';
+ else if(S.on)t=`이 휴대폰에서 알림이 켜져 있어요 (${esc(S.sgg||'')} · ${LV[S.lv]} 이상${S.quiet?' · 밤에는 보류':''}).`+(PUSH_CFG?'':' 위험 알림 발송은 알림 서비스 연결 후 시작돼요.');
+ else t='알림이 꺼져 있어요.';
+ if(!MY.length)t=`내 ${NTF_ITEM}을 1개 이상 고르면 알림을 켤 수 있어요. `+t;
+ $('ntfMsg').textContent=t;$('ntfOff').hidden=!S.on;$('ntfOn').textContent=S.on?'설정 저장':'알림 켜기';$('ntfOn').disabled=!MY.length;$('ntfbtn').classList.toggle('on',!!S.on)}
+// 예시 알림 문구: 모레 날짜 + 계절에 흔한 위험
+const ntfExBody=()=>{const t=new Date(Date.now()+2*864e5),m=t.getMonth()+1,why=m>=6&&m<=9?'폭염':m>=11||m<=2?'한파':m===10?'강풍':'저온';return `${m}/${t.getDate()}(${'일월화수목금토'[t.getDay()]}) ${why} 위험 (예시). 눌러서 대비 방법 보기`};
+async function ntfPreview(){const my=++ntfReq,L=ntfL(),sido=$('sido').value,list=REGIONS[sido],r=list.find(x=>x[0]===$('sgg').value)||list[0];
+ const q=`${NTF_URL}?sido=${encodeURIComponent(sido)}&sgg=${encodeURIComponent(r[0])}`,ex={title:`⚠️ ${r[0]} ${MY[0]||'내 '+NTF_ITEM} · ${LV[Math.max(L,2)]}`,body:ntfExBody(),url:q};
+ if(!MY.length){NTF_LAST=[];$('ntfPrev').innerHTML=`<p class="small mute">내 ${NTF_ITEM}을 고르면 이런 모양으로 알려드려요.</p>`+ntfCard(ex,1);return}
+ $('ntfPrev').innerHTML='<p class="small mute">예보로 계산하는 중…</p>';
+ let days=null;try{days=await daysFor(sido,r,kstToday(),7)}catch(e){}if(my!==ntfReq)return;
+ if(!days||!days.length){NTF_LAST=[];$('ntfPrev').innerHTML='<p class="small mute">예보를 불러오지 못했어요. 잠시 뒤 다시 열어 주세요.</p>';return}
+ const out=ntfScore(days,L).sort((a,b)=>b.t-a.t);
+ NTF_LAST=out.map(x=>({title:`⚠️ ${r[0]} ${x.n} · ${LV[x.l]}`,body:`${x.when} ${x.why} 위험${x.cnt>1?` (${LV[L]} 이상 ${x.cnt}일)`:''}. 눌러서 대비 방법 보기`,url:q}));
+ $('ntfPrev').innerHTML=NTF_LAST.length?`<p class="small mute">지금 예보(앞으로 7일)라면 이 알림이 와요${!STATIC&&!live?' (예시 날씨)':''}.</p>`+NTF_LAST.slice(0,3).map(x=>ntfCard(x)).join('')+(NTF_LAST.length>3?`<p class="small mute">외 ${NTF_LAST.length-3}개 더</p>`:'')
+  :`<p class="small mute">지금 예보(앞으로 7일)로는 보낼 알림이 없어요. 모두 ${LV[L]} 단계 아래예요. 위험이 생기면 이런 모양으로 와요.</p>`+ntfCard(ex,1)}
+function ntfOpen(){const S=ntfGet();$('ntfReg').textContent=`${$('sido').value} ${$('sgg').value}`;
+ $('ntfItems').innerHTML=MY.length?MY.map(x=>`<span class="ntfchip">${esc(x)}</span>`).join(''):`<span class="mute">아직 고른 ${NTF_ITEM}이 없어요.</span><button type="button" class="ntflink" id="ntfPick">내 ${NTF_ITEM} 고르기</button>`;
+ document.querySelectorAll('#ntf input[name=ntfL]').forEach(i=>i.checked=+i.value===S.lv);$('ntfQuiet').checked=S.quiet!==false;
+ ntfStatus();$('ntf').showModal();ntfPreview()}
+async function ntfReg(){const reg=await navigator.serviceWorker.register('sw.js');await navigator.serviceWorker.ready;return reg}
+$('ntfbtn').addEventListener('click',ntfOpen);
+$('ntf').addEventListener('change',ev=>{if(ev.target.name==='ntfL')ntfPreview()});
+$('ntf').addEventListener('click',ev=>{if(ev.target.id==='ntfPick'){$('ntf').close();if(isPhone())setPick(true);$('mine').scrollIntoView({behavior:'smooth',block:'center'})}if(ev.target.closest('#ntfToast'))$('ntfToast').classList.remove('show')});
+$('ntfOn').addEventListener('click',async()=>{const E=ntfEnv(),S={...ntfGet(),on:true,lv:ntfL(),quiet:$('ntfQuiet').checked,sido:$('sido').value,sgg:$('sgg').value,items:[...MY]};if(!MY.length)return;
+ const hello={title:'🔔 알림이 켜졌어요',body:`${S.sgg} ${S.items.slice(0,4).join(', ')}${S.items.length>4?' 등':''} · ${LV[S.lv]} 이상이면 알려드려요.`};
+ if(E.inFrame||!E.web||!E.sup||(E.ios&&!E.standalone)){ntfStatus();ntfFake(hello);return}
+ if(await Notification.requestPermission()!=='granted'){ntfStatus();return}
+ try{const reg=await ntfReg();ntfSet(S); // 알림 서비스 연결 후: 여기서 구독 정보와 지역·품목·단계를 알림 서비스에 등록
+  await reg.showNotification(hello.title,{body:hello.body,icon:'icon-192.png',badge:'icon-192.png',tag:'ntf-on',data:{url:`${NTF_URL}?sido=${encodeURIComponent(S.sido)}&sgg=${encodeURIComponent(S.sgg)}`}})}catch(e){ntfFake(hello)}ntfStatus()});
+$('ntfTest').addEventListener('click',async()=>{const x=NTF_LAST[0]||{title:`⚠️ ${$('sgg').value} ${MY[0]||'내 '+NTF_ITEM} · 경계`,body:ntfExBody(),url:`${NTF_URL}?sido=${encodeURIComponent($('sido').value)}&sgg=${encodeURIComponent($('sgg').value)}`},E=ntfEnv();
+ if(!E.inFrame&&E.web&&E.sup&&E.perm==='granted'){try{const reg=await ntfReg();await reg.showNotification(x.title,{body:x.body,icon:'icon-192.png',badge:'icon-192.png',tag:'ntf-test',data:{url:x.url}});return}catch(e){}}
+ ntfFake(x)});
+$('ntfOff').addEventListener('click',()=>{ntfSet({...ntfGet(),on:false});ntfStatus()}); // 알림 서비스 연결 후: 구독 해지도 함께
+ntfStatus();
 // 휴대폰: 입력칸을 한 줄 요약으로 접기
 const isPhone=()=>window.matchMedia('(max-width:600px)').matches;
 function updPick(){showWrn();const sd=$('sido').value.replace(/특별자치도|특별자치시|특별시|광역시/,'').replace(/^(충청|전라|경상)(남|북)도$/,(m,a,b)=>a[0]+b).replace(/도$/,'');
