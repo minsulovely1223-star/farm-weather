@@ -537,6 +537,7 @@ ul.todo.act{margin-top:10px}
   <p id="ntfMsg" role="status"></p>
   <div class="ntfbtns"><button type="button" class="btn" id="ntfOn">알림 켜기</button><button type="button" class="btn2" id="ntfTest">시험 알림</button><button type="button" class="btn2" id="ntfOff" hidden>알림 끄기</button></div>
   <p class="small mute" style="margin:0">아이폰: Safari 공유 → 홈 화면에 추가 후 사용</p>
+  <p class="small mute" id="ntfPriv" style="margin:0" hidden>알림 서버에는 기기 알림 주소와 고른 지역·품목·단계만 저장돼요. 알림을 끄면 지워져요.</p>
   <div class="ntftoast" id="ntfToast" aria-hidden="true"></div>
 </form></dialog>
 <footer class="wrap foot band" id="msg"></footer>
@@ -1136,7 +1137,8 @@ async function loadPast(){
  msg(STATIC?`기상청 관측(ASOS) · ${STATIC.updatedText} 갱신`:live?'기상청 관측(ASOS) (내 컴퓨터 서버)':'예시 화면 (가상 날씨)');
 }
 // 휴대폰 알림 (샘플): 설정은 이 기기에 저장. 실제 발송은 알림 서비스 연결 후 3시간마다 예보 갱신 때 함
-const PUSH_CFG=null; // 알림 서비스 연결 정보 (연결 전에는 비어 있음)
+let PUSH_CFG=null; // 알림 서버 주소·공개 열쇠 (push.json · 서버 준비 전에는 없음)
+const PUSH_PAGE='crop';
 const NTF_KEY='farmNtf_crop',NTF_ITEM='품목',NTF_APP='농작물 기상 신호등',NTF_URL='crop.html';
 const NTF_ICO='<svg viewBox="0 0 24 24" aria-hidden="true"><rect width="24" height="24" rx="6" fill="#04875a"/><rect x="3" y="8" width="18" height="8" rx="4" fill="#fff"/><circle cx="6.5" cy="12" r="2" fill="#2e9e5b"/><circle cx="10.2" cy="12" r="2" fill="#f5c542"/><circle cx="13.8" cy="12" r="2" fill="#ff8a1f"/><circle cx="17.5" cy="12" r="2" fill="#e0301e"/></svg>';
 let ntfReq=0,NTF_LAST=[],ntfT=0,NTFT=null,NTF_BACK=false;
@@ -1183,10 +1185,24 @@ function ntfDraw(){const T=NTFT,C=ntfCur();$('ntfReg').textContent=`${sdS(T.sido
  const reg=C&&(C.sido!==T.sido||C.sgg!==T.sgg),itm=C&&C.items.join('|')!==T.items.join('|'),b=$('ntfHere');b.hidden=!(C&&C.items.length&&(reg||itm));
  if(!b.hidden)b.textContent=reg?`지금 화면(${C.sgg})으로 바꾸기`:`지금 고른 ${NTF_ITEM}으로 바꾸기`;
  ntfStatus();ntfPreview()}
-function ntfOpen(){const S=ntfGet();NTFT=ntfTarget();NTF_BACK=false;$('ntfBack').hidden=true;$('ntfBeta').hidden=!!PUSH_CFG;
+function ntfOpen(){const S=ntfGet();NTFT=ntfTarget();NTF_BACK=false;$('ntfBack').hidden=true;$('ntfBeta').hidden=!!PUSH_CFG;$('ntfPriv').hidden=!PUSH_CFG;
  document.querySelectorAll('#ntf input[name=ntfL]').forEach(i=>i.checked=+i.value===S.lv);$('ntfQuiet').checked=S.quiet!==false;
  ntfDraw();$('ntf').showModal()}
 async function ntfReg(){const reg=await navigator.serviceWorker.register('sw.js');await navigator.serviceWorker.ready;return reg}
+// 알림 서버에 등록·해지 (기기 알림 주소 + 지역·품목·단계만 보냄)
+const b64u=s=>{s=s.replace(/-/g,'+').replace(/_/g,'/');s+='='.repeat((4-s.length%4)%4);return Uint8Array.from(atob(s),c=>c.charCodeAt(0))};
+const ntfPost=(path,body)=>fetch(PUSH_CFG.url+path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}).then(r=>{if(!r.ok)throw new Error(path+' '+r.status);return r});
+async function ntfPush(reg,S){if(!PUSH_CFG)return;const key=b64u(PUSH_CFG.key);let sub=await reg.pushManager.getSubscription();
+ if(sub){const k=sub.options&&sub.options.applicationServerKey;if(k&&new Uint8Array(k).join()!==key.join()){await sub.unsubscribe();sub=null}}
+ if(!sub)sub=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:key});
+ await ntfPost('/sub',{sub:sub.toJSON(),page:PUSH_PAGE,sido:S.sido,sgg:S.sgg,items:S.items,lv:S.lv,quiet:S.quiet!==false});
+ try{localStorage.setItem(NTF_KEY+'_sync',String(Date.now()))}catch(e){}}
+async function ntfUnpush(){if(!PUSH_CFG||!('serviceWorker' in navigator))return;try{const reg=await navigator.serviceWorker.getRegistration();const sub=reg&&await reg.pushManager.getSubscription();if(sub)await ntfPost('/unsub',{sub:sub.toJSON(),page:PUSH_PAGE})}catch(e){}}
+// 켜 둔 알림은 하루 1번 서버에 다시 등록 (주소가 바뀌어도 계속 오게)
+async function ntfSync(){const S=ntfGet(),E=ntfEnv();if(!S.on||!PUSH_CFG||E.inFrame||!E.web||!E.sup||E.perm!=='granted'||!S.items||!S.items.length)return;
+ try{if(Date.now()-(+localStorage.getItem(NTF_KEY+'_sync')||0)<864e5)return}catch(e){}
+ try{await ntfPush(await ntfReg(),S)}catch(e){}}
+if(location.protocol.startsWith('http'))fetch('push.json',{cache:'no-store'}).then(r=>r.ok?r.json():null).then(j=>{if(j&&j.url&&j.key){PUSH_CFG=j;ntfStatus();ntfSync()}}).catch(()=>{});
 $('ntfbtn').addEventListener('click',ntfOpen);$('ntfBack').addEventListener('click',ntfOpen);
 $('ntf').addEventListener('change',ev=>{if(ev.target.name==='ntfL')ntfPreview()});
 $('ntf').addEventListener('click',ev=>{if(ev.target.id==='ntfPick'){NTF_BACK=true;$('ntf').close();if(isPhone())setPick(true);updPick();$('mine').scrollIntoView({behavior:'smooth',block:'center'})}
@@ -1198,13 +1214,16 @@ $('ntfOn').addEventListener('click',async()=>{const E=ntfEnv(),T=NTFT||ntfTarget
  if(!E.sup||(E.ios&&!E.standalone)){ntfStatus();return}
  if(await Notification.requestPermission()!=='granted'){ntfStatus();return}
  let reg;try{reg=await ntfReg()}catch(e){$('ntfMsg').textContent='알림 등록에 실패했어요. 잠시 뒤 다시 해 주세요.';$('ntfMsg').classList.add('warn');return}
- ntfSet(S); // 알림 서비스 연결 후: 여기서 구독 정보와 지역·품목·단계를 알림 서비스에 등록
+ try{await ntfPush(reg,S)}catch(e){$('ntfMsg').textContent='알림 서버 연결에 실패했어요. 잠시 뒤 다시 해 주세요.';$('ntfMsg').classList.add('warn');return}
+ ntfSet(S);
  try{await reg.showNotification(hello.title,{body:hello.body,icon:'icon-192.png',badge:'icon-192.png',tag:'ntf-on',data:{url:ntfQ(S.sido,S.sgg)}})}catch(e){ntfFake(hello)}
  ntfStatus()});
 $('ntfTest').addEventListener('click',async()=>{const T=NTFT||ntfTarget(),x=NTF_LAST[0]||{title:`⚠️ ${T.sgg} ${T.items[0]||'내 '+NTF_ITEM} · ${LV[ntfL()]}`,body:ntfExBody(),url:ntfQ(T.sido,T.sgg)},E=ntfEnv();
  if(!E.inFrame&&E.web&&E.sup&&E.perm==='granted'){try{const reg=await ntfReg();await reg.showNotification(x.title,{body:x.body,icon:'icon-192.png',badge:'icon-192.png',tag:'ntf-test',data:{url:x.url}});return}catch(e){}}
  ntfFake(x)});
-$('ntfOff').addEventListener('click',()=>{ntfSet({...ntfGet(),on:false});ntfStatus()}); // 알림 서비스 연결 후: 구독 해지도 함께
+$('ntfOff').addEventListener('click',()=>{ntfSet({...ntfGet(),on:false});ntfStatus();ntfUnpush()});
+// 알림 서버(GitHub Actions)가 화면과 같은 계산으로 위험을 구할 때 쓰는 연결 고리
+window.FW_NTF={days:(...a)=>daysFor(...a),score:ntfScore,today:kstToday,data:()=>STATIC};
 ntfStatus();
 // 내 지역 버튼: 다른 곳을 보고 있을 때만
 function updHome(){const b=$('homeBtn');$('firstHint').hidden=!FIRST;if(!HOME){b.hidden=true;return}const same=!isAll()&&SD()===HOME[0]&&$('sgg').value===HOME[1];b.hidden=same;if(!same)b.textContent=`🏠 내 지역(${HOME[1]})으로`}

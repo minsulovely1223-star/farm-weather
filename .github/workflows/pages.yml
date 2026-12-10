@@ -3,6 +3,7 @@ name: 예보 갱신 및 웹 배포
 on:
   schedule:
     - cron: "47 */3 * * *"   # 3시간마다 47분 (06·18시 중기예보 발표 직후를 피함)
+    - cron: "7 22 * * *"     # 아침 7시(한국) 한 번 더: 밤사이 미룬 알림 보내기
   workflow_dispatch:          # Actions 탭에서 '지금 실행' 가능
   push:
     branches: [main]
@@ -22,6 +23,8 @@ jobs:
     environment:
       name: github-pages
       url: ${{ steps.deploy.outputs.page_url }}
+    env:
+      HAS_CF: ${{ secrets.CLOUDFLARE_API_TOKEN != '' }}
     steps:
       - uses: actions/checkout@v4
       - name: 60일 자동 중지 방지 (50일마다 빈 기록 남김)
@@ -42,9 +45,36 @@ jobs:
         env:
           DATA_GO_KR_KEY: ${{ secrets.DATA_GO_KR_KEY || vars.DATA_GO_KR_KEY }}
         run: python build_data.py
+      # ── 실제 알림 (알림 서버 비밀값이 있을 때만 · 실패해도 사이트 배포는 계속)
+      - uses: actions/setup-node@v4
+        if: env.HAS_CF == 'true'
+        with:
+          node-version: "22"
+      - name: 알림 도구 설치
+        if: env.HAS_CF == 'true'
+        continue-on-error: true
+        working-directory: push
+        run: npm ci --no-audit --no-fund
+      - name: 사이트에 알림 서버 주소 넣기 (push.json)
+        if: env.HAS_CF == 'true'
+        continue-on-error: true
+        working-directory: push
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: node setup.mjs site
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
           path: site
       - id: deploy
         uses: actions/deploy-pages@v4
+      - name: 위험 알림 보내기
+        if: env.HAS_CF == 'true'
+        continue-on-error: true
+        timeout-minutes: 10
+        working-directory: push
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: node send.mjs

@@ -1,3 +1,6 @@
 .env
 __pycache__/
 site/data/
+push/node_modules/
+push/wrangler.toml
+push/.wrangler/
