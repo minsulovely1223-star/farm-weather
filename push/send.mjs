@@ -82,7 +82,7 @@ async function risks(r) {
       if (!g) return { err: 'region' };
       const N = window.FW_NTF, days = await N.days(sido, g, N.today(), 7);
       if (!days || !days.length) return { err: 'days' };
-      return { out: N.score(days, lv, items).sort((a, b) => b.t - a.t) };
+      return { out: N.score(days, lv, items, sido).sort((a, b) => b.t - a.t) };
     }, { sido: r.sido, sgg: r.sgg, items: r.items, lv: r.lv }));
   }
   return cache.get(key);
@@ -110,7 +110,7 @@ async function push(k, r, msg) {
 for (const [k, r] of recs) {
   const was = JSON.stringify(r);
   if (!r.welcomed && !(r.quiet && night)) {
-    const ok = await push(k, r, { title: '🔔 알림 연결 완료', body: `${r.sgg} ${r.items.slice(0, 3).join(', ')}${r.items.length > 3 ? ' 등' : ''} · ${LV[r.lv]} 이상이면 알려 드려요.`, url: link(r), tag: 'ntf-on' });
+    const ok = await push(k, r, { title: '🔔 알림 연결 완료', body: `${r.sgg} ${r.items.includes('전체') ? (r.page === 'crop' ? '전체 품목' : '전체 가축') : r.items.slice(0, 3).join(', ') + (r.items.length > 3 ? ' 등' : '')} · ${LV[r.lv]} 이상이면 알려 드려요.`, url: link(r), tag: 'ntf-on' });
     if (ok === null) continue;
     if (ok) { r.welcomed = true; stat.welcome++; }
   }
