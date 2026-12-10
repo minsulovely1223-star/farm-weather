@@ -84,6 +84,6 @@ export async function subdomain(create = false) {
 
 export async function workerExists() {
   const a = await accountId();
-  try { await cf(`/accounts/${a}/workers/scripts/${WORKER}/settings`); return true; }
-  catch (e) { if (e.status === 404) return false; throw e; }
+  const j = await cf(`/accounts/${a}/workers/scripts`);
+  return (j.result || []).some(x => x.id === WORKER);
 }

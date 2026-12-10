@@ -27,7 +27,11 @@ if (mode === 'prepare') {
   const out = process.argv[3] || here + '../site/push.json';
   const ns = await kvId(false), sd = await subdomain(false);
   const v = ns && (await kvGet(ns, 'vapid'));
-  if (!sd || !v || !(await workerExists())) { console.log('알림 서버가 아직 준비되지 않아 push.json 을 만들지 않았어요'); process.exit(0); }
+  const w = sd && v ? await workerExists() : false;
+  if (!sd || !v || !w) {
+    console.log(`알림 서버가 아직 준비되지 않아 push.json 을 만들지 않았어요 (주소 이름 ${sd ? '있음' : '없음'} · 알림 열쇠 ${v ? '있음' : '없음'} · 서버 ${w ? '있음' : '없음'})`);
+    process.exit(0);
+  }
   writeFileSync(out, JSON.stringify({ url: `https://${WORKER}.${sd}.workers.dev`, key: v.publicKey }));
   console.log(`push.json 작성: https://${WORKER}.${sd}.workers.dev`);
 } else {
