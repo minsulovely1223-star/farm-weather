@@ -932,6 +932,7 @@ async function loadPast(){
 // 휴대폰 알림 (샘플): 설정은 이 기기에 저장. 실제 발송은 알림 서비스 연결 후 3시간마다 예보 갱신 때 함
 let PUSH_CFG=null; // 알림 서버 주소·공개 열쇠 (push.json · 서버 준비 전에는 없음)
 const PUSH_PAGE='live';
+const NTF_ALL='전체 가축',ntfIt=a=>a&&a.length?a.slice(0,4).join(', ')+(a.length>4?' 등':''):NTF_ALL;
 const NTF_KEY='farmNtf_live',NTF_ITEM='가축',NTF_APP='축사 기상 신호등',NTF_URL='./';
 const NTF_ICO='<svg viewBox="0 0 24 24" aria-hidden="true"><rect width="24" height="24" rx="6" fill="#04875a"/><rect x="3" y="8" width="18" height="8" rx="4" fill="#fff"/><circle cx="6.5" cy="12" r="2" fill="#2e9e5b"/><circle cx="10.2" cy="12" r="2" fill="#f5c542"/><circle cx="13.8" cy="12" r="2" fill="#ff8a1f"/><circle cx="17.5" cy="12" r="2" fill="#e0301e"/></svg>';
 let ntfReq=0,NTF_LAST=[],ntfT=0,NTFT=null,NTF_BACK=false;
@@ -953,7 +954,7 @@ const ntfQ=(sido,sgg)=>`${NTF_URL}?sido=${encodeURIComponent(sido)}&sgg=${encode
 // 기간 중 가장 위험한 날 (L 단계 이상인 날이 있을 때만)
 const ntfPick=(n,e,days,L)=>{const th=[0,25,50,75][L];let mx=0;e.forEach((x,i)=>{if(x.total>e[mx].total)mx=i});const cnt=e.filter(x=>x.total>=th).length;if(!cnt)return null;const d=days[mx];
  return {n,l:lv(e[mx].total),t:e[mx].total,when:`${d.m}/${d.dd}(${d.w})`,why:HN[e[mx].top],cnt}};
-function ntfScore(days,L,items){const keep={D,R,sel,SP,MY};MY=items;D=days;scoreAll();const out=SP.map((sp,i)=>ntfPick(sp.n,R[i],days,L)).filter(Boolean);D=keep.D;R=keep.R;sel=keep.sel;SP=keep.SP;MY=keep.MY;return out}
+function ntfScore(days,L,items){items=items.includes('전체')?[]:items;const keep={D,R,sel,SP,MY};MY=items;D=days;scoreAll();const out=SP.map((sp,i)=>ntfPick(sp.n,R[i],days,L)).filter(Boolean);D=keep.D;R=keep.R;sel=keep.sel;SP=keep.SP;MY=keep.MY;return out}
 const ntfCard=(x,ex)=>`<div class="ntfcard${ex?' ex':''}"><div class="ntfapp">${NTF_ICO}${esc(NTF_APP)} · 지금${ex?' <em>예시</em>':''}</div><b>${esc(x.title)}</b><span>${esc(x.body)}</span></div>`;
 function ntfFake(x){const t=$('ntfToast');t.innerHTML=ntfCard(x);t.classList.add('show');clearTimeout(ntfT);ntfT=setTimeout(()=>t.classList.remove('show'),5000)}
 function ntfStatus(){const E=ntfEnv(),S=ntfGet(),T=NTFT||ntfTarget();let t,w=false;
@@ -964,26 +965,24 @@ function ntfStatus(){const E=ntfEnv(),S=ntfGet(),T=NTFT||ntfTarget();let t,w=fal
  else if(E.perm==='denied'){t='알림 차단됨 · 휴대폰 설정에서 「허용」해 주세요.';w=true}
  else if(S.on)t=`✓ 알림 켜짐 · ${esc(S.sgg||'')} ${LV[S.lv]} 이상`;
  else t='알림 꺼짐';
- if(!T.items.length)t=`${NTF_ITEM}을 먼저 골라 주세요.<br>`+t;
- $('ntfMsg').innerHTML=t;$('ntfMsg').classList.toggle('warn',w);$('ntfOff').hidden=!S.on;$('ntfOn').textContent=S.on?'설정 저장':'알림 켜기';$('ntfOn').disabled=!T.items.length;$('ntfOn').hidden=!!E.inapp&&!E.inFrame;
+ $('ntfMsg').innerHTML=t;$('ntfMsg').classList.toggle('warn',w);$('ntfOff').hidden=!S.on;$('ntfOn').textContent=S.on?'설정 저장':'알림 켜기';$('ntfOn').disabled=false;$('ntfOn').hidden=!!E.inapp&&!E.inFrame;
  {const box=$('ntfExtBox');box.hidden=!E.inapp||E.inFrame;if(!box.hidden){const x=ntfExt(),a=$('ntfExt');a.hidden=!x.href;a.href=x.href||'#';a.textContent=x.and?'크롬으로 열어 알림 켜기':'Safari로 열어 알림 켜기';$('ntfCopy').dataset.url=x.url}}$('ntfbtn').classList.toggle('on',!!S.on)}
 // 예시 알림 문구: 모레 날짜 + 계절에 흔한 위험
 const ntfExBody=()=>{const t=new Date(Date.now()+2*864e5),m=t.getMonth()+1,why=m>=6&&m<=9?'폭염':m>=11||m<=2?'한파':m===10?'강풍':'저온';return `${m}/${t.getDate()}(${'일월화수목금토'[t.getDay()]}) ${why} 위험 (예시)`};
 async function ntfPreview(){const my=++ntfReq,L=ntfL(),T=NTFT||ntfTarget(),list=REGIONS[T.sido],r=list.find(x=>x[0]===T.sgg)||list[0];
  const q=ntfQ(T.sido,r[0]),ex={title:`⚠️ ${r[0]} ${T.items[0]||'내 '+NTF_ITEM} · ${LV[L]}`,body:ntfExBody(),url:q};
- if(!T.items.length){NTF_LAST=[];$('ntfPrev').innerHTML=`<p class="small mute">${NTF_ITEM}을 고르면 이렇게 와요.</p>`+ntfCard(ex,1);return}
  $('ntfPrev').innerHTML='<p class="small mute">계산 중…</p>';
  let days=null;try{days=await daysFor(T.sido,r,kstToday(),7)}catch(e){}if(my!==ntfReq)return;
  if(!days||!days.length){NTF_LAST=[];$('ntfPrev').innerHTML='<p class="small mute">예보를 못 불러왔어요. 다시 열어 주세요.</p>';return}
- const out=ntfScore(days,L,T.items).sort((a,b)=>b.t-a.t);
+ const out=ntfScore(days,L,T.items,T.sido).sort((a,b)=>b.t-a.t);
  NTF_LAST=out.map(x=>({title:`⚠️ ${r[0]} ${x.n} · ${LV[x.l]}`,body:`${x.when} ${x.why} 위험${x.cnt>1?` · ${x.cnt}일간`:''}`,url:q}));
  $('ntfPrev').innerHTML=NTF_LAST.length?`<p class="small mute">앞으로 7일 예보 기준${!STATIC&&!live?' (예시 날씨)':''}</p>`+NTF_LAST.slice(0,3).map(x=>ntfCard(x)).join('')+(NTF_LAST.length>3?`<p class="small mute">외 ${NTF_LAST.length-3}개 더</p>`:'')
   :`<p class="small mute">앞으로 7일은 알림 없음. 오면 이런 모양이에요.</p>`+ntfCard(ex,1)}
 // 알림 창 내용: 받을 지역·가축 (지금 화면과 다르면 바꾸기 버튼)
 function ntfDraw(){const T=NTFT,C=ntfCur();$('ntfReg').textContent=`${sdS(T.sido)} ${T.sgg}`;
- $('ntfItems').innerHTML=T.items.length?T.items.map(x=>`<span class="ntfchip">${esc(x)}</span>`).join(''):`<span class="mute">없음</span><button type="button" class="ntflink" id="ntfPick">${NTF_ITEM} 고르기</button>`;
- const reg=C&&(C.sido!==T.sido||C.sgg!==T.sgg),itm=C&&C.items.join('|')!==T.items.join('|'),b=$('ntfHere');b.hidden=!(C&&C.items.length&&(reg||itm));
- if(!b.hidden)b.textContent=reg?`지금 화면(${C.sgg})으로 바꾸기`:`지금 고른 ${NTF_ITEM}으로 바꾸기`;
+ $('ntfItems').innerHTML=T.items.length?T.items.map(x=>`<span class="ntfchip">${esc(x)}</span>`).join(''):`<span class="ntfchip">${NTF_ALL}</span><button type="button" class="ntflink" id="ntfPick">골라서 받기</button>`;
+ const reg=C&&(C.sido!==T.sido||C.sgg!==T.sgg),itm=C&&C.items.join('|')!==T.items.join('|'),b=$('ntfHere');b.hidden=!(C&&(reg||itm));
+ if(!b.hidden)b.textContent=reg?`지금 화면(${C.sgg})으로 바꾸기`:(C.items.length?`지금 고른 ${NTF_ITEM}으로 바꾸기`:`${NTF_ALL}로 바꾸기`);
  ntfStatus();ntfPreview()}
 function ntfOpen(){const S=ntfGet();NTFT=ntfTarget();NTF_BACK=false;$('ntfBack').hidden=true;$('ntfBeta').hidden=!!PUSH_CFG;$('ntfPriv').hidden=!PUSH_CFG;
  document.querySelectorAll('#ntf input[name=ntfL]').forEach(i=>i.checked=+i.value===S.lv);$('ntfQuiet').checked=S.quiet!==false;
@@ -995,11 +994,11 @@ const ntfPost=(path,body)=>fetch(PUSH_CFG.url+path,{method:'POST',headers:{'Cont
 async function ntfPush(reg,S){if(!PUSH_CFG)return;const key=b64u(PUSH_CFG.key);let sub=await reg.pushManager.getSubscription();
  if(sub){const k=sub.options&&sub.options.applicationServerKey;if(k&&new Uint8Array(k).join()!==key.join()){await sub.unsubscribe();sub=null}}
  if(!sub)sub=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:key});
- await ntfPost('/sub',{sub:sub.toJSON(),page:PUSH_PAGE,sido:S.sido,sgg:S.sgg,items:S.items,lv:S.lv,quiet:S.quiet!==false});
+ await ntfPost('/sub',{sub:sub.toJSON(),page:PUSH_PAGE,sido:S.sido,sgg:S.sgg,items:S.items&&S.items.length?S.items:['전체'],lv:S.lv,quiet:S.quiet!==false});
  try{localStorage.setItem(NTF_KEY+'_sync',String(Date.now()))}catch(e){}}
 async function ntfUnpush(){if(!PUSH_CFG||!('serviceWorker' in navigator))return;try{const reg=await navigator.serviceWorker.getRegistration();const sub=reg&&await reg.pushManager.getSubscription();if(sub)await ntfPost('/unsub',{sub:sub.toJSON(),page:PUSH_PAGE})}catch(e){}}
 // 켜 둔 알림은 하루 1번 서버에 다시 등록 (주소가 바뀌어도 계속 오게)
-async function ntfSync(){const S=ntfGet(),E=ntfEnv();if(!S.on||!PUSH_CFG||E.inFrame||!E.web||!E.sup||E.perm!=='granted'||!S.items||!S.items.length)return;
+async function ntfSync(){const S=ntfGet(),E=ntfEnv();if(!S.on||!PUSH_CFG||E.inFrame||!E.web||!E.sup||E.perm!=='granted')return;S.items=S.items||[];
  try{if(Date.now()-(+localStorage.getItem(NTF_KEY+'_sync')||0)<864e5)return}catch(e){}
  try{await ntfPush(await ntfReg(),S)}catch(e){}}
 if(location.protocol.startsWith('http'))fetch('push.json',{cache:'no-store'}).then(r=>r.ok?r.json():null).then(j=>{if(j&&j.url&&j.key){PUSH_CFG=j;ntfStatus();ntfSync()}}).catch(()=>{});
@@ -1008,8 +1007,8 @@ $('ntf').addEventListener('change',ev=>{if(ev.target.name==='ntfL')ntfPreview()}
 $('ntf').addEventListener('click',ev=>{if(ev.target.id==='ntfPick'){NTF_BACK=true;$('ntf').close();if(isPhone())setPick(true);updPick();$('mine').scrollIntoView({behavior:'smooth',block:'center'})}
  if(ev.target.id==='ntfHere'){NTFT=ntfCur();ntfDraw()}
  if(ev.target.closest('#ntfToast'))$('ntfToast').classList.remove('show')});
-$('ntfOn').addEventListener('click',async()=>{const E=ntfEnv(),T=NTFT||ntfTarget(),S={...ntfGet(),on:true,lv:ntfL(),quiet:$('ntfQuiet').checked,sido:T.sido,sgg:T.sgg,items:[...T.items]};if(!S.items.length)return;
- const hello={title:'🔔 알림이 켜졌어요',body:`${S.sgg} ${S.items.slice(0,4).join(', ')}${S.items.length>4?' 등':''} · ${LV[S.lv]} 이상 알림`};
+$('ntfOn').addEventListener('click',async()=>{const E=ntfEnv(),T=NTFT||ntfTarget(),S={...ntfGet(),on:true,lv:ntfL(),quiet:$('ntfQuiet').checked,sido:T.sido,sgg:T.sgg,items:[...T.items]};
+ const hello={title:'🔔 알림이 켜졌어요',body:`${S.sgg} ${ntfIt(S.items)} · ${LV[S.lv]} 이상 알림`};
  if(E.inFrame||!E.web){ntfStatus();ntfFake({...hello,title:hello.title+' (예시)'});return}
  if(!E.sup||(E.ios&&!E.standalone)){ntfStatus();return}
  if(await Notification.requestPermission()!=='granted'){ntfStatus();return}
