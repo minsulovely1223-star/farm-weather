@@ -543,7 +543,7 @@ ul.todo.act{margin-top:10px}
   <div><b>미리 보기</b><div id="ntfPrev"></div></div>
   <p id="ntfMsg" role="status"></p>
   <div class="ntfext" id="ntfExtBox" hidden><a class="btn" id="ntfExt" href="#">크롬으로 열어 알림 켜기</a><button type="button" class="btn2" id="ntfCopy">주소 복사</button></div>
-  <div class="ntfbtns"><button type="button" class="btn" id="ntfOn">알림 켜기</button><button type="button" class="btn2" id="ntfOff" hidden>알림 끄기</button></div>
+  <div class="ntfbtns"><button type="button" class="btn" id="ntfOn">알림 켜기</button><button type="button" class="btn2" id="ntfOff" hidden>알림 끄기</button><button type="button" class="btn2" id="ntfAllOff" hidden>모든 알림 끄기 (가축·농작물)</button></div>
   <p class="small mute" style="margin:0">아이폰: Safari 공유 → 홈 화면에 추가 후 사용</p>
   <p class="small mute" id="ntfPriv" style="margin:0" hidden>알림 서버에는 기기 알림 주소와 고른 지역·품목·단계만 저장돼요. 알림을 끄면 지워져요.</p>
   <div class="ntftoast" id="ntfToast" aria-hidden="true"></div>
@@ -1186,7 +1186,7 @@ function ntfStatus(){const E=ntfEnv(),S=ntfGet(),T=NTFT||ntfTarget();let t,w=fal
  else if(E.perm==='denied'){t='알림 차단됨 · 휴대폰 설정에서 「허용」해 주세요.';w=true}
  else if(S.on)t=`✓ 알림 켜짐 · ${esc(S.sgg||'')} ${LV[S.lv]} 이상 · ${NTF_F[S.freq]||NTF_F.once}`;
  else t='알림 꺼짐';
- $('ntfMsg').innerHTML=t;$('ntfMsg').classList.toggle('warn',w);$('ntfOff').hidden=!S.on;$('ntfOn').textContent=S.on?'설정 저장':'알림 켜기';$('ntfOn').disabled=false;$('ntfOn').hidden=!!E.inapp&&!E.inFrame;
+ $('ntfMsg').innerHTML=t;$('ntfMsg').classList.toggle('warn',w);$('ntfOff').hidden=!S.on;ntfAllSt();$('ntfOn').textContent=S.on?'설정 저장':'알림 켜기';$('ntfOn').disabled=false;$('ntfOn').hidden=!!E.inapp&&!E.inFrame;
  {const box=$('ntfExtBox');box.hidden=!E.inapp||E.inFrame;if(!box.hidden){const x=ntfExt(),a=$('ntfExt');a.hidden=!x.href;a.href=x.href||'#';a.textContent=x.and?'크롬으로 열어 알림 켜기':'Safari로 열어 알림 켜기';$('ntfCopy').dataset.url=x.url}}$('ntfbtn').classList.toggle('on',!!S.on)}
 // 예시 알림 문구: 모레 날짜 + 계절에 흔한 위험
 const ntfExBody=()=>{const t=new Date(Date.now()+2*864e5),m=t.getMonth()+1,why=m>=6&&m<=9?'폭염':m>=11||m<=2?'한파':m===10?'강풍':'저온';return `${m}/${t.getDate()}(${'일월화수목금토'[t.getDay()]}) ${why} 위험 (예시)`};
@@ -1212,6 +1212,9 @@ function ntfOpen(){const S=ntfGet();NTFT=ntfTarget();NTF_BACK=false;$('ntfBack')
 async function ntfReg(){const reg=await navigator.serviceWorker.register('sw.js');await navigator.serviceWorker.ready;return reg}
 // 알림 서버에 등록·해지 (기기 알림 주소 + 지역·품목·단계만 보냄)
 const b64u=s=>{s=s.replace(/-/g,'+').replace(/_/g,'/');s+='='.repeat((4-s.length%4)%4);return Uint8Array.from(atob(s),c=>c.charCodeAt(0))};
+const NTF_KEYS=['farmNtf_live','farmNtf_crop'],NTF_ALLT='모든 알림 끄기 (가축·농작물)';let NTF_ARM=0;
+const ntfAnyOn=()=>NTF_KEYS.some(k=>{try{return !!(JSON.parse(localStorage.getItem(k))||{}).on}catch(e){return false}});
+function ntfAllSt(){const b=$('ntfAllOff');if(!b)return;b.hidden=!ntfAnyOn();if(!NTF_ARM)b.textContent=NTF_ALLT}
 const ntfPost=(path,body)=>fetch(PUSH_CFG.url+path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}).then(r=>{if(!r.ok)throw new Error(path+' '+r.status);return r});
 async function ntfPush(reg,S){if(!PUSH_CFG)return;const key=b64u(PUSH_CFG.key);let sub=await reg.pushManager.getSubscription();
  if(sub){const k=sub.options&&sub.options.applicationServerKey;if(k&&new Uint8Array(k).join()!==key.join()){await sub.unsubscribe();sub=null}}
@@ -1239,6 +1242,13 @@ $('ntfOn').addEventListener('click',async()=>{const E=ntfEnv(),T=NTFT||ntfTarget
  ntfSet(S);
  try{await reg.showNotification(hello.title,{body:hello.body,icon:'icon-192.png',badge:'icon-192.png',tag:'ntf-on',data:{url:ntfQ(S.sido,S.sgg)}})}catch(e){ntfFake(hello)}
  ntfStatus()});
+$('ntfAllOff').addEventListener('click',async()=>{const b=$('ntfAllOff');
+ if(!NTF_ARM){b.textContent='한 번 더 누르면 모두 꺼져요';NTF_ARM=setTimeout(()=>{NTF_ARM=0;ntfAllSt()},5000);return}
+ clearTimeout(NTF_ARM);NTF_ARM=0;
+ NTF_KEYS.forEach(k=>{try{const o=JSON.parse(localStorage.getItem(k));if(o){o.on=false;localStorage.setItem(k,JSON.stringify(o))}}catch(e){}});
+ ntfStatus();$('ntfMsg').textContent='✓ 이 기기의 알림을 모두 껐어요 (가축·농작물).';
+ if(PUSH_CFG&&'serviceWorker' in navigator)try{const reg=await navigator.serviceWorker.getRegistration();const sub=reg&&await reg.pushManager.getSubscription();
+  if(sub){try{await ntfPost('/unsub',{sub:sub.toJSON(),page:'all'})}catch(e){}try{await sub.unsubscribe()}catch(e){}}}catch(e){}});
 $('ntfOff').addEventListener('click',()=>{ntfSet({...ntfGet(),on:false});ntfStatus();ntfUnpush()});
 // 알림 서버(GitHub Actions)가 화면과 같은 계산으로 위험을 구할 때 쓰는 연결 고리
 $('ntfCopy').addEventListener('click',async ev=>{const b=ev.currentTarget,u=b.dataset.url||location.href;try{await navigator.clipboard.writeText(u);b.textContent='복사됨 ✓ 크롬·Safari에 붙여넣기'}catch(e){prompt('주소를 길게 눌러 복사하세요',u)}});

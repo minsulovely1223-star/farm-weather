@@ -45,9 +45,11 @@ export default {
     let b;
     try { b = JSON.parse(await req.text()); } catch { return J({ error: 'json' }, 400); }
     const sub = b && b.sub, page = b && b.page;
-    if (!sub || !okEndpoint(sub.endpoint) || !PAGES.includes(page)) return J({ error: 'sub' }, 400);
-    const key = `s:${page}:${await hash(sub.endpoint)}`;
+    const all = url.pathname === '/unsub' && page === 'all'; // 이 기기의 가축·농작물 알림 모두 끄기
+    if (!sub || !okEndpoint(sub.endpoint) || !(all || PAGES.includes(page))) return J({ error: 'sub' }, 400);
+    const h = await hash(sub.endpoint), key = `s:${page}:${h}`;
 
+    if (all) { await Promise.all(PAGES.map(p => env.SUBS.delete(`s:${p}:${h}`))); return J({ ok: true }); }
     if (url.pathname === '/unsub') { await env.SUBS.delete(key); return J({ ok: true }); }
     if (url.pathname !== '/sub') return J({ error: 'path' }, 404);
 
