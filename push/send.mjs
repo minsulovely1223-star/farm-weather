@@ -89,11 +89,14 @@ async function risks(r) {
 }
 
 // ── 보내기
-const kstHour = new Date(Date.now() + 9 * 3600e3).getUTCHours();
-const night = kstHour >= 22 || kstHour < 7;
+let kstHour = new Date(Date.now() + 9 * 3600e3).getUTCHours();
+let night = kstHour >= 22 || kstHour < 7;
+// 시험용: --hour 9 처럼 한국 시각을 정해 돌리기
+if (val('--hour') && (KVFILE || DRY)) { kstHour = +val('--hour'); night = kstHour >= 22 || kstHour < 7; }
 const link = r => `${r.page === 'crop' ? 'crop.html' : './'}?sido=${encodeURIComponent(r.sido)}&sgg=${encodeURIComponent(r.sgg)}&tab=farm`;
 const line = x => `${x.when} ${x.why} 위험${x.cnt > 1 ? ` · ${x.cnt}일간` : ''}`;
-const stat = { welcome: 0, alert: 0, quiet: 0, same: 0, none: 0, gone: 0, fail: 0, err: 0 };
+const stat = { welcome: 0, alert: 0, again: 0, quiet: 0, same: 0, none: 0, gone: 0, fail: 0, err: 0 };
+const kday = t => t ? new Date(t + 9 * 3600e3).toISOString().slice(0, 10) : '';
 
 async function push(k, r, msg) {
   // 공개 기록에는 실제 구독자의 지역을 남기지 않음 (가상 구독자·시험 파일만 내용 표시)
@@ -118,23 +121,29 @@ for (const [k, r] of recs) {
   if (res.err) { stat.err++; continue; }
   const prev = (r.sent && r.sent.lv) || {}, now = Object.fromEntries(res.out.map(x => [x.n, x.l]));
   const fresh = res.out.filter(x => (prev[x.n] ?? -1) < x.l);
+  // 알림 간격: once(새 위험만) · day(위험이 이어지면 매일 아침 1번) · 3h(이어지는 동안 확인할 때마다, 2시간 반 이상 간격)
+  const freq = r.freq || 'once', last = (r.sent && r.sent.at) || 0;
+  const again = !fresh.length && res.out.length > 0 && (
+    (freq === '3h' && Date.now() - last >= 2.5 * 3600e3) ||
+    (freq === 'day' && kstHour >= 7 && kday(last) !== kday(Date.now())));
+  const due = fresh.length ? fresh : again ? res.out : [];
   if (!res.out.length) stat.none++;
-  if (fresh.length) {
+  if (due.length) {
     if (r.quiet && night) { stat.quiet++; continue; }   // 밤에는 보내지 않고 아침에 보냄
-    const f = fresh[0], more = fresh.slice(1, 3).map(x => `${x.n} ${LV[x.l]} ${x.when}`).join(' · ');
+    const f = due[0], more = due.slice(1, 3).map(x => `${x.n} ${LV[x.l]} ${x.when}`).join(' · ');
     const ok = await push(k, r, {
-      title: `⚠️ ${r.sgg} ${f.n}${fresh.length > 1 ? ` 외 ${fresh.length - 1}` : ''} · ${LV[f.l]}`,
-      body: line(f) + (more ? `\n${more}` : ''), url: link(r), tag: `risk-${r.page}`
+      title: `⚠️ ${r.sgg} ${f.n}${due.length > 1 ? ` 외 ${due.length - 1}` : ''} · ${LV[f.l]}`,
+      body: (again ? '계속 · ' : '') + line(f) + (more ? `\n${more}` : ''), url: link(r), tag: `risk-${r.page}`
     });
     if (ok === null) continue;
     if (!ok) continue;
-    stat.alert++;
+    if (again) stat.again++; else stat.alert++;
     r.sent = { lv: now, at: Date.now() };
   } else {
     if (res.out.length) stat.same++;
-    r.sent = { lv: now, at: (r.sent && r.sent.at) || null };
+    r.sent = { lv: now, at: last || null };
   }
   if (!DRY && !k.startsWith('fake:') && JSON.stringify(r) !== was) await kv.put(k, r);
 }
-console.log(`결과: 연결 확인 ${stat.welcome} · 위험 알림 ${stat.alert} · 밤이라 미룸 ${stat.quiet} · 이미 보냄 ${stat.same} · 위험 없음 ${stat.none} · 끊긴 기기 정리 ${stat.gone} · 실패 ${stat.fail} · 계산 오류 ${stat.err}`);
+console.log(`결과: 연결 확인 ${stat.welcome} · 위험 알림 ${stat.alert} · 다시 알림 ${stat.again} · 밤이라 미룸 ${stat.quiet} · 이미 보냄 ${stat.same} · 위험 없음 ${stat.none} · 끊긴 기기 정리 ${stat.gone} · 실패 ${stat.fail} · 계산 오류 ${stat.err}`);
 await browser.close(); server.close();

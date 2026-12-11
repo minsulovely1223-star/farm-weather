@@ -60,6 +60,7 @@ export default {
     const rec = {
       sub: { endpoint: sub.endpoint, keys: { p256dh: k.p256dh, auth: k.auth } },
       page, sido: b.sido, sgg: b.sgg, items, lv: b.lv, quiet: b.quiet !== false,
+      freq: ['once', 'day', '3h'].includes(b.freq) ? b.freq : 'once',
       created: (old && old.created) || Date.now(), updated: Date.now(),
       welcomed: !!(old && old.welcomed), sent: same ? (old.sent || null) : null
     };
