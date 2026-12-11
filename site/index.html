@@ -427,6 +427,9 @@ body.first section[class*="v-"],body.first .tabs,body.first #wrn,body.first #goR
 .lvmean>span{white-space:nowrap;margin-right:6px}
 .tabs{grid-template-columns:none;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr)}
 .ntfmore>summary{flex-wrap:wrap;align-content:center}
+/* 휴대폰: 탭 이름을 줄여 한 줄에 모두 보이게 (피해일 조회 → 피해일, 태풍 경로 → 태풍) */
+@media (max-width:600px){.tabs .tl{display:none}.tabs button{white-space:normal;word-break:keep-all;line-height:1.2;padding:8px 2px}}
+@media (max-width:380px){.tabs button{font-size:13.5px;letter-spacing:-.4px}}
 #ntfSetSum{display:block;flex-basis:100%;font-weight:400;font-size:13px}
 .jsmore td{text-align:center}
 </style></head><body>
@@ -453,7 +456,7 @@ body.first section[class*="v-"],body.first .tabs,body.first #wrn,body.first #goR
   </form>
   <button type="button" class="gores" id="goRes" hidden>결과 보기 ↓</button>
   <div class="wrn" id="wrn" hidden aria-live="polite"></div>
-  <div class="tabs" role="group" aria-label="보기"><button type="button" data-tab="farm" aria-pressed="true">우리 농장</button><button type="button" data-tab="area" aria-pressed="false">지역 현황</button><button type="button" data-tab="past" aria-pressed="false">피해일 조회</button><button type="button" data-tab="typh" aria-pressed="false">태풍 경로</button></div>
+  <div class="tabs" role="group" aria-label="보기"><button type="button" data-tab="farm" aria-pressed="true">우리 농장</button><button type="button" data-tab="area" aria-pressed="false">지역 현황</button><button type="button" data-tab="past" aria-pressed="false">피해일<span class="tl"> 조회</span></button><button type="button" data-tab="typh" aria-pressed="false">태풍<span class="tl"> 경로</span></button></div>
 </div></header>
 <section class="band b-deep v-farm"><div class="wrap" style="padding-bottom:8px"><div class="sum" id="sum"></div>
   <p class="lvmean"><span><span class="badge c0">관심</span> 평소대로</span><span><span class="badge c1">주의</span> 미리 준비</span><span><span class="badge c2">경계</span> 오늘 조치</span><span><span class="badge c3">심각</span> 바로 보호</span></p>
