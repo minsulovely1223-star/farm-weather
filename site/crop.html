@@ -268,7 +268,7 @@ p,li,.lead{line-height:1.65}
 body,.tabs button,.btn,.btn2,.pick select,.pick input,h1,.tyctl select{font-family:Pretendard,-apple-system,BlinkMacSystemFont,system-ui,"Apple SD Gothic Neo","Noto Sans KR","Malgun Gothic",sans-serif}
 h1{font-weight:700;letter-spacing:-.03em}h2{font-weight:700;letter-spacing:-.02em}h3{letter-spacing:-.3px}
 .lead{color:var(--body)}
-.mast{border-bottom-color:var(--hair)}.mast span{color:var(--accent)}
+.mast{border-bottom-color:var(--hair)}.mast span{color:var(--primary)}
 .mast nav a{border-radius:9999px;font-weight:700}.mast nav a:hover{background:transparent;color:var(--gtext)}
 .mast nav a[aria-current]{background:var(--gsoft);color:var(--gtext)}
 form.pick,.pickbar{background:var(--soft);border-radius:24px}
@@ -343,7 +343,7 @@ dialog#ntf::backdrop{background:rgba(17,17,17,.45)}
 .ntflv:has(input:checked){border-color:var(--primary);background:var(--gsoft);color:var(--gtext);font-weight:700}
 .ntfq{display:flex;gap:8px;align-items:center;font-size:15px;min-height:44px}
 .ntfcard{background:light-dark(#f2f4f6,#262b31);border-radius:18px;padding:12px 14px;display:grid;gap:3px;margin-top:8px;font-size:15px;line-height:1.4;box-shadow:0 2px 10px rgba(0,0,0,.08)}
-.ntfcard.ex{opacity:.7}.ntfcard span{color:var(--body)}
+.ntfcard.ex{outline:1px dashed var(--hair);outline-offset:-1px}.ntfcard span{color:var(--body)}
 .ntfapp{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--body)}.ntfapp em{font-style:normal;font-weight:700;color:var(--gtext)}
 .ntfapp svg{width:18px;height:18px;flex:none}
 #ntfMsg{font-size:14px;color:var(--gtext);background:var(--gsoft);border-radius:12px;padding:10px 12px;margin:0}
@@ -365,7 +365,7 @@ dialog#ntf::backdrop{background:rgba(17,17,17,.45)}
 #ntfHere{justify-self:start;padding:0;min-height:36px}
 .dt tr.home td.k::after{content:"내 지역";margin-left:6px;font-size:12px;font-weight:700;color:var(--gtext);background:var(--gsoft);border-radius:9999px;padding:2px 8px;white-space:nowrap}
 @media(max-width:600px){.dt tr.hit{background:var(--soft);box-shadow:inset 3px 0 0 var(--primary)}}
-.tally span.z{opacity:.45}
+.tally span.z{opacity:.8}
 .upd{margin:8px 0 0;font-size:14px;color:var(--body)}.upd .stale{color:light-dark(#a3260a,#ff9a7a)}
 .basis{margin:4px 0 0}
 .wrn details.wrnd{border:0;background:none;padding:0;margin:0;box-shadow:none;border-radius:0}.wrnd summary{cursor:pointer;list-style:none;display:block;min-height:0;font-size:inherit;font-weight:400}.wrnd summary::-webkit-details-marker{display:none}.wrnd summary::before{display:none}
@@ -872,6 +872,7 @@ function simulate(r,start,scen,n,off=0){
  return out}
 function showUpd(){const u=$('upd');if(STATIC&&STATIC.updated){const t=new Date(STATIC.updated*1000),k=new Date(t.getTime()+(9*60+t.getTimezoneOffset())*60000),old=Date.now()/1000-STATIC.updated>6*3600,p=v=>String(v).padStart(2,'0');
  u.innerHTML=`기상청 예보 ${k.getFullYear()}.${k.getMonth()+1}.${k.getDate()} ${p(k.getHours())}:${p(k.getMinutes())} 갱신`+(old?' <b class="stale">⚠️ 갱신 늦어짐 · 새로고침해 보세요</b>':'');u.hidden=false}
+ else if(DEPLOYED&&!live){u.innerHTML='<b class="stale">⚠️ 예보를 못 불러왔어요 · 잠시 뒤 다시 보세요</b>';u.hidden=false}
  else if(!live){u.textContent='예시 화면 · 가상 날씨';u.hidden=false}}
 function msg(t,err){const m=$('msg');m.textContent=t||'';if(err){$('sum').innerHTML='';const e=document.createElement('div');e.className='err';e.textContent=t;$('sum').append(e);$('sum').style.display='block'}else $('sum').style.display=''}
 const live=location.protocol==='http:'&&/^(localhost|127\.0\.0\.1)$/.test(location.hostname)&&location.port==='8000';
@@ -1049,7 +1050,7 @@ function nearest(ty,lat,lon){let best=null;for(const p of ty.fcst.length?ty.fcst
 function tyLevel(n,ty){if(!n)return 0;const r=(n.r15||300);return n.km<=r*0.5?3:n.km<=r?2:n.km<=r+300?1:0}
 async function loadTyph(){
  const sido=SD(),list=REGIONS[sido],r=list.find(x=>x[0]===$('sgg').value)||list[0];
- if(!TYD){if(STATIC){try{const res=await fetch(`data/typhoon.json?v=${STATIC.updated}`);TYD=res.ok?await res.json():{active:[],missing:1};if(TYD.error)TYD.missing=1}catch(e){TYD={active:[],missing:1}}}else TYD=TY_DEMO}
+ if(!TYD){if(STATIC){try{const res=await fetch(`data/typhoon.json?v=${STATIC.updated}`);TYD=res.ok?await res.json():{active:[],missing:1};if(TYD.error)TYD.missing=1}catch(e){TYD={active:[],missing:1}}}else TYD=DEPLOYED?{active:[],missing:1}:TY_DEMO}
  const ty=(TYD.active||[])[0],me=[tyX(r[2]),tyY(r[1])];
  let g=`<rect class="sea" width="503" height="440"/><path class="land" d="${TY_LAND}"/>`;
  for(let lo=120;lo<=145;lo+=5)g+=`<line class="grid" x1="${tyX(lo)}" y1="0" x2="${tyX(lo)}" y2="440"/><text class="gl" x="${tyX(lo)+2}" y="436">${lo}°E</text>`;
@@ -1182,8 +1183,8 @@ function ntfStatus(){const E=ntfEnv(),S=ntfGet(),T=NTFT||ntfTarget();let t,w=fal
  if(E.inFrame||!E.web)t='샘플이라 실제 알림은 안 켜져요.';
  else if(E.inapp){const x=ntfExt();t=`${INAPP_N[E.inapp]} 안에서는 알림을 켤 수 없어요.<br>${x.href?`아래 버튼을 누르면 ${x.and?'크롬':'Safari'}에서 열려요.`:'오른쪽 아래 <b>⋯</b> → <b>Safari로 열기</b>를 눌러 주세요.'}${E.ios?'<br>아이폰은 Safari에서 홈 화면에 추가한 뒤 켜 주세요.':''}`;w=true}
  else if(E.ios&&!E.standalone){t='아이폰: 홈 화면에 추가한 뒤 열어야 켜져요.';w=true}
- else if(!E.sup){t='이 브라우저는 알림이 안 돼요 · 크롬으로 열어 주세요.';w=true}
- else if(E.perm==='denied'){t='알림 차단됨 · 휴대폰 설정에서 「허용」해 주세요.';w=true}
+ else if(!E.sup){t=E.ios?'이 아이폰은 알림이 안 돼요 · iOS 16.4 이상으로 업데이트해 주세요.':'이 브라우저는 알림이 안 돼요 · 크롬으로 열어 주세요.';w=true}
+ else if(E.perm==='denied'){t='알림이 막혀 있어요 · 휴대폰(브라우저) 설정에서 이 사이트 알림을 「허용」해 주세요.';w=true}
  else if(S.on)t=`✓ 알림 켜짐 · ${esc(S.sgg||'')} ${LV[S.lv]} 이상 · ${NTF_F[S.freq]||NTF_F.once}`;
  else t='알림 꺼짐';
  $('ntfMsg').innerHTML=t;$('ntfMsg').classList.toggle('warn',w);$('ntfOff').hidden=!S.on;ntfAllSt();$('ntfOn').textContent=S.on?'설정 저장':'알림 켜기';$('ntfOn').disabled=false;$('ntfOn').hidden=!!E.inapp&&!E.inFrame;
@@ -1221,12 +1222,27 @@ async function ntfPush(reg,S){if(!PUSH_CFG)return;const key=b64u(PUSH_CFG.key);l
  if(!sub)sub=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:key});
  await ntfPost('/sub',{sub:sub.toJSON(),page:PUSH_PAGE,sido:S.sido,sgg:S.sgg,items:S.items&&S.items.length?S.items:['전체'],lv:S.lv,quiet:S.quiet!==false,freq:S.freq||'once'});
  try{localStorage.setItem(NTF_KEY+'_sync',String(Date.now()))}catch(e){}}
-async function ntfUnpush(){if(!PUSH_CFG||!('serviceWorker' in navigator))return;try{const reg=await navigator.serviceWorker.getRegistration();const sub=reg&&await reg.pushManager.getSubscription();if(sub)await ntfPost('/unsub',{sub:sub.toJSON(),page:PUSH_PAGE})}catch(e){}}
+// 못 끈 알림 기억 (다음에 열 때 다시 끔)
+const NTF_PEND='farmNtf_pend',ntfPendGet=()=>{try{return JSON.parse(localStorage.getItem(NTF_PEND))||[]}catch(e){return []}};
+function ntfPend(page,on){let a=ntfPendGet().filter(x=>x!==page);if(on)a.push(page);if(a.includes('all'))a=['all'];try{a.length?localStorage.setItem(NTF_PEND,JSON.stringify(a)):localStorage.removeItem(NTF_PEND)}catch(e){}}
+// 알림 끄기: 서버 기록을 지우고, 이 휴대폰에 켜 둔 알림이 하나도 없으면 휴대폰 구독도 해지
+// (휴대폰 구독을 해지하면 서버가 못 지워도 더는 알림이 오지 않고, 서버 기록은 다음 발송 때 정리됨)
+async function ntfUnpush(page){page=page||PUSH_PAGE;if(!('serviceWorker' in navigator))return true;let ok=false;
+ try{const reg=await navigator.serviceWorker.getRegistration();const sub=reg&&await reg.pushManager.getSubscription();if(!sub){ntfPend(page,false);return true}
+  if(await ntfCfg()){try{await ntfPost('/unsub',{sub:sub.toJSON(),page});ok=true}catch(e){}}
+  if(page==='all'||!ntfAnyOn()){try{if(await sub.unsubscribe())ok=true}catch(e){}}
+ }catch(e){}
+ ntfPend(page,!ok);return ok}
+async function ntfRetry(){for(const p of ntfPendGet()){if(p!=='all'){try{if((JSON.parse(localStorage.getItem('farmNtf_'+p))||{}).on){ntfPend(p,false);continue}}catch(e){}}await ntfUnpush(p)}}
 // 켜 둔 알림은 하루 1번 서버에 다시 등록 (주소가 바뀌어도 계속 오게)
 async function ntfSync(){const S=ntfGet(),E=ntfEnv();if(!S.on||!PUSH_CFG||E.inFrame||!E.web||!E.sup||E.perm!=='granted')return;S.items=S.items||[];
  try{if(Date.now()-(+localStorage.getItem(NTF_KEY+'_sync')||0)<864e5)return}catch(e){}
  try{await ntfPush(await ntfReg(),S)}catch(e){}}
-if(location.protocol.startsWith('http'))fetch('push.json',{cache:'no-store'}).then(r=>r.ok?r.json():null).then(j=>{if(j&&j.url&&j.key){PUSH_CFG=j;ntfStatus();ntfSync()}}).catch(()=>{});
+const ntfLoadCfg=()=>location.protocol.startsWith('http')?fetch('push.json',{cache:'no-store'}).then(r=>r.ok?r.json():null).then(j=>{if(j&&j.url&&j.key){PUSH_CFG=j;ntfStatus()}return PUSH_CFG}).catch(()=>PUSH_CFG):Promise.resolve(PUSH_CFG);
+let PUSH_P=ntfLoadCfg();
+// 알림 서버 주소: 아직 못 읽었으면 기다리고, 실패했으면 한 번 더 읽기
+async function ntfCfg(){if(PUSH_CFG)return PUSH_CFG;await PUSH_P;if(!PUSH_CFG)PUSH_P=ntfLoadCfg(),await PUSH_P;return PUSH_CFG}
+PUSH_P.then(()=>{ntfSync();ntfRetry()});
 $('ntfbtn').addEventListener('click',ntfOpen);$('ntfBack').addEventListener('click',ntfOpen);
 $('ntf').addEventListener('change',ev=>{if(ev.target.name==='ntfL')ntfPreview();if(ev.target.name==='ntfF')ntfFH()});
 $('ntf').addEventListener('click',ev=>{if(ev.target.id==='ntfPick'){NTF_BACK=true;$('ntf').close();if(isPhone())setPick(true);updPick();$('mine').scrollIntoView({behavior:'smooth',block:'center'})}
@@ -1236,7 +1252,8 @@ $('ntfOn').addEventListener('click',async()=>{const E=ntfEnv(),T=NTFT||ntfTarget
  const hello={title:'🔔 알림이 켜졌어요',body:`${S.sgg} ${ntfIt(S.items)} · ${LV[S.lv]} 이상 · ${NTF_F[S.freq]}`};
  if(E.inFrame||!E.web){ntfStatus();ntfFake({...hello,title:hello.title+' (예시)'});return}
  if(!E.sup||(E.ios&&!E.standalone)){ntfStatus();return}
- if(await Notification.requestPermission()!=='granted'){ntfStatus();return}
+ {const pr=await Notification.requestPermission();if(pr!=='granted'){ntfStatus();if(pr==='default'){$('ntfMsg').textContent='알림 「허용」을 눌러야 켜져요. 다시 눌러 주세요.';$('ntfMsg').classList.add('warn')}return}}
+ if(!(await ntfCfg())){$('ntfMsg').textContent='알림 서버에 연결하지 못했어요. 잠시 뒤 다시 해 주세요.';$('ntfMsg').classList.add('warn');return}
  let reg;try{reg=await ntfReg()}catch(e){$('ntfMsg').textContent='알림 등록에 실패했어요. 잠시 뒤 다시 해 주세요.';$('ntfMsg').classList.add('warn');return}
  try{await ntfPush(reg,S)}catch(e){$('ntfMsg').textContent='알림 서버 연결에 실패했어요. 잠시 뒤 다시 해 주세요.';$('ntfMsg').classList.add('warn');return}
  ntfSet(S);
@@ -1247,8 +1264,7 @@ $('ntfAllOff').addEventListener('click',async()=>{const b=$('ntfAllOff');
  clearTimeout(NTF_ARM);NTF_ARM=0;
  NTF_KEYS.forEach(k=>{try{const o=JSON.parse(localStorage.getItem(k));if(o){o.on=false;localStorage.setItem(k,JSON.stringify(o))}}catch(e){}});
  ntfStatus();$('ntfMsg').textContent='✓ 이 기기의 알림을 모두 껐어요 (가축·농작물).';
- if(PUSH_CFG&&'serviceWorker' in navigator)try{const reg=await navigator.serviceWorker.getRegistration();const sub=reg&&await reg.pushManager.getSubscription();
-  if(sub){try{await ntfPost('/unsub',{sub:sub.toJSON(),page:'all'})}catch(e){}try{await sub.unsubscribe()}catch(e){}}}catch(e){}});
+ await ntfUnpush('all')});
 $('ntfOff').addEventListener('click',()=>{ntfSet({...ntfGet(),on:false});ntfStatus();ntfUnpush()});
 // 알림 서버(GitHub Actions)가 화면과 같은 계산으로 위험을 구할 때 쓰는 연결 고리
 $('ntfCopy').addEventListener('click',async ev=>{const b=ev.currentTarget,u=b.dataset.url||location.href;try{await navigator.clipboard.writeText(u);b.textContent='복사됨 ✓ 크롬·Safari에 붙여넣기'}catch(e){prompt('주소를 길게 눌러 복사하세요',u)}});
@@ -1273,7 +1289,7 @@ const DCACHE=new Map();
 async function daysFor(sido,r,start,nd){
  if(STATIC){const key=sido+'|'+r[0];let pr=DCACHE.get(key);if(!pr){pr=fetch(`data/${encodeURIComponent(sido)}/${encodeURIComponent(r[0])}.json?v=${STATIC.updated}`).then(res=>{if(!res.ok)throw 0;return res.json()});DCACHE.set(key,pr);pr.catch(()=>DCACHE.delete(key))}const j=await pr;return prepApi(j.days.filter(d=>d.date>=ymd(start)).slice(0,nd))}
  if(live){const g=toGrid(r[1],r[2]);const res=await fetch(`/api/range?nx=${g.nx}&ny=${g.ny}&lat=${r[1]}&lon=${r[2]}&start=${ymd(start)}&days=${nd}&sido=${encodeURIComponent(sido)}&sgg=${encodeURIComponent(r[0])}`);const j=await res.json();if(!res.ok)throw 0;return prepApi(j.days)}
- return simulate(r,start,$('scen').value,nd,2)}
+ if(DEPLOYED)throw 0;return simulate(r,start,$('scen').value,nd,2)}
 let areaReq=0,lastAreaKey='',areaScroll=null,allScroll=null,allBack=false,farmFromAll=false;
 // 한 시군의 가장 위험한 날·원인·위험한 품목
 function rowOf(n,days){if(!days||!days.length)return {n,none:true};

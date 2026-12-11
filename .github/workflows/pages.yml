@@ -63,6 +63,18 @@ jobs:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: node setup.mjs site
+      - name: 알림 서버 주소를 못 만들었으면 지난번 것 다시 쓰기
+        # Cloudflare 가 잠깐 응답하지 않아도 사이트에 「시험 단계」 안내가 뜨지 않게
+        if: env.HAS_CF == 'true'
+        continue-on-error: true
+        run: |
+          if [ -s site/push.json ]; then echo "push.json 있음"; exit 0; fi
+          if curl -fsS --retry 3 https://minsulovely1223-star.github.io/farm-weather/push.json -o "$RUNNER_TEMP/push.json" \
+             && jq -e '.url and .key' "$RUNNER_TEMP/push.json" > /dev/null; then
+            cp "$RUNNER_TEMP/push.json" site/push.json; echo "::warning::알림 서버 주소를 새로 못 만들어 지난번 것을 다시 썼어요"
+          else
+            echo "::error::알림 서버 주소(push.json)를 만들지 못했어요"; exit 1
+          fi
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
@@ -70,7 +82,8 @@ jobs:
       - id: deploy
         uses: actions/deploy-pages@v4
       - name: 위험 알림 보내기
-        if: env.HAS_CF == 'true'
+        # 사이트 배포가 잠깐 실패해도 알림은 보냄 (방금 만든 예보로 계산)
+        if: ${{ !cancelled() && env.HAS_CF == 'true' }}
         continue-on-error: true
         timeout-minutes: 10
         working-directory: push

@@ -77,13 +77,14 @@ async function risks(r) {
   const key = [r.page, r.sido, r.sgg, r.lv, r.items.join('|')].join('#');
   if (!cache.has(key)) {
     const pg = await pageFor(r.page);
+    // 한 지역 파일이 없거나 계산이 틀어져도 다른 사람 알림은 계속 보내도록 오류를 여기서 막음
     cache.set(key, await pg.evaluate(async ({ sido, sgg, items, lv }) => {
       const list = REGIONS[sido], g = list && list.find(x => x[0] === sgg);
       if (!g) return { err: 'region' };
       const N = window.FW_NTF, days = await N.days(sido, g, N.today(), 7);
       if (!days || !days.length) return { err: 'days' };
       return { out: N.score(days, lv, items, sido).sort((a, b) => b.t - a.t) };
-    }, { sido: r.sido, sgg: r.sgg, items: r.items, lv: r.lv }));
+    }, { sido: r.sido, sgg: r.sgg, items: r.items, lv: r.lv }).catch(() => ({ err: 'calc' })));
   }
   return cache.get(key);
 }
@@ -110,17 +111,44 @@ async function push(k, r, msg) {
   }
 }
 
-for (const [k, r] of recs) {
-  const was = JSON.stringify(r);
+// 「새 위험만」: 품목마다 위험이 가장 큰 날(사건)을 기억해서,
+//  같은 사건은 단계가 더 높아질 때만, 날짜가 다른 새 사건은 같은 단계라도 다시 알림.
+//  잠깐 기준 아래로 내려갔다 돌아와도 같은 사건이면 다시 보내지 않음 (기록은 그날이 지나면 지움).
+const DAY = 864e5, today = Math.floor((Date.now() + 9 * 3600e3) / DAY);
+function evDay(when) {           // "12/13(일)" → 날짜 번호 (한국 날짜 기준)
+  const m = /^(\d+)\/(\d+)/.exec(when || ''); if (!m) return null;
+  const now = new Date(Date.now() + 9 * 3600e3); let y = now.getUTCFullYear();
+  if (+m[1] < now.getUTCMonth() + 1 - 6) y++; else if (+m[1] > now.getUTCMonth() + 1 + 6) y--;
+  return Math.floor(Date.UTC(y, m[1] - 1, +m[2]) / DAY);
+}
+function events(r, out) {
+  const old = (r.sent && r.sent.ev) || {}, lvOld = (r.sent && r.sent.lv) || {}, ev = {}, fresh = [];
+  for (const [n, e] of Object.entries(old)) if (e && e.d != null && e.d >= today - 1) ev[n] = e;   // 지난 사건은 지움
+  for (const x of out) {
+    const d = evDay(x.when), p = ev[x.n];
+    if (p && d != null && Math.abs(d - p.d) <= 2) {           // 같은 사건
+      if (x.l > p.l) fresh.push(x);
+      ev[x.n] = { d, l: Math.max(p.l, x.l) };
+    } else if (!p && !(r.sent && r.sent.ev) && (lvOld[x.n] ?? -1) >= x.l) {   // 예전 방식 기록: 같은 단계면 이미 보낸 것으로
+      ev[x.n] = { d, l: x.l };
+    } else { fresh.push(x); ev[x.n] = { d, l: x.l }; }
+  }
+  return { fresh, ev };
+}
+
+async function handle(k, r) {
   if (!r.welcomed && !(r.quiet && night)) {
     const ok = await push(k, r, { title: '🔔 알림 연결 완료', body: `${r.sgg} ${r.items.includes('전체') ? (r.page === 'crop' ? '전체 품목' : '전체 가축') : r.items.slice(0, 3).join(', ') + (r.items.length > 3 ? ' 등' : '')} · ${LV[r.lv]} 이상이면 알려 드려요.`, url: link(r), tag: 'ntf-on' });
-    if (ok === null) continue;
-    if (ok) { r.welcomed = true; stat.welcome++; }
+    if (ok === null) return 'gone';
+    if (ok) { r.welcomed = true; stat.welcome++; }          // 아래에서 실패해도 이 기록은 저장됨 (환영 알림 반복 방지)
   }
   const res = await risks(r);
-  if (res.err) { stat.err++; continue; }
-  const prev = (r.sent && r.sent.lv) || {}, now = Object.fromEntries(res.out.map(x => [x.n, x.l]));
-  const fresh = res.out.filter(x => (prev[x.n] ?? -1) < x.l);
+  if (res.err === 'region') {                               // 없어진 지역: 기록을 지움 (다시 켜면 새로 등록됨)
+    if (!DRY && !k.startsWith('fake:')) await kv.del(k);
+    stat.err++; return 'gone';
+  }
+  if (res.err) { stat.err++; return; }
+  const { fresh, ev } = events(r, res.out);
   // 알림 간격: once(새 위험만) · day(위험이 이어지면 매일 아침 1번) · 3h(이어지는 동안 확인할 때마다, 2시간 반 이상 간격)
   const freq = r.freq || 'once', last = (r.sent && r.sent.at) || 0;
   const again = !fresh.length && res.out.length > 0 && (
@@ -129,21 +157,29 @@ for (const [k, r] of recs) {
   const due = fresh.length ? fresh : again ? res.out : [];
   if (!res.out.length) stat.none++;
   if (due.length) {
-    if (r.quiet && night) { stat.quiet++; continue; }   // 밤에는 보내지 않고 아침에 보냄
+    if (r.quiet && night) { stat.quiet++; return; }   // 밤에는 보내지 않고 아침에 보냄
     const f = due[0], more = due.slice(1, 3).map(x => `${x.n} ${LV[x.l]} ${x.when}`).join(' · ');
     const ok = await push(k, r, {
       title: `⚠️ ${r.sgg} ${f.n}${due.length > 1 ? ` 외 ${due.length - 1}` : ''} · ${LV[f.l]}`,
       body: (again ? '계속 · ' : '') + line(f) + (more ? `\n${more}` : ''), url: link(r), tag: `risk-${r.page}`
     });
-    if (ok === null) continue;
-    if (!ok) continue;
+    if (ok === null) return 'gone';
+    if (!ok) return;
     if (again) stat.again++; else stat.alert++;
-    r.sent = { lv: now, at: Date.now() };
+    r.sent = { ev, at: Date.now() };
   } else {
     if (res.out.length) stat.same++;
-    r.sent = { lv: now, at: last || null };
+    r.sent = { ev, at: last || null };
   }
-  if (!DRY && !k.startsWith('fake:') && JSON.stringify(r) !== was) await kv.put(k, r);
+}
+
+for (const [k, r0] of recs) {
+  const was = JSON.stringify(r0), r = JSON.parse(was);
+  try {
+    if (await handle(k, r) === 'gone') continue;
+    if (!DRY && !k.startsWith('fake:') && JSON.stringify(r) !== was) await kv.put(k, r);
+  } catch (e) { stat.err++; console.log(`처리 오류: ${String(e && e.message || e).slice(0, 80)}`); }   // 한 사람 오류로 전체가 멈추지 않게
 }
 console.log(`결과: 연결 확인 ${stat.welcome} · 위험 알림 ${stat.alert} · 다시 알림 ${stat.again} · 밤이라 미룸 ${stat.quiet} · 이미 보냄 ${stat.same} · 위험 없음 ${stat.none} · 끊긴 기기 정리 ${stat.gone} · 실패 ${stat.fail} · 계산 오류 ${stat.err}`);
+if (stat.err || stat.fail) console.log(`::warning::알림 계산 오류 ${stat.err}건 · 보내기 실패 ${stat.fail}건 (다른 사람 알림은 정상 처리)`);
 await browser.close(); server.close();

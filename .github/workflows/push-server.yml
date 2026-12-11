@@ -4,7 +4,7 @@ name: 알림 서버 배포
 # 필요한 비밀값: CLOUDFLARE_API_TOKEN (CLOUDFLARE_ACCOUNT_ID 는 없어도 됨)
 on:
   push:
-    branches: [main, "sample/push-server"]
+    branches: [main]   # 실제 알림 서버는 main 에서만 배포 (샘플 브랜치에서는 배포하지 않음)
     paths: ["push/**", ".github/workflows/push-server.yml"]
   workflow_dispatch:
 
@@ -40,7 +40,9 @@ jobs:
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: node setup.mjs prepare
       - name: 알림 서버 배포
-        run: npx wrangler deploy
+        run: |
+          # 요청 제한 기능을 못 쓰는 계정이면 그 기능만 빼고 다시 배포
+          npx wrangler deploy || { echo "::warning::요청 제한 없이 다시 배포해요"; node setup.mjs prepare --no-limit && npx wrangler deploy; }
       - name: 알림 서버 응답 확인
         env:
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}

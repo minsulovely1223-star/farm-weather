@@ -20,7 +20,9 @@ if (mode === 'prepare') {
   }
   writeFileSync(here + 'wrangler.toml', [
     `name = "${WORKER}"`, 'main = "worker.js"', 'compatibility_date = "2025-06-01"', 'workers_dev = true', 'preview_urls = false',
-    `account_id = "${a}"`, '', '[[kv_namespaces]]', 'binding = "SUBS"', `id = "${ns}"`, ''
+    `account_id = "${a}"`, '', '[[kv_namespaces]]', 'binding = "SUBS"', `id = "${ns}"`, '',
+    // 너무 잦은 요청 막기 (같은 곳에서 1분에 20번). 이 기능이 안 되는 계정이면 --no-limit 으로 빼고 배포
+    ...(process.argv.includes('--no-limit') ? [] : ['[[ratelimits]]', 'name = "LIMIT"', 'namespace_id = "1001"', 'simple = { limit = 20, period = 60 }', ''])
   ].join('\n'));
   console.log(`준비 완료: https://${WORKER}.${sd}.workers.dev`);
 } else if (mode === 'site') {

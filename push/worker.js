@@ -8,6 +8,12 @@ const ORIGINS = ['https://minsulovely1223-star.github.io'];
 const PUSH_HOSTS = [/^fcm\.googleapis\.com$/, /^android\.googleapis\.com$/, /^updates\.push\.services\.mozilla\.com$/,
   /^web\.push\.apple\.com$/, /\.push\.apple\.com$/, /\.notify\.windows\.com$/];
 const PAGES = ['live', 'crop'];
+// 사이트와 같은 시도·시군 목록 (site/regions.js) 으로 지역 이름을 검사
+import RG from '../site/regions.js';
+const REG = Object.fromEntries(Object.entries(RG.REGIONS).map(([k, v]) => [k, new Set(v.map(x => x[0]))]));
+const okRegion = (sido, sgg) => typeof sido === 'string' && typeof sgg === 'string' && !!REG[sido] && REG[sido].has(sgg);
+// 품목 이름: 한글·영문·숫자·가운뎃점·괄호만, 30자까지
+const okItem = x => typeof x === 'string' && x.length <= 30 && /^[가-힣A-Za-z0-9·()\s,]+$/.test(x);
 
 export const okEndpoint = e => {
   if (typeof e !== 'string' || e.length > 1000) return false;
@@ -42,8 +48,15 @@ export default {
     if (req.method !== 'POST') return J({ error: 'method' }, 405);
     if (!ORIGINS.includes(origin)) return J({ error: 'origin' }, 403);
     if (+(req.headers.get('Content-Length') || 0) > 8000) return J({ error: 'size' }, 413);
-    let b;
-    try { b = JSON.parse(await req.text()); } catch { return J({ error: 'json' }, 400); }
+    // 너무 잦은 요청 막기 (같은 곳에서 1분에 20번 넘으면 잠시 거절)
+    if (env.LIMIT) {
+      const ip = req.headers.get('CF-Connecting-IP') || 'x';
+      try { const { success } = await env.LIMIT.limit({ key: ip }); if (!success) return J({ error: 'busy' }, 429); } catch {}
+    }
+    let b, t;
+    try { t = await req.text(); } catch { return J({ error: 'read' }, 400); }
+    if (t.length > 8000) return J({ error: 'size' }, 413);              // 길이 표시 없이 보낸 큰 요청도 막음
+    try { b = JSON.parse(t); } catch { return J({ error: 'json' }, 400); }
     const sub = b && b.sub, page = b && b.page;
     const all = url.pathname === '/unsub' && page === 'all'; // 이 기기의 가축·농작물 알림 모두 끄기
     if (!sub || !okEndpoint(sub.endpoint) || !(all || PAGES.includes(page))) return J({ error: 'sub' }, 400);
@@ -54,8 +67,9 @@ export default {
     if (url.pathname !== '/sub') return J({ error: 'path' }, 404);
 
     const k = sub.keys || {};
-    const items = Array.isArray(b.items) ? b.items.filter(x => str(x, 40)).slice(0, 80) : [];
-    if (!str(k.p256dh, 200) || !str(k.auth, 100) || !str(b.sido, 30) || !str(b.sgg, 30) || !items.length || ![1, 2, 3].includes(b.lv))
+    if (!Array.isArray(b.items) || b.items.length > 80 || !b.items.every(okItem)) return J({ error: 'data' }, 400);
+    const items = b.items;
+    if (!str(k.p256dh, 200) || !str(k.auth, 100) || !okRegion(b.sido, b.sgg) || !items.length || ![1, 2, 3].includes(b.lv))
       return J({ error: 'data' }, 400);
     const old = await env.SUBS.get(key, { type: 'json' });
     const same = old && old.sido === b.sido && old.sgg === b.sgg && old.lv === b.lv && old.items.join('|') === items.join('|');
@@ -66,6 +80,9 @@ export default {
       created: (old && old.created) || Date.now(), updated: Date.now(),
       welcomed: !!(old && old.welcomed), sent: same ? (old.sent || null) : null
     };
+    // 바뀐 것이 없으면 저장하지 않음 (하루 1번 다시 등록할 때 저장 횟수 아끼기)
+    if (old && same && old.quiet === rec.quiet && (old.freq || 'once') === rec.freq &&
+        old.sub && old.sub.keys && old.sub.keys.p256dh === k.p256dh && old.sub.keys.auth === k.auth) return J({ ok: true, same: true });
     await env.SUBS.put(key, JSON.stringify(rec));
     return J({ ok: true });
   }
