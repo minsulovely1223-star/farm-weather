@@ -3,6 +3,7 @@
   python build_data.py          → site/data/ 에 지역별 예보 JSON 생성 (DATA_GO_KR_KEY 필요)
   python build_data.py --mock   → 키 없이 예시 데이터로 생성 (시험용)
 """
+import hashlib
 import json
 import math
 import os
@@ -71,8 +72,9 @@ def build_one(sido, sgg, lat, lon):
     return out
 
 
-OBS_PREV = "https://minsulovely1223-star.github.io/farm-weather/data/obs/{}.json"
+OBS_PREV = "https://minsulovely1223-star.github.io/farm-weather/data/obs"
 OBS_RECENT = 45  # 최근 며칠은 매번 다시 받음 (기상청이 나중에 값을 고치는 경우 대비)
+OBS_V = 2  # 관측 파일 형식 번호. 2: 관측소별 폴더에 연도별 파일 + meta.json, 눈은 신적설(ddMefs). 번호가 다르면 지난 파일을 쓰지 않고 새로 받음.
 
 
 def _ymd(d):
@@ -84,19 +86,32 @@ def _date(s):
     return date(int(s[:4]), int(s[4:6]), int(s[6:8]))
 
 
-def obs_prev(sid):
-    """지난번 배포한 관측 파일 (있으면 이어 붙여서 API 호출을 줄임). 시험할 때는 OBS_PREV_URL 로 바꿀 수 있음."""
-    url = os.environ.get("OBS_PREV_URL") or ("" if app.MOCK else OBS_PREV)
-    if not url:
+def _get_json(url):
+    with urllib.request.urlopen(url, timeout=20) as r:
+        return json.loads(r.read().decode("utf-8"))
+
+
+def obs_prev(sid, a, b):
+    """지난번 배포한 관측 파일 중 a~b 해의 자료 (있으면 이어 붙여서 API 호출을 줄임).
+    형식이 다르거나 하나라도 못 읽으면 None → 처음부터 새로 받음. 시험할 때는 OBS_PREV_URL 로 바꿀 수 있음."""
+    base = os.environ.get("OBS_PREV_URL") or ("" if app.MOCK else OBS_PREV)
+    if not base:
         return None
     try:
-        with urllib.request.urlopen(url.format(sid), timeout=20) as r:
-            j = json.loads(r.read().decode("utf-8"))
-        days = [d for d in j.get("days") or [] if isinstance(d, dict) and re.fullmatch(r"\d{8}", str(d.get("date", "")))]
-        cov = j.get("cov")
-        if not (isinstance(cov, list) and len(cov) == 2 and all(re.fullmatch(r"\d{8}", str(x)) for x in cov)):
-            cov = [days[0]["date"], days[-1]["date"]] if days else None
-        return {"days": days, "cov": cov} if days and cov else None
+        m = _get_json(f"{base}/{sid}/meta.json")
+        cov, years = m.get("cov"), m.get("years")
+        if m.get("v") != OBS_V or not (isinstance(cov, list) and len(cov) == 2 and all(re.fullmatch(r"\d{8}", str(x)) for x in cov)):
+            return None
+        if not (isinstance(years, list) and all(isinstance(y, int) for y in years)):
+            return None
+        days = []
+        for y in years:
+            if a.year <= y <= b.year:
+                j = _get_json(f"{base}/{sid}/{y}.json")
+                if j.get("v") != OBS_V:
+                    return None
+                days += [d for d in j.get("days") or [] if isinstance(d, dict) and re.fullmatch(rf"{y}\d{{4}}", str(d.get("date", "")))]
+        return {"days": days, "cov": cov} if days else None
     except Exception:
         return None
 
@@ -131,14 +146,26 @@ def build_obs(regions):
     calls = [0]
 
     def write(sid, st, days, cov):
+        """관측소 폴더에 연도별 파일과 meta.json (화면은 필요한 해만 받음). h: 파일 내용 표시값 → 바뀐 해만 새로 받게."""
         days = sorted((d for d in days.values() if start <= _date(d["date"]) <= end), key=lambda d: d["date"])
-        with open(os.path.join(out, f"{sid}.json"), "w", encoding="utf-8") as f:
-            json.dump({"station": st, "cov": cov, "days": days}, f, ensure_ascii=False, separators=(",", ":"))
+        dd = os.path.join(out, str(sid))
+        os.makedirs(dd, exist_ok=True)
+        by = {}
+        for d in days:
+            by.setdefault(int(d["date"][:4]), []).append(d)
+        h = {}
+        for y, lst in by.items():
+            txt = json.dumps({"v": OBS_V, "days": lst}, ensure_ascii=False, separators=(",", ":"))
+            with open(os.path.join(dd, f"{y}.json"), "w", encoding="utf-8") as f:
+                f.write(txt)
+            h[str(y)] = hashlib.sha1(txt.encode("utf-8")).hexdigest()[:8]
+        with open(os.path.join(dd, "meta.json"), "w", encoding="utf-8") as f:
+            json.dump({"v": OBS_V, "station": st, "cov": cov, "years": sorted(by), "h": h}, f, ensure_ascii=False, separators=(",", ":"))
         return len(days)
 
     def one(sid):
         lat, lon = pos[sid]
-        pv = obs_prev(sid)
+        pv = obs_prev(sid, start, recent - timedelta(days=1))
         days, have = {}, []  # have: 자료를 확실히 가진 기간들 [(시작, 끝)]
         if pv:
             c0, c1 = max(start, _date(pv["cov"][0])), min(recent - timedelta(days=1), _date(pv["cov"][1]))
@@ -190,8 +217,11 @@ def build_obs(regions):
                 fail.append(f"{sid}: {str(e)[:100]}")
     with open(os.path.join(OUT, "obs-map.json"), "w", encoding="utf-8") as f:
         json.dump(mp, f, ensure_ascii=False, separators=(",", ":"))
-    size = sum(os.path.getsize(os.path.join(out, x)) for x in os.listdir(out))
+    size = sum(os.path.getsize(os.path.join(r, x)) for r, _, fs in os.walk(out) for x in fs)
     print(f"관측 자료: 관측소 {ok}곳 성공, {len(fail)}곳 실패 ({start}~{end}) · 기상청 호출 {calls[0]}번 · 파일 {size // 1024}KB")
+    st = app.OBS_STAT
+    if st["rows"] and st["snowkey"] < st["rows"]:
+        print(f"  주의: 새로 받은 {st['rows']}줄 중 {st['rows'] - st['snowkey']}줄에 '새로 쌓인 눈(ddMefs)' 항목이 없음 → 눈 온 날이 빠질 수 있음")
     for x in fail[:5]:
         print("  관측 실패:", x)
     return ok, len(fail)

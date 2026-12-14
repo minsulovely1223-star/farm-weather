@@ -187,9 +187,12 @@ def mock_asos(stn, start, end):
         mean = {1: -4, 2: -2, 3: 5, 4: 12, 5: 18, 6: 23, 7: 27, 8: 28, 9: 22, 10: 14, 11: 6, 12: -2}[m] + rnd.uniform(-3, 3)
         items.append({"tm": d.strftime("%Y-%m-%d"), "maxTa": round(mean + 5, 1), "minTa": round(mean - 5, 1),
                       "avgRhm": rnd.randint(50, 85), "minRhm": rnd.randint(30, 60), "sumRn": "" if rnd.random() < .6 else round(rnd.uniform(1, 40), 1),
-                      "maxWs": round(rnd.uniform(2, 10), 1), "hr1MaxRn": "", "ddMes": "", "avgTca": round(rnd.uniform(0, 10), 1)})
+                      "maxWs": round(rnd.uniform(2, 10), 1), "hr1MaxRn": "", "ddMefs": "", "avgTca": round(rnd.uniform(0, 10), 1)})
         d += timedelta(days=1)
     return items
+
+
+OBS_STAT = {"rows": 0, "snowkey": 0}  # 빌드 기록용: 받은 줄 수, 그중 신적설(ddMefs) 항목이 있던 줄 수
 
 
 def fetch_obs(lat, lon, start, end, rows=60):
@@ -203,10 +206,13 @@ def fetch_obs(lat, lon, start, end, rows=60):
                           "startDt": start.strftime("%Y%m%d"), "endDt": end.strftime("%Y%m%d")})
     days = []
     for it in items:
+        OBS_STAT["rows"] += 1
+        OBS_STAT["snowkey"] += "ddMefs" in it
         tx, tn = f(it.get("maxTa"), None), f(it.get("minTa"), None)
         if tx is None or tn is None:
             continue
-        rain, snow, tca = f(it.get("sumRn")), f(it.get("ddMes")), f(it.get("avgTca"))
+        # 눈: 그날 새로 쌓인 눈(일 최심신적설 ddMefs). 쌓여 있던 눈 깊이(ddMes)는 녹기 전까지 며칠씩 남아 '눈 온 날'이 부풀려짐.
+        rain, snow, tca = f(it.get("sumRn")), f(it.get("ddMefs")), f(it.get("avgTca"))
         days.append({"date": it["tm"].replace("-", ""), "src": "obs", "tx": tx, "tn": tn,
                      "thiMax": thi_obs(tx, f(it.get("minRhm"), f(it.get("avgRhm"), 60))),
                      "rh": round(f(it.get("avgRhm"), 60)), "wind": f(it.get("maxWs")), "rain": rain,
