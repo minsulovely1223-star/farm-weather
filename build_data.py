@@ -9,6 +9,7 @@ import os
 import re
 import sys
 import time
+import urllib.request
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime
 
@@ -70,12 +71,55 @@ def build_one(sido, sgg, lat, lon):
     return out
 
 
-def build_obs(regions):
-    """피해일 조회용: 시군구별 가장 가까운 ASOS 관측소의 최근 1년 일자료."""
+OBS_PREV = "https://minsulovely1223-star.github.io/farm-weather/data/obs/{}.json"
+OBS_RECENT = 45  # 최근 며칠은 매번 다시 받음 (기상청이 나중에 값을 고치는 경우 대비)
+
+
+def _ymd(d):
+    return d.strftime("%Y%m%d")
+
+
+def _date(s):
+    from datetime import date
+    return date(int(s[:4]), int(s[4:6]), int(s[6:8]))
+
+
+def obs_prev(sid):
+    """지난번 배포한 관측 파일 (있으면 이어 붙여서 API 호출을 줄임). 시험할 때는 OBS_PREV_URL 로 바꿀 수 있음."""
+    url = os.environ.get("OBS_PREV_URL") or ("" if app.MOCK else OBS_PREV)
+    if not url:
+        return None
+    try:
+        with urllib.request.urlopen(url.format(sid), timeout=20) as r:
+            j = json.loads(r.read().decode("utf-8"))
+        days = [d for d in j.get("days") or [] if isinstance(d, dict) and re.fullmatch(r"\d{8}", str(d.get("date", "")))]
+        cov = j.get("cov")
+        if not (isinstance(cov, list) and len(cov) == 2 and all(re.fullmatch(r"\d{8}", str(x)) for x in cov)):
+            cov = [days[0]["date"], days[-1]["date"]] if days else None
+        return {"days": days, "cov": cov} if days and cov else None
+    except Exception:
+        return None
+
+
+def obs_chunks(a, b):
+    """API 한 번에 1년(366일) 이하로 나눔."""
     from datetime import timedelta
+    out = []
+    while a <= b:
+        z = min(b, a + timedelta(days=365))
+        out.append((a, z))
+        a = z + timedelta(days=1)
+    return out
+
+
+def build_obs(regions):
+    """피해일 조회·5년 기록용: 시군구별 가장 가까운 ASOS 관측소의 일자료 (5년 전 1월 1일 ~ 어제).
+    지난번 파일에 이어 붙이고, 최근 45일과 빠진 기간만 새로 받음."""
+    from datetime import date, timedelta
     from stations import STATIONS, nearest
     today = datetime.now(app.KST).date()
-    start, end = today - timedelta(days=366), today - timedelta(days=1)
+    start, end = date(today.year - 5, 1, 1), today - timedelta(days=1)
+    recent = max(start, end - timedelta(days=OBS_RECENT - 1))
     mp, need = {}, {}
     for sido, sgg, lat, lon in regions:
         st = nearest(lat, lon)
@@ -84,13 +128,56 @@ def build_obs(regions):
     pos = {s[0]: (s[2], s[3]) for s in STATIONS}
     out = os.path.join(OUT, "obs")
     os.makedirs(out, exist_ok=True)
+    calls = [0]
+
+    def write(sid, st, days, cov):
+        days = sorted((d for d in days.values() if start <= _date(d["date"]) <= end), key=lambda d: d["date"])
+        with open(os.path.join(out, f"{sid}.json"), "w", encoding="utf-8") as f:
+            json.dump({"station": st, "cov": cov, "days": days}, f, ensure_ascii=False, separators=(",", ":"))
+        return len(days)
 
     def one(sid):
         lat, lon = pos[sid]
-        days, st = retry(app.fetch_obs, lat, lon, start, end, 400)
-        with open(os.path.join(out, f"{sid}.json"), "w", encoding="utf-8") as f:
-            json.dump({"station": st, "days": days}, f, ensure_ascii=False, separators=(",", ":"))
-        return len(days)
+        pv = obs_prev(sid)
+        days, have = {}, []  # have: 자료를 확실히 가진 기간들 [(시작, 끝)]
+        if pv:
+            c0, c1 = max(start, _date(pv["cov"][0])), min(recent - timedelta(days=1), _date(pv["cov"][1]))
+            if c0 <= c1:
+                have.append((c0, c1))
+                for d in pv["days"]:
+                    if c0 <= _date(d["date"]) <= c1:
+                        days[d["date"]] = d
+        old = (have[0][0] if have else recent) - timedelta(days=1)
+        todo = [(recent, end)]  # 최근 45일 먼저
+        if have and have[0][1] + timedelta(days=1) < recent:
+            todo += list(reversed(obs_chunks(have[0][1] + timedelta(days=1), recent - timedelta(days=1))))
+        todo += list(reversed(obs_chunks(start, old))) if old >= start else []
+        st, err = dict(need[sid]), None
+        for i, (a, b) in enumerate(todo):
+            try:
+                got, st2 = retry(app.fetch_obs, lat, lon, a, b, 400)
+                calls[0] += 1
+            except Exception as e:
+                if i == 0:  # 최근 자료를 못 받으면 지난 파일이라도 그대로 둠 (실패로 셈)
+                    if pv:
+                        write(sid, st, {d["date"]: d for d in pv["days"]}, pv["cov"])
+                    raise
+                err = e
+                break
+            st = st2
+            for d in got:
+                days[d["date"]] = d
+            have.append((a, b))
+        # 어제부터 거꾸로 이어진 기간만 '확실한 기간'으로 기록 → 다음번에 빠진 앞부분만 받음
+        have.sort()
+        c0, c1 = end, end
+        for a, b in reversed(have):
+            if b + timedelta(days=1) >= c0:
+                c0 = min(c0, a)
+        n = write(sid, st, days, [_ymd(c0), _ymd(c1)])
+        if err:
+            raise RuntimeError(f"일부 기간만 받음 ({_ymd(c0)}~, {n}일): {str(err)[:60]}")
+        return n
 
     ok, fail = 0, []
     with ThreadPoolExecutor(max_workers=4) as ex:
@@ -100,10 +187,11 @@ def build_obs(regions):
                 fu.result()
                 ok += 1
             except Exception as e:
-                fail.append(f"{sid}: {str(e)[:80]}")
+                fail.append(f"{sid}: {str(e)[:100]}")
     with open(os.path.join(OUT, "obs-map.json"), "w", encoding="utf-8") as f:
         json.dump(mp, f, ensure_ascii=False, separators=(",", ":"))
-    print(f"관측 자료: 관측소 {ok}곳 성공, {len(fail)}곳 실패 ({start}~{end})")
+    size = sum(os.path.getsize(os.path.join(out, x)) for x in os.listdir(out))
+    print(f"관측 자료: 관측소 {ok}곳 성공, {len(fail)}곳 실패 ({start}~{end}) · 기상청 호출 {calls[0]}번 · 파일 {size // 1024}KB")
     for x in fail[:5]:
         print("  관측 실패:", x)
     return ok, len(fail)

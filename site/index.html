@@ -432,6 +432,32 @@ body.first section[class*="v-"],body.first .tabs,body.first #wrn,body.first #goR
 @media (max-width:380px){.tabs button{font-size:13.5px;letter-spacing:-.4px}}
 #ntfSetSum{display:block;flex-basis:100%;font-weight:400;font-size:13px}
 .jsmore td{text-align:center}
+/* 최근 5년 기록 */
+:root{--q1:light-dark(#e8effb,#22293a);--q2:light-dark(#c7d9f6,#2a3d61);--q3:light-dark(#9dbcee,#33568f);--q4:light-dark(#3f72c6,#7ea6e6);--q5:light-dark(#24518f,#b5cdf3);--qhi:light-dark(#fff,#1a1413);--p5bar:light-dark(#3f72c6,#7ea6e6)}
+.claimBtns{display:flex;flex-wrap:wrap;gap:8px}.claimBtns .btn2{margin:0}
+.prh{margin:18px 0 4px}.prank li{margin:4px 0;line-height:1.45}
+.p5{margin-top:40px;padding-top:28px;border-top:1px solid var(--hair)}
+.p5 h3{margin:28px 0 6px}
+.p5t{border-collapse:separate;border-spacing:2px;font-size:14px;background:var(--canvas);border-radius:12px;padding:6px;margin-top:6px}
+.p5t th,.p5t td{padding:6px 5px;text-align:center;border-radius:6px;white-space:nowrap;font-variant-numeric:tabular-nums}
+.p5t thead th{font-size:12px;font-weight:600;color:var(--body)}
+.p5t tbody th{text-align:left;font-weight:600}
+.p5t small{display:block;font-size:11px;font-weight:400;color:var(--body)}
+.p5t td[class^=q] small{color:inherit;opacity:.85}.p5t .q1{background:var(--q1)}.p5t .q2{background:var(--q2)}.p5t .q3{background:var(--q3)}.p5t .q4{background:var(--q4);color:var(--qhi)}.p5t .q5{background:var(--q5);color:var(--qhi)}
+.p5n{font:inherit;font-weight:600;color:var(--ink);background:none;border:0;border-radius:999px;padding:4px 8px;margin:-4px -2px;cursor:pointer;text-decoration:underline;text-underline-offset:3px;text-decoration-thickness:1px}
+.p5n[aria-pressed=true]{background:var(--ink);color:var(--canvas);text-decoration:none}
+.p5n:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+.p5cur{font-style:normal;font-size:8px;margin-left:2px;vertical-align:2px}
+.p5i td{padding:6px 3px;min-width:40px}.p5i tbody th{white-space:normal;word-break:keep-all;max-width:4.6em;line-height:1.3}
+@media(max-width:370px){.p5t{font-size:12px;padding:4px}.p5t th,.p5t td{padding:5px 2px}.p5m th,.p5m td{min-width:19px}.p5i td{min-width:36px}.p5y td{min-width:30px}}@media(max-width:420px){.p5i{font-size:13px}.p5i td small{font-size:10px}}
+.p5m th,.p5m td{padding:5px 0;min-width:21px;font-size:13px}.p5m tbody th{padding:5px 8px 5px 4px}
+.p5y td{vertical-align:bottom;min-width:34px;padding:6px 2px}.p5y thead th{padding:6px 2px}.p5y td b{display:block;font-size:14px}
+.p5y td.nd{font-size:11px;color:var(--body);white-space:normal;vertical-align:middle}
+.yb{display:flex;align-items:flex-end;justify-content:center;height:22px;margin-top:3px;border-bottom:1px solid var(--hair)}
+.yb i{display:block;width:14px;background:var(--p5bar);border-radius:4px 4px 0 0}
+.p5y td.now .yb i{background:repeating-linear-gradient(135deg,var(--p5bar) 0 3px,transparent 3px 6px);box-shadow:inset 0 0 0 1px var(--p5bar)}
+.p5sum{margin:12px 0 0;background:var(--canvas);border-radius:12px;padding:12px 14px;line-height:1.5}.p5sum small{color:var(--body)}
+.p5note{margin:24px 0 0;padding-left:1.2em;color:var(--body);font-size:13px;line-height:1.6}
 </style></head><body>
 <div class="mast"><span>기상 신호등</span><nav aria-label="대시보드"><a href="index.html" aria-current="page">가축</a><a href="crop.html">농작물</a><button type="button" class="bigbtn ntfb" id="ntfbtn" aria-haspopup="dialog" aria-label="위험 알림 받기">🔔<span class="t"> 알림</span></button><button type="button" class="bigbtn" id="bigbtn" aria-pressed="false">큰 글씨</button></nav></div>
 <header class="band b-warm"><div class="wrap">
@@ -481,7 +507,7 @@ body.first section[class*="v-"],body.first .tabs,body.first #wrn,body.first #goR
 <section class="band b-white v-farm"><div class="wrap"><div class="claim">
   <h2>🧾 피해가 났다면</h2>
   <ol><li><b>사진·영상</b>을 찍어 두세요 · 날짜가 보이게, 전체와 가까이 둘 다</li><li><b>가입한 보험사(지역농협)</b>에 바로 사고 접수하세요</li><li>피해 난 날의 <b>실제 날씨</b>를 조회해 인쇄해 두세요</li></ol>
-  <button type="button" class="btn2" id="claimGo">📄 피해일 날씨 조회·인쇄</button>
+  <div class="claimBtns"><button type="button" class="btn2" id="claimGo">📄 피해일 날씨 조회·인쇄</button><button type="button" class="btn2" id="recGo">📊 우리 지역 최근 5년 기록</button></div>
 </div></div></section>
 <section class="band b-tint v-farm"><div class="wrap">
 <details>
@@ -519,6 +545,7 @@ body.first section[class*="v-"],body.first .tabs,body.first #wrn,body.first #goR
   <div id="psum"></div>
   <h3 style="margin-top:8px" id="ptblH">앞뒤 3일 관측값</h3>
   <div class="scroll"><table class="dt pt" id="ptbl"></table></div>
+  <div id="p5" class="p5 noprint"></div>
 </div></section>
 <section class="band b-white v-typh" hidden><div class="wrap">
   <h2 id="tyTitle">태풍 경로</h2>
@@ -924,20 +951,21 @@ async function loadTyph(){
 
 $('tytbl').addEventListener('click',ev=>{const t=ev.target.closest('tr[data-sgg]');if(!t)return;$('sgg').value=t.dataset.sgg;setTab('farm');window.scrollTo({top:0,behavior:'smooth'})});
 const refresh=()=>{updPick();return TAB==='area'?loadArea():TAB==='past'?loadPast():TAB==='typh'?loadTyph():load()};
-// ③ 피해일 조회: 가까운 관측소의 실제 관측값(최근 1년) + 그날 위험 단계
-let OBSMAP=null,pastReq=0;
+// ③ 피해일 조회: 가까운 관측소의 실제 관측값(5년 전 1월 1일부터) + 그날 위험 단계
+let OBSMAP=null,pastReq=0;const OBSF={};
+const P5MIN=()=>new Date(kstToday().getFullYear()-5,0,1);
+const obsFile=id=>OBSF[id]||(OBSF[id]=fetch(`data/obs/${id}.json?v=${STATIC.updated}`).then(x=>{if(!x.ok)throw new Error('관측 자료 없음');return x.json()}).catch(e=>{delete OBSF[id];throw e}));
 const ago=n=>{const d=kstToday();d.setDate(d.getDate()-n);return d};
 async function obsDays(sido,r,from,to){
  if(STATIC){if(!OBSMAP){const m=await fetch(`data/obs-map.json?v=${STATIC.updated}`);if(!m.ok)throw new Error('관측 자료 목록 없음');OBSMAP=await m.json()}
   const st=OBSMAP[sido+'|'+r[0]];if(!st)throw new Error('가까운 관측소 없음');
-  const res=await fetch(`data/obs/${st.id}.json?v=${STATIC.updated}`);if(!res.ok)throw new Error('관측 자료 없음');const j=await res.json();
-  return {st,days:j.days.filter(d=>d.date>=ymd(from)&&d.date<=ymd(to))}}
+  const j=await obsFile(st.id);return {st,days:j.days.filter(d=>d.date>=ymd(from)&&d.date<=ymd(to))}}
  if(live){const g=toGrid(r[1],r[2]),n=Math.round((to-from)/864e5)+1;const res=await fetch(`/api/range?nx=${g.nx}&ny=${g.ny}&lat=${r[1]}&lon=${r[2]}&start=${ymd(from)}&days=${n}&sido=${encodeURIComponent(sido)}&sgg=${encodeURIComponent(r[0])}`);const j=await res.json();if(!res.ok)throw new Error(j.error||res.status);
   return {st:j.station||{name:'?',id:'-',km:0},days:j.days.filter(d=>d.src==='obs')}}
- const n=Math.round((to-from)/864e5)+1;return {st:{name:'예시',id:'-',km:0},days:simulate(r,from,'',n,99).map((d,i)=>{const t=new Date(from);t.setDate(from.getDate()+i);return {...d,date:ymd(t)}})}}
+ return {st:{name:'예시',id:'-',km:0},days:demo5(r,'').filter(d=>d.date>=ymd(from)&&d.date<=ymd(to))}}
 async function loadPast(){
  const my=++pastReq,sido=SD(),list=REGIONS[sido],r=list.find(x=>x[0]===$('sgg').value)||list[0];
- const mn=ago(365),mx=ago(1);let pd=$('pday').value?new Date($('pday').value+'T00:00:00'):mx;const pnote='';$('pday').value=iso(pd);updPick();
+ const mn=P5MIN(),mx=ago(1);if(P5AT!==sido+'|'+r[0]){P5AT=sido+'|'+r[0];$('p5').innerHTML='';P5LAST=null}let pd=$('pday').value?new Date($('pday').value+'T00:00:00'):mx;const pnote='';$('pday').value=iso(pd);updPick();
  if(pd<mn||pd>mx){const f=d=>`${d.getFullYear()}.${d.getMonth()+1}.${d.getDate()}`;$('pastTitle').textContent='피해일 날씨 조회';$('phead').innerHTML='';$('ptbl').innerHTML='';$('ptblH').textContent='관측값';
   $('psum').innerHTML=`<div class="err">${f(pd)}: 조회할 수 없는 날짜예요 · ${f(mn)}~${f(mx)}만 돼요.${pd<mn?'<br>그 전 날씨는 기상청 「기상자료개방포털」에서 확인하세요.':''}</div>`;return}
  let pe=$('pend').value?new Date($('pend').value+'T00:00:00'):null;if(pe&&pe<=pd)pe=null;if(pe){const lim=new Date(pd);lim.setDate(pd.getDate()+30);if(pe>lim)pe=lim;if(pe>mx)pe=new Date(mx);$('pend').value=iso(pe)}
@@ -947,7 +975,7 @@ async function loadPast(){
  let got;try{got=await obsDays(sido,r,from,to)}catch(e){if(my===pastReq){$('psum').innerHTML=`<div class="err">관측소 자료를 못 불러왔어요(${esc(e.message||e)}). 다른 날짜를 골라 주세요.</div>`}return}
  if(my!==pastReq)return;
  if(!got.days.length){$('psum').innerHTML='<div class="err">이 날짜 관측 자료 없음 · 다른 날짜를 골라 주세요.</div>';return}
- let YR=null;try{YR=(await obsDays(sido,r,mn,mx)).days}catch(e){}if(my!==pastReq)return;
+ let YR=null;try{YR=(await obsDays(sido,r,live?ago(365):mn,mx)).days}catch(e){}if(my!==pastReq)return;
  const keep={D,R,sel};D=STATIC||live?prepApi(got.days):got.days;scoreAll();
  let jt=D.findIndex(d=>d.m===pd.getMonth()+1&&d.dd===pd.getDate());if(pe&&D.length){jt=0;D.forEach((_,j)=>{const mj=Math.max(...R.map(x=>x[j].total)),mb=Math.max(...R.map(x=>x[jt].total));if(mj>mb)jt=j})}const jj=jt<0?0:jt,d=D[jj];
  let mi=0;R.forEach((x,i)=>{const c=R[mi][jj];if(x[jj].total>c.total||(x[jj].total===c.total&&x[jj].raw>c.raw))mi=i});const e=R[mi][jj],l=lv(e.total);
@@ -960,17 +988,15 @@ async function loadPast(){
   ${pe?`<div class="mute small" style="margin-top:6px">기간 ${pd.getMonth()+1}/${pd.getDate()} ~ ${pe.getMonth()+1}/${pe.getDate()} 중 가장 위험한 날</div>`:''}<div class="big">${pd.getFullYear()}년 ${d.m}월 ${d.dd}일(${d.w}) ${wx(d)[1]}</div>
   <div><span class="lvl c${l}">${LV[l]}</span>&nbsp; ${l?`${HN[e.top]} · ${esc(who.join(', '))}`:'큰 기상 위험 없음'}</div>
   <div class="obsg">${vals.map(v=>`<div><b>${v[1]}</b><span>${v[0]}</span></div>`).join('')}</div></div></div>`);
- {// 기간 합계와 최근 1년 중 순위
-  const Y=(YR||[]).filter(x=>x),num=v=>v==null||v===''?null:+v,rk=(k,v,desc=true)=>v==null?99:1+Y.filter(x=>num(x[k])!=null&&(desc?num(x[k])>v:num(x[k])<v)).length,out=[];
+ {// 기간 합계와 최근 5년 같은 시기 중 순위
+  const Y=(YR||[]).filter(x=>x),Y0=Y.length?Y[0].date.slice(0,4):'',num=v=>v==null||v===''?null:+v,rk=(k,v,desc=true)=>v==null?99:1+Y.filter(x=>num(x[k])!=null&&(desc?num(x[k])>v:num(x[k])<v)).length,out=[];
   if(pe&&D.length){const sum=D.reduce((a,x)=>a+(+x.rain||0),0),txm=Math.max(...D.map(x=>x.tx??-99)),tnm=Math.min(...D.map(x=>x.tn??99)),wm=Math.max(...D.map(x=>x.wind??0)),sm=Math.max(...D.map(x=>x.snow??0)),rd=D.filter(x=>(+x.rain||0)>=1).length;
    $('psum').insertAdjacentHTML('beforeend',`<h3 style="margin-top:18px">기간 합계 (${D.length}일)</h3><div class="ptot"><div><b>${f1(Math.round(sum*10)/10)}mm</b><span>누적 강수 (비 온 날 ${rd}일)</span></div><div><b>${f1(txm)}°</b><span>가장 높은 최고기온</span></div><div><b>${f1(tnm)}°</b><span>가장 낮은 최저기온</span></div><div><b>${f1(wm)}m/s</b><span>가장 센 바람</span></div><div><b>${f1(sm)}cm</b><span>가장 많은 적설</span></div></div>`);
-   if(Y.length>D.length&&sum>=10){const n=D.length,rs=Y.map(x=>+x.rain||0);let c=0;for(let i=0;i+n<=rs.length;i++){const w=rs.slice(i,i+n).reduce((a,b)=>a+b,0);if(w>sum+0.05)c++}if(c<10)out.push(`누적 강수 ${f1(Math.round(sum*10)/10)}mm: 최근 1년 같은 길이(${n}일) 기간 중 ${c+1}번째로 많음`)}}
-  else if(jt>=0&&Y.length){const NY=Y.filter(x=>x.date&&Math.abs(new Date(+x.date.slice(0,4),+x.date.slice(4,6)-1,+x.date.slice(6,8))-pd)<=30*864e5),rn=(k,v,desc=true)=>v==null?99:1+NY.filter(x=>num(x[k])!=null&&(desc?num(x[k])>v:num(x[k])<v)).length;
-   const a=rn('rain',num(d.rain)),b=rn('tx',num(d.tx)),c=rn('tn',num(d.tn),false),w=rn('wind',num(d.wind)),sn=rn('snow',num(d.snow)),M='앞뒤 한 달 중';
-   if(num(d.rain)>=1&&a<=3)out.push(`일강수량 ${u(d.rain,'mm')}: ${M} ${a}번째로 많음`);if(b<=3)out.push(`최고기온 ${f1(d.tx)}°: ${M} ${b}번째로 높음`);
-   if(c<=3)out.push(`최저기온 ${f1(d.tn)}°: ${M} ${c}번째로 낮음`);if(num(d.wind)>=5&&w<=3)out.push(`최대풍속 ${u(d.wind,'m/s')}: ${M} ${w}번째로 셈`);if(num(d.snow)>0&&sn<=3)out.push(`적설 ${u(d.snow,'cm')}: ${M} ${sn}번째로 많음`)}
-  if(out.length)$('psum').insertAdjacentHTML('beforeend',`<ul class="prank">${out.map(x=>`<li><b>${x}</b></li>`).join('')}</ul>`);
-  else if(Y.length)$('psum').insertAdjacentHTML('beforeend',`<p class="small mute" style="margin-top:10px">${pe?'최근 1년':'앞뒤 한 달'}과 비교해 특별한 값은 없었어요.</p>`);
+   if(Y.length>D.length&&sum>=10){const n=D.length,rs=Y.map(x=>+x.rain||0);let c=0;for(let i=0;i+n<=rs.length;i++){const w=rs.slice(i,i+n).reduce((a,b)=>a+b,0);if(w>sum+0.05)c++}if(c<10)out.push(`<b>누적 강수 ${f1(Math.round(sum*10)/10)}mm</b> · ${Y0}년 이후 같은 길이(${n}일) 기간 중 ${c+1}번째로 많음`)}}
+  else if(jt>=0&&Y.length)out.push(...p5Rare(Y,d,pd,l?e.top:''));
+  const cmp=pe?'같은 길이 기간':'같은 시기(앞뒤 보름)';
+  if(out.length)$('psum').insertAdjacentHTML('beforeend',`<h3 class="prh">🔎 얼마나 드문 날씨였나</h3><ul class="prank">${out.map(x=>`<li>${x}</li>`).join('')}</ul><p class="small mute">${Y0}년 이후 ${cmp} 관측값과 비교 · 최근 5년 기준이라 평년(30년 평균)과 달라요</p>`);
+  else if(Y.length)$('psum').insertAdjacentHTML('beforeend',`<p class="small mute" style="margin-top:10px">${Y0}년 이후 ${cmp}과 비교해 특별한 값은 없었어요.</p>`);
   const now=new Date(Date.now()+(9*60+new Date().getTimezoneOffset())*60000);
   $('phead').innerHTML=`<h2>기상 관측 확인 자료 (참고용)</h2>조회 지역: ${esc(sido)} ${esc(r[0])}<br>관측소: ${esc(stTxt)}<br>조회 날짜: ${pd.getFullYear()}.${pd.getMonth()+1}.${pd.getDate()}${pe?` ~ ${pe.getFullYear()}.${pe.getMonth()+1}.${pe.getDate()}`:' (앞뒤 3일 포함)'}<br>자료 출처: 기상청 지상관측(ASOS) 일자료 (공공데이터포털)<br>출력 시각: ${now.getFullYear()}.${now.getMonth()+1}.${now.getDate()} ${String(now.getHours()).padStart(2,'0')}:${String(now.getMinutes()).padStart(2,'0')} (한국 시간)<br><small>공식 증빙이 필요하면 기상청 '기상증명(날씨확인)' 발급을 함께 받으세요.</small>`;
   $('ptblH').hidden=false;$('ptblH').textContent=pe?`기간 관측값 (${D.length}일)`:'앞뒤 3일 관측값'}
@@ -978,8 +1004,102 @@ async function loadPast(){
  $('ptbl').innerHTML=`<thead><tr><th>날짜</th><th>날씨</th><th>최고 / 최저</th><th>강수</th><th>적설</th><th>최대풍속</th><th>위험</th></tr></thead><tbody>`+D.map((x,j)=>{let k=0;R.forEach((y,i)=>{if(y[j].total>R[k][j].total)k=i});const q=R[k][j],ql=lv(q.total);
   return `<tr class="${j===jt?'tgt':''}"><td class="k">${x.m}/${x.dd} (${x.w})${j===jt?' <span class="src hm">피해일</span>':''}</td><td class="x" data-l="날씨">${wx(x)[1]}</td><td class="x num" data-l="기온">${f1(x.tx)}° / ${f1(x.tn)}°</td><td class="x" data-l="강수">${u(x.rain,'mm')}</td><td class="x${x.snow>0?'':' nil'}" data-l="적설">${u(x.snow,'cm')}</td><td class="x" data-l="풍속">${u(x.wind,'m/s')}</td><td class="lv"><span class="badge c${ql}">${LV[ql]}</span>${ql?` <span class="small hm">${HN[q.top]}·${esc(SP[k].n)}</span>`:''}</td></tr>`}).join('')+'</tbody>';
  D=keep.D;R=keep.R;sel=keep.sel;
+ if(!live&&YR)setTimeout(()=>{if(my!==pastReq)return;try{p5Show(got.st,prepApi(YR),isSim,stTxt)}catch(e){$('p5').innerHTML='';console.error(e)}},0);
  msg(STATIC?`기상청 관측(ASOS) · ${STATIC.updatedText} 갱신`:live?'기상청 관측(ASOS) (내 컴퓨터 서버)':'예시 화면 (가상 날씨)');
 }
+const P5_WHO='가축',P5_TOP=0,P5_PLACE='축사',P5_ALL=n=>`모든 가축 ${n}종 · 내 가축을 고르면 그 가축만 보여요`,P5KEY=()=>MY.join(',');
+const p5Score=days=>{const k={D,R,SP};D=days;scoreAll();const o={names:SP.map(s=>s.n),R,all:!MY.length};D=k.D;R=k.R;SP=k.SP;return o};
+// ④ 최근 5년 기록 (피해일 탭 아래): 가까운 관측소 일자료(5년 전 1월 1일~어제)로 계산 · 평년(30년 평균)과 다름
+// 예시 화면: 5년치 가상 관측값 (해마다 폭염·한파·호우·대설·태풍·서리·가뭄을 무작위로 넣음, 가정한 날씨는 5일 전쯤)
+const DEMO5={};
+function demo5(r,sc=''){const key=r.join('|')+'|'+sc;if(DEMO5[key])return DEMO5[key];
+ const a=P5MIN(),n=Math.round((ago(1)-a)/864e5)+1,out=simulate(r,a,sc,n,n-5);
+ let seed=Math.round(r[1]*997+r[2]*131)%2147483646+1;const rnd=()=>(seed=seed*16807%2147483647)/2147483647,ri=(x,y)=>x+Math.floor(rnd()*(y-x+1)),r1=x=>Math.round(x*10)/10;
+ out.forEach((d,i)=>{const t=new Date(a);t.setDate(a.getDate()+i);d.date=ymd(t);d.src='obs'});
+ const at=(y,m,dd)=>Math.round((new Date(y,m-1,dd)-a)/864e5),put=(i,f)=>{const d=out[i];if(d&&i<n-12)f(d)};
+ for(let y=a.getFullYear();y<=kstToday().getFullYear();y++){const up=(y-a.getFullYear())*.2;
+  for(const [p,m,d0,d1,L0,L1] of [[.85,7,10,28,3,12],[.6,8,1,18,2,7]])if(rnd()<p){const s=at(y,m,ri(d0,d1)),L=ri(L0,L1);for(let j=0;j<L;j++)put(s+j,d=>{d.tx=r1(33+rnd()*4+up);d.tn=r1(23.5+rnd()*3+up);d.rain=0;d.sky=1})}
+  for(const [p,m] of [[.75,1],[.45,2],[.5,12]])if(rnd()<p){const s=at(y,m,ri(2,24)),L=ri(2,5);for(let j=0;j<L;j++)put(s+j,d=>{d.tn=r1(-11-rnd()*9);d.tx=r1(d.tn+7);d.rain=0;d.sky=1})}
+  for(let k=ri(0,3);k>0;k--){const s=at(y,ri(6,9),ri(1,28));put(s,d=>{d.rain=ri(80,250);d.rainMaxH=ri(30,65);d.sky=4;d.rh=95});put(s+1,d=>{d.rain=ri(20,70);d.sky=4})}
+  for(const [p,m] of [[.55,1],[.35,2],[.4,12]])if(rnd()<p)put(at(y,m,ri(1,27)),d=>{d.snow=ri(3,22);d.tn=Math.min(d.tn,-4);d.tx=Math.min(d.tx,1);d.rain=r1(d.snow*.8);d.sky=4});
+  if(rnd()<.5){const s=at(y,ri(8,9),ri(1,25));put(s,d=>{d.wind=r1(15+rnd()*10);d.rain=ri(80,240);d.rainMaxH=ri(30,55);d.sky=4})}
+  if(rnd()<.65)put(at(y,4,ri(1,25)),d=>{d.tn=r1(-.5-rnd()*3);d.rain=0;d.sky=1});
+  if(rnd()<.7)put(at(y,ri(10,11),ri(10,28)),d=>{d.tn=r1(-.5-rnd()*2);d.rain=0;d.sky=1});
+  if(rnd()<.5){const s=at(y,ri(3,4),ri(1,25)),L=ri(18,35);for(let j=0;j<L;j++)put(s+j,d=>{d.rain=0;d.snow=0;d.sky=1})}}
+ out.forEach(d=>{d.tn=Math.min(d.tn,r1(d.tx-3));if(!d.rain)d.rainMaxH=0;d.ptype=d.snow?'눈':d.rain?'비':'';d.thiMax=r1(thiOf(d.tx,Math.max(30,d.rh-15)))});
+ return DEMO5[key]=out}
+// ③-2 얼마나 드문 날씨였나: 최근 5년 같은 시기(앞뒤 보름) 관측값과 비교
+const RARE={heat:'tx',cold:'tn',low:'tn',rain:'rain',snow:'snow',wind:'wind'};
+function p5Rare(Y,d,pd,top){const num=v=>v==null||v===''?null:+v,out=[];
+ const t=Date.UTC(2001,pd.getMonth(),pd.getDate()),cd=s=>{const x=Math.abs(Date.UTC(2001,+s.slice(4,6)-1,+s.slice(6,8))-t)/864e5;return Math.min(x,365-x)};
+ const pool=Y.filter(x=>x&&x.date&&cd(x.date)<=15),yrs=[...new Set(pool.map(x=>x.date.slice(0,4)))],N=yrs.length;if(N<2)return out;
+ const V=[['tn','최저기온','°',false,null,'낮음','추웠던'],['tx','최고기온','°',true,null,'높음','더웠던'],['rain','일강수량','mm',true,1,'많음','비가 많이 온'],['snow','적설','cm',true,.1,'많음','눈이 많이 온'],['wind','최대풍속','m/s',true,5,'셈','바람이 센']];
+ const k0=RARE[top]||'';V.sort((a,b)=>(b[0]===k0)-(a[0]===k0));
+ for(const [k,lab,un,desc,min,w,ww] of V){const v=num(d[k]);if(v==null||(min!=null&&v<min))continue;
+  const rank=1+pool.filter(x=>{const q=num(x[k]);return q!=null&&(desc?q>v:q<v)}).length;if(k!==k0&&rank>3)continue;
+  const hit=yrs.filter(y=>pool.some(x=>{const q=num(x[k]);return x.date.startsWith(y)&&q!=null&&(desc?q>=v:q<=v)})).length;
+  let avg='';if(k==='tx'||k==='tn'){const ms=Y.filter(x=>x&&x.date&&+x.date.slice(4,6)===pd.getMonth()+1&&num(x[k])!=null),a=ms.reduce((s,x)=>s+num(x[k]),0)/(ms.length||1),df=Math.round((v-a)*10)/10;
+   if(ms.length>=20&&Math.abs(df)>=1)avg=` · ${pd.getMonth()+1}월 평균(${f1(Math.round(a*10)/10)}°)보다 ${f1(Math.abs(df))}° ${df<0?'낮음':'높음'}`}
+  out.push(`<b>${lab} ${f1(v)}${un}</b> · 같은 시기 중 ${rank===1?'가장 '+w:rank+'번째로 '+w} · ${hit<=1?`${N}해 중 이 해뿐 <b>→ 약 ${N}년에 한 번 수준</b>`:`${N}해 중 ${hit}해에 이만큼 ${ww} 날이 있었어요`}${avg}`)}
+ return out}
+// ④ 최근 5년 기록: ① 품목별 몇 해 ② 달별 ③ 서리·눈·폭염 시기 ④ 해마다 며칠
+let P5C={k:''},P5SEL='',P5GO=false,P5AT='',P5LAST=null;
+function p5Calc(days){const cur=kstToday().getFullYear(),y0=cur-5,y1=cur-1,yrs=[];for(let y=y0;y<=cur;y++)yrs.push(y);
+ const Yr=d=>+d.date.slice(0,4),cnt={},cntM={};days.forEach(d=>{const y=Yr(d);cnt[y]=(cnt[y]||0)+1;cntM[y*100+d.m]=(cntM[y*100+d.m]||0)+1});
+ const fy=yrs.filter(y=>y<=y1&&(cnt[y]||0)>=300),fyS=new Set(fy),okM=(y,m)=>fyS.has(y)&&(cntM[y*100+m]||0)>=20;
+ const sc=p5Score(days),items=sc.names.map((n,i)=>{const hy={},hm={},cy={};
+  for(const h of HZ){hy[h.k]=new Set();cy[h.k]=false;hm[h.k]=Array.from({length:12},()=>new Set())}
+  sc.R[i].forEach((e,j)=>{const d=days[j],y=Yr(d);for(const h of HZ)if((e.s[h.k]||0)>=50){if(y===cur)cy[h.k]=true;else if(fyS.has(y)){hy[h.k].add(y);if(okM(y,d.m))hm[h.k][d.m-1].add(y)}}});
+  const yc=Object.fromEntries(HZ.map(h=>[h.k,hy[h.k].size])),dc=Object.fromEntries(HZ.map(h=>[h.k,0]));
+  sc.R[i].forEach((e,j)=>{if(fyS.has(Yr(days[j])))for(const h of HZ)if((e.s[h.k]||0)>=50)dc[h.k]++});
+  return {n,yc,cy,dc:Object.fromEntries(HZ.map(h=>{const a=fy.length?dc[h.k]/fy.length:0;return [h.k,a>=10?Math.round(a):Math.round(a*10)/10]})),mc:Object.fromEntries(HZ.map(h=>[h.k,hm[h.k].map(s=>s.size)])),sum:Object.values(yc).reduce((a,b)=>a+b,0)}});
+ // 시기: 마지막 서리(1~6월 최저 0° 이하 마지막 날), 첫 서리(7월부터), 첫눈(9월~이듬해 4월 눈 쌓인 첫날), 첫 폭염(최고 33° 이상)
+ const ev={lf:{},ff:{},fs:{},fh:{}};
+ days.forEach(d=>{const y=Yr(d);if(d.tn<=0&&d.m<=6)ev.lf[y]=d.date;if(d.tn<=0&&d.m>=7&&!ev.ff[y])ev.ff[y]=d.date;
+  if(d.snow>0&&(d.m>=9||d.m<=4)){const s=d.m>=9?y:y-1;if(!ev.fs[s])ev.fs[s]=d.date}if(d.tx>=33&&!ev.fh[y])ev.fh[y]=d.date});
+ const tm=kstToday().getMonth()+1,MD=(m,d)=>`${m}/${d}`;
+ const snowS=yrs.filter(s=>fyS.has(s)&&(s<cur-1||(s===cur-1&&tm>4))).slice(-5);
+ const tmRow=(k,n,dsc,bm,ys,now,nowTxt)=>{const off=(s,ds)=>(Date.UTC(+ds.slice(0,4),+ds.slice(4,6)-1,+ds.slice(6,8))-Date.UTC(s,bm-1,1))/864e5,
+   v=ys.map(s=>[s,ev[k][s]]),got=v.filter(x=>x[1]).map(x=>[x[0],x[1],off(x[0],x[1])]),none=v.length-got.length,dt=ds=>MD(+ds.slice(4,6),+ds.slice(6,8));
+  if(!got.length)return {n,dsc,avg:v.length?`${v.length}해 모두 없음`:'자료 없음',lo:'–',hi:'–',now:nowTxt};
+  const av=new Date(Date.UTC(2001,bm-1,1)+Math.round(got.reduce((a,x)=>a+x[2],0)/got.length)*864e5),lo=got.reduce((a,x)=>x[2]<a[2]?x:a),hi=got.reduce((a,x)=>x[2]>a[2]?x:a);
+  const sy=s=>k==='fs'?`${String(s).slice(2)}~${String(s+1).slice(2)}년`:`${s}`;
+  return {n,dsc,avg:MD(av.getUTCMonth()+1,av.getUTCDate())+(none?`<small>${none}해 없음</small>`:''),lo:dt(lo[1])+`<small>${sy(lo[0])}</small>`,hi:dt(hi[1])+`<small>${sy(hi[0])}</small>`,now:nowTxt}};
+ const nw=(k,s,yet)=>ev[k][s]?MD(+ev[k][s].slice(4,6),+ev[k][s].slice(6,8))+(yet?'<small>아직 진행 중</small>':''):yet?'아직':'없음';
+ const sNow=tm>=9?cur:cur-1;
+ const tmr=[tmRow('lf','마지막 서리','봄 · 최저 0° 이하',1,fy,cur,nw('lf',cur,tm<=6)),tmRow('ff','첫 서리','가을 · 최저 0° 이하',7,fy,cur,tm<7?'–':nw('ff',cur,!ev.ff[cur])),
+  tmRow('fs','첫눈','눈 쌓인 날',9,snowS,sNow,tm>4&&tm<9?nw('fs',sNow,false):nw('fs',sNow,!ev.fs[sNow])),tmRow('fh','첫 폭염','최고 33° 이상',1,fy,cur,nw('fh',cur,!ev.fh[cur]&&tm<=9))];
+ // 해마다 며칠
+ const ind=[['폭염일','최고 33° 이상',d=>d.tx>=33],['열대야','최저 25° 이상',d=>d.tn>=25],['한파일','최저 -12° 이하',d=>d.tn<=-12],['호우일','비 80mm 이상',d=>d.rain>=80],['대설일','눈 5cm 이상',d=>d.snow>=5],['강풍일','바람 14m/s 이상',d=>d.wind>=14],['가장 긴 마른 날','비 1mm 미만 연속',null]];
+ const yr=Object.fromEntries(yrs.map(y=>[y,ind.map(()=>0)]));let run=0,prev=null;
+ days.forEach(d=>{const y=Yr(d),a=yr[y],ts=Date.UTC(y,d.m-1,d.dd);run=(+d.rain||0)<1?(prev!=null&&ts-prev===864e5?run+1:1):0;prev=ts;if(!a)return;
+  ind.forEach((x,i)=>{if(x[2]&&x[2](d))a[i]++});const j=ind.length-1;if(run>a[j])a[j]=run});
+ return {y0,y1,cur,yrs,fy,cnt,items,all:sc.all,tm:tmr,ind,yr}}
+const P5SH={'태풍·강풍':'강풍','폭염·일소':'폭염'},p5h=n=>P5SH[n]||n;
+function p5Show(st,days,isSim,stTxt){const el=$('p5');P5LAST=[st,days,isSim,stTxt];if(!days||days.length<60){el.innerHTML='';return}
+ const key=st.id+'|'+days.length+'|'+days[days.length-1].date+'|'+P5KEY();if(P5C.k!==key)P5C={k:key,v:p5Calc(days)};
+ const V=P5C.v,{y0,y1,cur}=V,nY=V.fy.length,last=days[days.length-1],lm=+last.date.slice(4,6),ld=+last.date.slice(6,8),W=P5_WHO;
+ let its=V.items;if(V.all&&P5_TOP)its=[...its].sort((a,b)=>b.sum-a.sum).slice(0,P5_TOP);
+ if(!its.some(x=>x.n===P5SEL))P5SEL=(its.slice().sort((a,b)=>b.sum-a.sum)[0]||{}).n||'';
+ const q=v=>v?Math.max(1,Math.min(5,Math.round(v/Math.max(nY,1)*5))):0,it=its.find(x=>x.n===P5SEL);
+ const top=its.flatMap(x=>HZ.map(h=>[x.n,h.n,x.yc[h.k],x.dc[h.k]])).filter(x=>x[2]).sort((a,b)=>b[2]-a[2]||b[3]-a[3]).slice(0,3);
+ let h=`<h2>📊 최근 5년 우리 지역 날씨 기록${isSim?'<span class="areaBadge">예시 날씨</span>':''}</h2>
+ <p class="mute">${esc(stTxt)} · ${y0}~${y1}년 ${nY}해 + 올해(${lm}/${ld}까지) · <b>최근 5년 기준</b>이라 평년(30년 평균)과 달라요</p>`;
+ if(!nY)h+=`<p class="err">아직 5년치 관측 자료가 다 모이지 않았어요 · 다음 갱신 때 다시 보세요.</p>`;
+ h+=`<h3>① 내 ${W}은 몇 해나 위험했나</h3><p class="small mute">${V.all?P5_ALL(its.length):`내 ${W} 기준`} · 위험 단계 <b>경계 이상</b>인 날이 있었던 해 수 (${nY}해 중) · 연 ○일 = 한 해 평균 날 수 · <span aria-hidden="true">●</span> 올해도 있었음 · ${W} 이름을 누르면 ②에 달별로 나와요</p>
+ <div class="scroll"><table class="p5t p5i"><thead><tr><th scope="col">${W}</th>${HZ.map(x=>`<th scope="col" title="${x.n}">${p5h(x.n)}</th>`).join('')}</tr></thead><tbody>`+its.map(x=>`<tr><th scope="row"><button type="button" class="p5n" data-p5="${esc(x.n)}" aria-pressed="${x.n===P5SEL}">${esc(x.n)}</button></th>${HZ.map(z=>{const v=x.yc[z.k],c=x.cy[z.k];return `<td class="q${q(v)}" title="${esc(x.n)} ${z.n}: ${nY}해 중 ${v}해 · 한 해 평균 ${f1(x.dc[z.k])}일${c?' · 올해도 있었음':''}">${v?v+'해':'–'}${c?'<i class="p5cur" aria-label="올해도 있었음">●</i>':''}${v?`<small>연 ${f1(x.dc[z.k])}일</small>`:''}</td>`}).join('')}</tr>`).join('')+`</tbody></table></div>
+ <p class="p5sum">🛡️ <b>보험 가입 참고</b> · ${top.length?top.map(x=>`${esc(x[0])} <b>${x[1]} ${x[2]}해</b>`).join(', ')+` (${nY}해 중)`:`최근 ${nY}해 동안 경계 이상인 날이 없었어요`}<br><small>자주 위험했던 재해가 내 보험에 들어가는지 확인해 보세요 · 참고용이에요, 보험 가입·보상 판단을 대신하지 않아요</small></p>`;
+ const rows=it?HZ.filter(x=>it.mc[x.k].some(v=>v)):[];
+ h+=`<h3>② 어느 달에 위험했나 · ${esc(P5SEL)}</h3>`+(rows.length?`<div class="scroll"><table class="p5t p5m"><thead><tr><th scope="col">월</th>${[...Array(12)].map((_,i)=>`<th scope="col">${i+1}</th>`).join('')}</tr></thead><tbody>${rows.map(x=>`<tr><th scope="row" title="${x.n}">${p5h(x.n)}</th>${it.mc[x.k].map((v,i)=>`<td class="q${q(v)}" title="${esc(it.n)} ${i+1}월 ${x.n}: ${nY}해 중 ${v}해">${v||''}</td>`).join('')}</tr>`).join('')}</tbody></table></div><p class="small mute">숫자 = ${nY}해 중 그 달에 경계 이상인 날이 있었던 해 수 (예: 4월 저온 3 → ${nY}해 중 3해)</p>`:`<p class="small mute">${esc(P5SEL)}: 최근 ${nY}해 동안 경계 이상인 날이 없었어요.</p>`);
+ h+=`<h3>③ 서리·눈·폭염은 언제쯤</h3><div class="scroll"><table class="p5t p5w"><thead><tr><th scope="col"></th><th scope="col">평균</th><th scope="col">이른 해</th><th scope="col">늦은 해</th><th scope="col">올해</th></tr></thead><tbody>${V.tm.map(r=>`<tr><th scope="row">${r.n}<small>${r.dsc}</small></th><td>${r.avg}</td><td>${r.lo}</td><td>${r.hi}</td><td>${r.now}</td></tr>`).join('')}</tbody></table></div><p class="small mute">날짜는 월/일 · 관측소 높이 1.5m 기온이라 밭·과원 땅 가까이는 더 낮을 수 있어요 (영상 2~3°에도 서리가 내릴 수 있음)</p>`;
+ const part=V.yrs.filter(y=>y!==cur&&(V.cnt[y]||0)>0&&V.cnt[y]<330);
+ h+=`<h3>④ 해마다 며칠?</h3><div class="scroll"><table class="p5t p5y"><thead><tr><th scope="col"></th>${V.yrs.map(y=>`<th scope="col">${y}${part.includes(y)?'*':''}${y===cur?`<small>~${lm}/${ld}</small>`:''}</th>`).join('')}</tr></thead><tbody>${V.ind.map((x,i)=>{const mx=Math.max(1,...V.yrs.map(y=>V.yr[y][i]));
+  return `<tr><th scope="row">${x[0]}<small>${x[1]}</small></th>${V.yrs.map(y=>{const v=V.yr[y][i];return V.cnt[y]?`<td class="${y===cur?'now':''}" title="${y}년 ${x[0]} ${v}일${y===cur?' (올해 지금까지)':''}"><b>${v}</b><span class="yb" aria-hidden="true"><i style="height:${Math.round(v/mx*100)}%"></i></span></td>`:'<td class="nd">자료 없음</td>'}).join('')}</tr>`}).join('')}</tbody></table></div>`+(part.length?`<p class="small mute">* 관측이 빠진 날이 많은 해 (그날은 셈에서 빠져요)</p>`:'');
+ h+=`<ul class="p5note"><li><b>최근 5년 기준</b>이에요 · 평년(30년 평균)과 달라요</li><li>위험 날씨가 있었다고 실제 피해가 났다는 뜻은 아니에요</li><li>가까운 기상청 관측소(전국 약 100곳) 값이라 우리 ${P5_PLACE}과 다를 수 있어요</li><li>관측이 빠진 날은 셈에서 빠져요 (자료 없음)</li><li>보험 가입·보상은 가입한 보험사(지역농협)에 확인하세요</li></ul>`;
+ el.innerHTML=h;
+ if(P5GO){P5GO=false;el.scrollIntoView({behavior:'smooth',block:'start'})}}
+$('p5').addEventListener('click',ev=>{const b=ev.target.closest('button[data-p5]');if(!b||!P5LAST)return;P5SEL=b.dataset.p5;p5Show(...P5LAST);const f=[...$('p5').querySelectorAll('button[data-p5]')].find(x=>x.dataset.p5===P5SEL);if(f)f.focus()});
+$('recGo').addEventListener('click',()=>{P5GO=true;setTab('past')});
 // 휴대폰 알림 (샘플): 설정은 이 기기에 저장. 실제 발송은 알림 서비스 연결 후 3시간마다 예보 갱신 때 함
 let PUSH_CFG=null; // 알림 서버 주소·공개 열쇠 (push.json · 서버 준비 전에는 없음)
 const PUSH_PAGE='live';
@@ -1221,8 +1341,8 @@ drawMine();
   $('sido').addEventListener('change',()=>{saveAll();allUI();if(isAll()){if(TAB!=='area'){setTab('area');return}}else{fillSgg();saveHome()}drawMine();refresh();nudge()});
  for(const id of ['start','scen','ndays'])$(id).addEventListener('change',()=>{refresh();nudge()});
  $('sgg').addEventListener('change',()=>{saveHome();TAB==='area'?markRow():TAB==='past'?loadPast():load()});
- $('pday').min=iso(ago(365));$('pday').max=iso(ago(1));$('pday').value=iso(ago(1));{const dt=d=>`${d.getFullYear()}.${d.getMonth()+1}.${d.getDate()}`;$('pdayHint').textContent='(최근 1년)'}
- $('pday').addEventListener('change',loadPast);$('pend').min=iso(ago(365));$('pend').max=iso(ago(1));$('pend').addEventListener('change',loadPast);
+ $('pday').min=iso(P5MIN());$('pday').max=iso(ago(1));$('pday').value=iso(ago(1));$('pdayHint').textContent=`(${P5MIN().getFullYear()}년부터)`;
+ $('pday').addEventListener('change',loadPast);$('pend').min=iso(P5MIN());$('pend').max=iso(ago(1));$('pend').addEventListener('change',loadPast);
  $('pclear').addEventListener('click',()=>{$('pend').value='';loadPast()});$('pprint').addEventListener('click',()=>window.print());
  $('pick').addEventListener('submit',e=>{e.preventDefault();document.body.classList.remove('first');saveHome();const go=FIRST&&!isAll()&&TAB==='area';FIRST=false;go?setTab('farm'):refresh();if(isPhone()){setPick(false);const v=document.querySelector('.v-'+TAB);if(v)v.scrollIntoView({behavior:'smooth',block:'start'})}});
  setPick(!HOME&&!Q.get('sido'));if(FIRST&&!Q.get('sido'))document.body.classList.add('first');
