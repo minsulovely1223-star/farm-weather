@@ -223,12 +223,11 @@ def fetch_obs(lat, lon, start, end, rows=60):
 
 
 def mid_tmfc(now=None):
-    """중기예보 발표시각: 06시, 18시 (발표 후 10분 여유)."""
+    """중기예보 발표시각: 2026.11.26 부터 하루 1번 18시 발표 (공공데이터포털 '기상청_중기예보 조회서비스' 안내).
+    그 전에는 06·18시 두 번이었음. 발표 후 10분 여유를 두고, 그 전이면 전날 18시 발표분."""
     now = now or datetime.now(KST)
     if now.hour > 18 or (now.hour == 18 and now.minute >= 10):
         return now.strftime("%Y%m%d") + "1800"
-    if now.hour > 6 or (now.hour == 6 and now.minute >= 10):
-        return now.strftime("%Y%m%d") + "0600"
     return (now - timedelta(days=1)).strftime("%Y%m%d") + "1800"
 
 
@@ -252,9 +251,9 @@ def mock_mid(tmfc):
 def fetch_mid(sido, sgg, lat, lon):
     """중기예보: 발표일 기준 3~10일 뒤 최고/최저기온·날씨·강수확률. 강수량·적설·풍속은 제공되지 않음."""
     land_code, temp = mid_codes(sido, sgg, lat, lon)
-    if not MOCK:  # 최신 발표분이 아직 없으면 12시간씩 앞의 발표분을 찾음
-        for back in range(4):
-            tmfc = (datetime.strptime(mid_tmfc(), "%Y%m%d%H%M") - timedelta(hours=12 * back)).strftime("%Y%m%d%H%M")
+    if not MOCK:  # 최신 발표분(18시)이 아직 없으면 하루 앞의 18시 발표분
+        for back in range(2):
+            tmfc = (datetime.strptime(mid_tmfc(), "%Y%m%d%H%M") - timedelta(days=back)).strftime("%Y%m%d%H%M")
             key = ("mid", land_code, temp["code"], tmfc)
             if key in CACHE and time.time() - CACHE[key][0] < 3600:
                 return CACHE[key][1]
