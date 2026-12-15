@@ -9,8 +9,10 @@ import math
 import os
 import re
 import sys
+import threading
 import time
 import urllib.request
+from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime
 
@@ -18,6 +20,46 @@ import app  # 기상청 API 호출·가공 함수 재사용
 
 ROOT = os.path.dirname(os.path.abspath(__file__))
 OUT = os.path.join(ROOT, "site", "data")
+T0 = time.monotonic()
+OBS_BUDGET = 35 * 60  # 관측 자료의 예전 기간은 시작 35분까지만 받음 (남은 것은 다음 실행에 이어서) → 실행이 시간 제한에 걸리지 않게
+# 실행 점검용 숫자 (개수만. 공개 기록에 남아도 되는 것만 넣음). 환경변수 BUILD_STATUS 경로에 저장 → 워크플로 '점검' 단계가 읽음
+STATUS = {"regions": {}, "mid": {}, "obs": {}, "typhoon": None, "warn": None, "stop": None, "firstError": None, "min": {}}
+
+
+class Down(Exception):
+    """기상청이 계속 응답하지 않아 더 묻지 않고 멈춤."""
+
+
+class Breaker:
+    """연속 n번 실패하면(중간에 성공이 한 번도 없으면) '기상청 응답 없음'으로 보고 그 뒤 호출을 바로 멈춤.
+    기상청 장애 때 지역마다 다섯 번씩 다시 묻느라 몇 시간씩 붙잡히는 것을 막음."""
+
+    def __init__(self, n):
+        self.n, self.lock = n, threading.Lock()
+        self.reset()
+
+    def reset(self):
+        self.run, self.down = 0, False
+
+    def done(self, good, err=None):
+        with self.lock:
+            self.run = 0 if good else self.run + 1
+            if self.run >= self.n:
+                self.down = True
+            if err is not None and not STATUS["firstError"]:
+                STATUS["firstError"] = str(err)[:120]
+
+
+REG_BRK = Breaker(20)  # 예보: 20곳 연속 실패
+OBS_BRK = Breaker(10)  # 관측: 관측소 10곳 연속 실패
+
+
+def save_status():
+    path = os.environ.get("BUILD_STATUS")
+    STATUS["min"]["total"] = round((time.monotonic() - T0) / 60, 1)
+    if path:
+        with open(path, "w", encoding="utf-8") as f:
+            json.dump(STATUS, f, ensure_ascii=False)
 
 
 def load_regions():
@@ -41,8 +83,10 @@ def to_grid(lat, lon):
     return math.floor(ra * math.sin(th) + 43 + 0.5), math.floor(ro - ra * math.cos(th) + 136 + 0.5)
 
 
-def retry(fn, *a):
+def retry(fn, *a, brk=None):
     for i in range(5):
+        if brk and brk.down:
+            raise Down("기상청 응답 없음으로 멈춤")
         try:
             return fn(*a)
         except Exception:
@@ -54,7 +98,7 @@ def retry(fn, *a):
 def build_one(sido, sgg, lat, lon):
     nx, ny = to_grid(lat, lon)
     out = {"sido": sido, "sgg": sgg, "nx": nx, "ny": ny}
-    fc = retry(app.fetch_forecast, nx, ny)
+    fc = retry(app.fetch_forecast, nx, ny, brk=REG_BRK)
     days = [dict(d, src="fcst") for d in fc["days"]]
     out["base"] = fc["base"]
     have = {d["date"] for d in days}
@@ -69,6 +113,21 @@ def build_one(sido, sgg, lat, lon):
     os.makedirs(path, exist_ok=True)
     with open(os.path.join(path, f"{sgg}.json"), "w", encoding="utf-8") as f:
         json.dump(out, f, ensure_ascii=False, separators=(",", ":"))
+    return out
+
+
+def build_region(*r):
+    """한 지역 예보 + 연속 실패 세기 (기상청 장애 감지)."""
+    if REG_BRK.down:
+        raise Down("기상청 응답 없음으로 멈춤")
+    try:
+        out = build_one(*r)
+    except Down:
+        raise
+    except Exception as e:
+        REG_BRK.done(False, e)
+        raise
+    REG_BRK.done(True)
     return out
 
 
@@ -143,7 +202,8 @@ def build_obs(regions):
     pos = {s[0]: (s[2], s[3]) for s in STATIONS}
     out = os.path.join(OUT, "obs")
     os.makedirs(out, exist_ok=True)
-    calls = [0]
+    calls, late = [0], [0]
+    OBS_BRK.reset()
 
     def write(sid, st, days, cov):
         """관측소 폴더에 연도별 파일과 meta.json (화면은 필요한 해만 받음). h: 파일 내용 표시값 → 바뀐 해만 새로 받게."""
@@ -180,12 +240,23 @@ def build_obs(regions):
             todo += list(reversed(obs_chunks(have[0][1] + timedelta(days=1), recent - timedelta(days=1))))
         todo += list(reversed(obs_chunks(start, old))) if old >= start else []
         st, err = dict(need[sid]), None
+        if OBS_BRK.down:  # 관측 서비스 장애: 묻지 않고 지난 파일 그대로 (실패로 셈)
+            if pv:
+                write(sid, st, {d["date"]: d for d in pv["days"]}, pv["cov"])
+            raise Down("기상청 관측 응답 없음 · 지난 자료 유지")
         for i, (a, b) in enumerate(todo):
+            if i and time.monotonic() - T0 > OBS_BUDGET:  # 시간이 모자라면 예전 기간은 다음 실행에 이어서
+                late[0] += 1
+                break
             try:
-                got, st2 = retry(app.fetch_obs, lat, lon, a, b, 400)
+                got, st2 = retry(app.fetch_obs, lat, lon, a, b, 400, brk=OBS_BRK)
                 calls[0] += 1
+                if i == 0:
+                    OBS_BRK.done(True)
             except Exception as e:
                 if i == 0:  # 최근 자료를 못 받으면 지난 파일이라도 그대로 둠 (실패로 셈)
+                    if not isinstance(e, Down):
+                        OBS_BRK.done(False, e)
                     if pv:
                         write(sid, st, {d["date"]: d for d in pv["days"]}, pv["cov"])
                     raise
@@ -219,11 +290,18 @@ def build_obs(regions):
         json.dump(mp, f, ensure_ascii=False, separators=(",", ":"))
     size = sum(os.path.getsize(os.path.join(r, x)) for r, _, fs in os.walk(out) for x in fs)
     print(f"관측 자료: 관측소 {ok}곳 성공, {len(fail)}곳 실패 ({start}~{end}) · 기상청 호출 {calls[0]}번 · 파일 {size // 1024}KB")
+    if late[0]:
+        print(f"  시간이 모자라 관측소 {late[0]}곳의 예전 기간은 다음 실행에 이어서 받음")
+    if OBS_BRK.down:
+        print("::warning::기상청 관측 자료가 계속 응답하지 않아 중간에 멈췄어요 (지난 자료 유지)")
     st = app.OBS_STAT
-    if st["rows"] and st["snowkey"] < st["rows"]:
-        print(f"  주의: 새로 받은 {st['rows']}줄 중 {st['rows'] - st['snowkey']}줄에 '새로 쌓인 눈(ddMefs)' 항목이 없음 → 눈 온 날이 빠질 수 있음")
+    snow_miss = st["rows"] - st["snowkey"] if st["rows"] else 0
+    if snow_miss:
+        print(f"  주의: 새로 받은 {st['rows']}줄 중 {snow_miss}줄에 '새로 쌓인 눈(ddMefs)' 항목이 없음 → 눈 온 날이 빠질 수 있음")
     for x in fail[:5]:
         print("  관측 실패:", x)
+    STATUS["obs"] = {"total": len(need), "ok": ok, "fail": len(fail), "calls": calls[0], "late": late[0], "down": OBS_BRK.down,
+                     "snowMissing": snow_miss, "kb": size // 1024}
     return ok, len(fail)
 
 
@@ -272,6 +350,7 @@ def build_typhoon():
     with open(os.path.join(OUT, "typhoon.json"), "w", encoding="utf-8") as f:
         json.dump(res, f, ensure_ascii=False, separators=(",", ":"))
     print(f"태풍 정보: 활동 태풍 {len(res['active'])}개" + (f", 오류: {res['error']}" if res.get("error") else "") + (f", 필드: {res.get('fieldsSeen')}" if items else ""))
+    STATUS["typhoon"] = {"active": len(res["active"]), "error": res.get("error")}
 
 
 WARN_URL = "https://apis.data.go.kr/1360000/WthrWrnInfoService/getPwnStatus"
@@ -295,56 +374,70 @@ def build_warn():
     with open(os.path.join(OUT, "warn.json"), "w", encoding="utf-8") as f:
         json.dump(res, f, ensure_ascii=False, separators=(",", ":"))
     print("기상특보: " + (f"오류 {res['error']}" if res.get("error") else f"{res.get('tmFc')} · 발효 {res['t6'].count('o ')}건 · 필드 {res.get('fieldsSeen')}"))
+    STATUS["warn"] = {"error": res.get("error")}
 
 
 def main():
     app.load_env()
     if not app.MOCK and not os.environ.get("DATA_GO_KR_KEY"):
+        STATUS["stop"] = "key"
         sys.exit("DATA_GO_KR_KEY 가 없습니다. 저장소 Settings > Secrets and variables > Actions > "
                  "Repository secrets 에 이름 DATA_GO_KR_KEY 로 인증키를 등록한 뒤 다시 실행하세요.")
     regions = [(s, g[0], g[1], g[2]) for s, lst in load_regions().items() for g in lst]
-    ok, fail = 0, []
+    REG_BRK.reset()
+    done, fail = {}, []
     with ThreadPoolExecutor(max_workers=4) as ex:
-        futs = {ex.submit(build_one, *r): r for r in regions}
+        futs = {ex.submit(build_region, *r): r for r in regions}
         for f, r in futs.items():
             try:
-                f.result()
-                ok += 1
+                done[r] = f.result()
             except Exception as e:
-                fail.append(f"{r[0]} {r[1]}: {e}")
+                fail.append((r, e))
+    if REG_BRK.down:  # 기상청 장애: 더 묻지 않고 멈춤 → 배포하지 않아 지난 화면이 그대로 보임
+        STATUS["stop"] = "forecast"
+        STATUS["regions"] = {"total": len(regions), "ok": len(done), "fail": len(regions) - len(done)}
+        print(f"::error::기상청 예보가 {REG_BRK.n}곳 연속으로 응답하지 않아 멈췄어요 (성공 {len(done)}곳). 지난 화면을 그대로 둡니다. 첫 오류: {STATUS['firstError']}")
+        sys.exit(1)
     if 0 < len(fail) <= 20:  # 일시적 실패 지역(20곳 이하)은 잠시 쉬었다가 한 번 더 (순서대로)
         time.sleep(10)
-        again, fail = [r for r in regions if any(x.startswith(f"{r[0]} {r[1]}:") for x in fail)], []
+        again, fail = [r for r, _ in fail], []
         for r in again:
             try:
-                build_one(*r)
-                ok += 1
+                done[r] = build_region(*r)
             except Exception as e:
-                fail.append(f"{r[0]} {r[1]}: {e}")
+                fail.append((r, e))
         print(f"재시도: {len(again)}개 중 {len(again) - len(fail)}개 성공")
+    ok = len(done)
+    STATUS["min"]["forecast"] = round((time.monotonic() - T0) / 60, 1)
+    mid_err = {}
+    for r, j in done.items():
+        if j.get("midError"):
+            mid_err.setdefault(j["midError"][:80], []).append(f"{r[0]} {r[1]}")
+    # 실제 발표 시각 (지역마다 같음. 드물게 섞이면 가장 많은 것)
+    fc_base = Counter(j["base"] for j in done.values() if j.get("base")).most_common(1)
+    mid_tm = Counter(j["mid"]["tmFc"] for j in done.values() if j.get("mid")).most_common(1)
+    STATUS["regions"] = {"total": len(regions), "ok": ok, "fail": len(fail)}
+    STATUS["mid"] = {"fail": sum(len(v) for v in mid_err.values())}
+    t1 = time.monotonic()
     obs_ok, obs_fail = build_obs(regions)
+    STATUS["min"]["obs"] = round((time.monotonic() - t1) / 60, 1)
     build_typhoon()
     build_warn()
     now = datetime.now(app.KST)
     meta = {"obsStations": obs_ok, "obsFailed": obs_fail, "updated": int(now.timestamp()), "updatedText": f"{now.month}월 {now.day}일 {now:%H:%M}",
-            "regions": ok, "failed": len(fail)}
+            "regions": ok, "failed": len(fail),
+            "fcBase": fc_base[0][0] if fc_base else None,   # 단기예보 발표 시각 "YYYYMMDD HH:MM"
+            "midTmFc": mid_tm[0][0] if mid_tm else None}    # 중기예보 발표 시각
     os.makedirs(OUT, exist_ok=True)
     with open(os.path.join(OUT, "meta.json"), "w", encoding="utf-8") as f:
         json.dump(meta, f, ensure_ascii=False)
-    print(f"완료: {ok}개 지역 성공, {len(fail)}개 실패")
-    for x in fail[:10]:
-        print("  실패:", x[:200])
+    print(f"완료: {ok}개 지역 성공, {len(fail)}개 실패 · 단기예보 {meta['fcBase']} 발표 · 중기예보 {meta['midTmFc']} 발표")
+    for r, e in fail[:10]:
+        print("  실패:", f"{r[0]} {r[1]}: {e}"[:200])
     if ok < len(regions) * 0.5:  # 절반 이상 실패하면 배포하지 않음(기존 화면 유지)
+        STATUS["stop"] = "half"
         sys.exit(1)
-    mid_err = {}
-    for sido in os.listdir(OUT):
-        d = os.path.join(OUT, sido)
-        if os.path.isdir(d) and sido != "obs":
-            for fn in os.listdir(d):
-                j = json.load(open(os.path.join(d, fn), encoding="utf-8"))
-                if j.get("midError"):
-                    mid_err.setdefault(j["midError"][:80], []).append(f"{sido} {fn[:-5]}")
-    print(f"중기예보 오류 지역: {sum(len(v) for v in mid_err.values())}개")
+    print(f"중기예보 오류 지역: {STATUS['mid']['fail']}개")
     for k, v in mid_err.items():
         print(f"  {k} → {len(v)}개 (예: {', '.join(v[:3])})")
     try:  # 표본 지역 요약 (실행 기록에서 확인용)
@@ -357,4 +450,7 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    try:
+        main()
+    finally:
+        save_status()

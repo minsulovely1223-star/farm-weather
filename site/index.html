@@ -99,6 +99,7 @@ details[open]{padding-bottom:24px}
 .chips{display:flex;flex-wrap:wrap;gap:4px;margin-top:4px;min-height:22px}
 .chip{font-size:12px;padding:2px 9px;border-radius:9999px;font-weight:600}
 .foot{max-width:none;margin:0;background:var(--deep);color:#c5c0b1;font-size:14px;padding-block:48px}
+#msg{margin:0}.about{margin-top:18px;padding-top:14px;border-top:1px solid var(--hair);font-size:13px;line-height:1.65}.about p{margin:0}.about ul{margin:6px 0 0;padding-left:18px}.about li{margin:2px 0}.about a{color:inherit;text-decoration:underline}
 .stage{font-size:12px;color:var(--body);display:block;font-weight:400}
 @media(max-width:600px){.band{padding-block:40px}.b-deep{padding-block:0}form.pick{padding:16px}.board{grid-template-columns:58px repeat(var(--n),minmax(0,1fr));gap:2px}.cell{min-height:42px;border-radius:6px}.cell .f{display:none}.cell .v{font-size:15px}.board .h{font-size:10px}.board .rl{font-size:12px}td,th{padding:10px 8px;font-size:14px}.pick label{flex:1 1 100%}.pick select,.pick input{min-width:0;width:100%;max-width:100%;font-size:16px;padding:10px 12px}.pick input[type=date]{display:block;-webkit-appearance:none;appearance:none;text-align:left}.btn{flex:1 1 100%}.lead{font-size:17px}details{padding:4px 16px}.mast nav a{padding:8px 12px}}
 .tabs{display:inline-flex;gap:4px;background:var(--soft);border-radius:12px;padding:4px;margin-top:28px}
@@ -605,7 +606,19 @@ body.first section[class*="v-"],body.first .tabs,body.first #wrn,body.first #goR
   <p class="small mute" id="ntfPriv" style="margin:0" hidden>알림 서버에는 기기 알림 주소와 고른 지역·가축·단계만 저장돼요. 알림을 끄면 지워져요.</p>
   <div class="ntftoast" id="ntfToast" aria-hidden="true"></div>
 </form></dialog>
-<footer class="wrap foot band" id="msg"></footer>
+<footer class="wrap foot band">
+  <p id="msg"></p>
+  <div class="about">
+    <p><b>기상 신호등</b> · 재해보험에 든 농가를 위한 날씨 위험 참고 화면</p>
+    <ul>
+      <li>자료: 기상청 단기·중기예보, 지상관측(ASOS), 태풍정보, 기상특보 (공공데이터포털) · 3시간마다 갱신</li>
+      <li>참고용이에요. 공식 예보·특보는 <a href="https://www.weather.go.kr/" target="_blank" rel="noopener">기상청 날씨누리</a>에서 확인하세요.</li>
+      <li>보험 가입·보상은 지역 농협이나 보험사에 물어보세요.</li>
+      <li>알림을 켜면 기기 알림 주소와 고른 지역·가축·단계만 저장해요. 이름·전화번호는 받지 않아요.</li>
+      <li id="contact" hidden><!-- 운영자·문의처가 정해지면 적고 hidden 을 지우기 --></li>
+    </ul>
+  </div>
+</footer>
 
 <script src="regions.js"></script>
 <script>
@@ -836,7 +849,11 @@ function simulate(r,start,scen,n,off=0){
  return out}
 function showUpd(){const u=$('upd');if(STATIC&&STATIC.updated){const t=new Date(STATIC.updated*1000),k=new Date(t.getTime()+(9*60+t.getTimezoneOffset())*60000),old=Date.now()/1000-STATIC.updated>6*3600,p=v=>String(v).padStart(2,'0');
  const mi=Math.max(0,Math.round((Date.now()/1000-STATIC.updated)/60)),rel=mi<60?`${mi}분 전`:mi<48*60?`${Math.floor(mi/60)}시간 전`:`${Math.floor(mi/1440)}일 전`;
- u.innerHTML=`기상청 예보 ${k.getMonth()+1}.${k.getDate()} ${p(k.getHours())}:${p(k.getMinutes())} 발표분 · <b>${rel}</b>`+(old?' <b class="stale">⚠️ 예보가 늦게 들어오고 있어요 · 잠시 뒤 다시 보세요</b>':'');u.hidden=false}
+ // 실제 기상청 발표 시각(fcBase·midTmFc)과 자료를 받은 시각(updated)을 따로 보여줌
+ const iss=s=>{const m=/^\d{4}(\d\d)(\d\d) (\d\d)/.exec(s||'');return m&&{d:`${+m[1]}.${+m[2]}`,h:`${+m[3]}시`}},f=iss(STATIC.fcBase),g=iss(STATIC.midTmFc);
+ const pub=f?`기상청 ${f.d} ${f.h} 발표 예보`+(g?`(중기 ${g.d===f.d?'':g.d+' '}${g.h})`:''):'기상청 예보';
+ const nk=new Date(Date.now()+(9*60+new Date().getTimezoneOffset())*60000),same=nk.toDateString()===k.toDateString();
+ u.innerHTML=`${pub} · ${same?'':`${k.getMonth()+1}.${k.getDate()} `}${p(k.getHours())}:${p(k.getMinutes())}에 받음 · <b>${rel}</b>`+(old?' <b class="stale">⚠️ 예보가 늦게 들어오고 있어요 · 잠시 뒤 다시 보세요</b>':'');u.hidden=false}
  else if(DEPLOYED&&!live){u.innerHTML='<b class="stale">⚠️ 예보를 못 불러왔어요 · 잠시 뒤 다시 보세요</b>';u.hidden=false}
  else if(!live){u.textContent='예시 화면 · 가상 날씨';u.hidden=false}}
 function msg(t,err){const m=$('msg');m.textContent=t||'';if(err){$('sum').innerHTML='';const e=document.createElement('div');e.className='err';e.textContent=t;$('sum').append(e);$('sum').style.display='block'}else $('sum').style.display=''}

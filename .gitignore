@@ -4,3 +4,4 @@ site/data/
 push/node_modules/
 push/wrangler.toml
 push/.wrangler/
+.ops-state/

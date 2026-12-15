@@ -73,17 +73,18 @@ export default {
       return J({ error: 'data' }, 400);
     const old = await env.SUBS.get(key, { type: 'json' });
     const same = old && old.sido === b.sido && old.sgg === b.sgg && old.lv === b.lv && old.items.join('|') === items.join('|');
+    // 보낸 기록(환영 알림·보낸 위험)은 여기 말고 알림 보내기(send.mjs)가 한곳(state:send)에 모아 둠 → 기기가 많아져도 저장 횟수가 늘지 않게
     const rec = {
       sub: { endpoint: sub.endpoint, keys: { p256dh: k.p256dh, auth: k.auth } },
       page, sido: b.sido, sgg: b.sgg, items, lv: b.lv, quiet: b.quiet !== false,
       freq: ['once', 'day', '3h'].includes(b.freq) ? b.freq : 'once',
-      created: (old && old.created) || Date.now(), updated: Date.now(),
-      welcomed: !!(old && old.welcomed), sent: same ? (old.sent || null) : null
+      created: (old && old.created) || Date.now(), updated: Date.now()
     };
     // 바뀐 것이 없으면 저장하지 않음 (하루 1번 다시 등록할 때 저장 횟수 아끼기)
     if (old && same && old.quiet === rec.quiet && (old.freq || 'once') === rec.freq &&
         old.sub && old.sub.keys && old.sub.keys.p256dh === k.p256dh && old.sub.keys.auth === k.auth) return J({ ok: true, same: true });
-    await env.SUBS.put(key, JSON.stringify(rec));
+    // metadata.u: 목록만 보고도 바뀐 기기를 알 수 있게 (send.mjs 가 바뀐 것만 다시 읽음)
+    await env.SUBS.put(key, JSON.stringify(rec), { metadata: { u: rec.updated } });
     return J({ ok: true });
   }
 };
