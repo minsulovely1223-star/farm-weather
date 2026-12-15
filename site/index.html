@@ -467,6 +467,14 @@ body.first section[class*="v-"],body.first .tabs,body.first #wrn,body.first #goR
 .p5jump{display:inline-block;margin:2px 0 6px;padding:6px 0;font-weight:600;color:var(--ink);text-underline-offset:3px}
 .p5card{margin-top:16px;background:var(--canvas);border-radius:16px;padding:16px 18px}.p5card h2{margin-top:0}.p5card .btn2{margin-top:4px}
 #p5h:focus{outline:none}
+.p5c{font:inherit;color:inherit;background:none;border:0;padding:0;margin:0;width:100%;display:block;cursor:pointer;text-align:center}.p5c:focus-visible{outline:2px solid var(--focus);outline-offset:3px;border-radius:4px}
+.p5i td.p5on{box-shadow:inset 0 0 0 3px var(--ink)}
+.p5m .stgr th{font-size:12px;font-weight:600}.p5m td.stg{font-size:11px;letter-spacing:-.5px;padding:4px 0;min-width:0;background:var(--gsoft);color:var(--gtext);overflow:hidden;white-space:nowrap}.p5m td.stg.g-off{background:none}.p5m td.stg.g-harvest{background:var(--l1);color:#201515;font-weight:700}.p5m td.stg.g-flower{font-weight:700}
+.p5st{margin-top:16px;background:var(--canvas);border-radius:12px;padding:4px 14px 10px}.p5st h4{margin:12px 0 6px;font-size:16px}
+.p5stsum{margin:0 0 8px;line-height:1.55}.p5stsum small{display:block;font-size:12px;color:var(--body)}
+.p5stl{margin:0;padding-left:1.1em;line-height:1.55}.p5stl>li{margin:10px 0;border-radius:8px}.p5stl>li.p5hl{background:var(--gsoft);box-shadow:0 0 0 6px var(--gsoft)}
+.p5stl ul{margin:4px 0 0;padding-left:1em}.p5stl ul li{margin:4px 0;font-size:14px}.p5stl .stn{font-weight:600}.p5stl .stn small{font-weight:400;color:var(--body);font-size:12px}.p5stl small{font-size:12px;color:var(--body)}
+.p5stl li.hv .stn{color:var(--ink)}
 .p5w tbody th,.p5y tbody th{white-space:normal;word-break:keep-all;line-height:1.3}.p5w tbody th{max-width:7em}.p5y tbody th{max-width:6.2em}.p5w td{padding:6px 4px}
 </style></head><body>
 <div class="mast"><span>기상 신호등</span><nav aria-label="대시보드"><a href="index.html" aria-current="page">가축</a><a href="crop.html">농작물</a><button type="button" class="bigbtn ntfb" id="ntfbtn" aria-haspopup="dialog" aria-label="위험 알림 받기">🔔<span class="t"> 알림</span></button><button type="button" class="bigbtn" id="bigbtn" aria-pressed="false">큰 글씨</button></nav></div>
@@ -1023,7 +1031,7 @@ async function loadPast(){
  if(!live&&YR)setTimeout(()=>{if(my!==pastReq)return;try{p5Show(got.st,prepApi(YR),isSim,stTxt)}catch(e){$('p5').innerHTML='';console.error(e)}},0);
  msg(STATIC?`기상청 관측(ASOS) · ${STATIC.updatedText} 갱신`:live?'기상청 관측(ASOS) (내 컴퓨터 서버)':'예시 화면 (가상 날씨)');
 }
-const P5_WHO='가축',P5_TOP=0,P5_PLACE='축사',P5_EX='1월 한파',P5_CRIT=' (가축 더위는 기온·습도로 계산한 더위지수로 봐요)',P5_ALL=n=>`모든 가축 ${n}종 · 내 가축을 고르면 그 가축만 보여요`,P5KEY=()=>MY.join(',');
+const P5_WHO='가축',P5_TOP=0,P5_PLACE='축사',P5_EX='1월 한파',P5_CELL='칸이나 이름을 누르면 ②에 달별로 나와요',P5_CRIT=' (가축 더위는 기온·습도로 계산한 더위지수로 봐요)',P5_ALL=n=>`모든 가축 ${n}종 · 내 가축을 고르면 그 가축만 보여요`,P5KEY=()=>MY.join(',');
 const p5Score=days=>{const k={D,R,SP};D=days;scoreAll();const o={names:SP.map(s=>s.n),R,all:!MY.length};D=k.D;R=k.R;SP=k.SP;return o};
 // ④ 최근 5년 기록 (피해일 탭 아래): 가까운 관측소 일자료(5년 전 1월 1일~어제)로 계산 · 평년(30년 평균)과 다름
 // 예시 화면: 5년치 가상 관측값 (해마다 폭염·한파·호우·대설·태풍·서리·가뭄을 무작위로 넣음, 가정한 날씨는 5일 전쯤)
@@ -1075,17 +1083,35 @@ function p5Period(Y,pd,n,sum){const W=p5Win(Y,pd),ty=pd.getFullYear(),RN={},ext=
  const over=ext.filter(q=>q>sum+.05).length,tie=ext.filter(q=>Math.abs(q-sum)<=.05).length;
  return {N,t:over<=2?`<b>누적 강수 ${f1(Math.round(sum*10)/10)}mm</b> · 최근 ${N}년 같은 때의 ${n}일 기간 중 ${over?`${over+1}번째로 많음`:`<b>가장 많음</b>${tie?' (다른 해와 공동)':''}`}`:''}}
 // ④ 최근 5년 기록: 조심할 달 · ① 며칠이나 ② 달별 ③ 서리·눈·폭염 시기 ④ 해마다 며칠
-let P5C={k:''},P5SEL='',P5GO=false,P5AT='',P5LAST=null,P5OPEN={},P5BACK=null;
+let P5C={k:''},P5SEL='',P5HZ='',P5GO=false,P5AT='',P5LAST=null,P5OPEN={},P5BACK=null;
+// 생육 단계 묶음과, 단계마다 그 재해가 흔히 주는 피해 (일반적인 설명 · 실제 피해 여부 아님)
+const P5G={휴면기:'rest',낙엽기:'rest',월동기:'winter',발아기:'early',출아기:'early',생육재개기:'early',육묘기:'early',파종기:'early',정식기:'early',이앙기:'early',분얼기:'early',
+ 개화기:'flower',착과기:'flower',출수기:'flower',과실비대기:'grow',구비대기:'grow',결구기:'grow',생육기:'grow',재배기:'grow',등숙기:'grow',결실기:'grow',수확기:'harvest',착색기:'harvest'};
+const P5FX={low:{rest:'나무·꽃눈이 얼면(동해) 다가올 수확이 줄 수 있어요',winter:'포기가 얼거나 들뜨면 죽거나 자람이 늦어져요',early:'새순·싹이 얼어 자람이 늦어지고 꽃·열매가 줄 수 있어요',flower:'꽃·어린 열매가 얼면 열매가 덜 달려 그해 수확이 줄어요',grow:'자람이 멈춰 수확이 늦어지거나 줄 수 있어요',harvest:'열매·잎이 얼면 상품성이 떨어져요'},
+ heat:{rest:'나무가 지칠 수 있어요',winter:'포기가 지칠 수 있어요',early:'새순·모종이 시들거나 자람이 나빠져요',flower:'꽃가루가 약해져 열매가 덜 달려요',grow:'햇볕 데임(일소)·자람 멈춤으로 크기·품질이 떨어져요',harvest:'햇볕 데임·색이 덜 들어 상품성이 떨어져요'},
+ rain:{rest:'밭이 잠기거나 흙이 쓸려 갈 수 있어요',winter:'밭이 잠기면 뿌리가 상해요',early:'싹·모종이 잠기거나 쓸려 자람이 나빠져요',flower:'꽃가루받이가 안 돼 열매가 덜 달려요',grow:'뿌리가 숨을 못 쉬고(습해) 병이 늘어요',harvest:'열매가 터지거나(열과) 썩어 수확이 줄어요'},
+ wind:{rest:'가지가 부러지거나 시설이 상할 수 있어요',winter:'시설이 상할 수 있어요',early:'새순·모종이 꺾이거나 쓰러져요',flower:'꽃이 떨어져 열매가 덜 달려요',grow:'쓰러지거나(도복) 잎·열매에 상처가 나요',harvest:'열매가 떨어져(낙과) 바로 수확이 줄어요'},
+ snow:{all:'눈 무게로 가지가 부러지거나 비닐하우스가 무너질 수 있어요'},
+ dry:{rest:'나무가 약해질 수 있어요',winter:'포기가 약해질 수 있어요',early:'싹·새순이 마르거나 자람이 늦어져요',flower:'꽃·어린 열매가 떨어져 열매가 덜 달려요',grow:'열매·알이 작아지고 수확량이 줄어요',harvest:'열매가 작고 품질이 떨어질 수 있어요'}};
+const p5fx=(k,g)=>{const G=P5G[g]||'off';return G==='off'?'작물이 없는 때라 영향이 적어요':(P5FX[k]||{})[G]||(P5FX[k]||{}).all||''};
+// 12달 중 표시된 달을 이어서 '11~2월'처럼 (해를 넘겨도 묶음)
+function p5Runs(S){if(S.every(Boolean))return '연중';const r=[];for(let i=0;i<12;i++)if(S[i]&&!S[(i+11)%12]){let j=i;while(S[(j+1)%12])j++;r.push(j===i?`${i+1}월`:`${i+1}~${j%12+1}월`)}return r.join(', ')}
 function p5Calc(days){const cur=kstToday().getFullYear(),y0=cur-5,y1=cur-1,Yr=d=>+d.date.slice(0,4),hasCur=days.some(d=>Yr(d)===cur),yrs=[];for(let y=y0;y<=(hasCur?cur:y1);y++)yrs.push(y);
  const cnt={},cntM={};days.forEach(d=>{const y=Yr(d);cnt[y]=(cnt[y]||0)+1;cntM[y*100+d.m]=(cntM[y*100+d.m]||0)+1});
  const fy=yrs.filter(y=>y<=y1&&(cnt[y]||0)>=300),fyS=new Set(fy),okM=(y,m)=>fyS.has(y)&&(cntM[y*100+m]||0)>=20;
  // 품목·가축별: 경계 이상(50점~)인 날 수(dn)·해 수(yc), 심각(75점~)인 날 수(sv)·해 수(sy), 달별 해 수(mc), 올해 있었나(cy)
- const sc=p5Score(days),items=sc.names.map((n,i)=>{const z=()=>Object.fromEntries(HZ.map(h=>[h.k,0])),dn=z(),sv=z(),cy=z(),Ys={},Ss={},hm={};
-  for(const h of HZ){Ys[h.k]=new Set();Ss[h.k]=new Set();hm[h.k]=Array.from({length:12},()=>new Set())}
-  sc.R[i].forEach((e,j)=>{const d=days[j],y=Yr(d);for(const h of HZ){const v=e.s[h.k]||0;if(v<50)continue;
-   if(y===cur)cy[h.k]=1;else if(fyS.has(y)){dn[h.k]++;Ys[h.k].add(y);if(v>=75){sv[h.k]++;Ss[h.k].add(y)}if(okM(y,d.m))hm[h.k][d.m-1].add(y)}}});
-  const cntOf=o=>Object.fromEntries(HZ.map(h=>[h.k,o[h.k].size]));
-  return {n,dn,sv,cy,yc:cntOf(Ys),sy:cntOf(Ss),mc:Object.fromEntries(HZ.map(h=>[h.k,hm[h.k].map(s=>s.size)])),sum:Object.values(dn).reduce((a,b)=>a+b,0)}});
+ const sc=p5Score(days),items=sc.names.map((n,i)=>{const z=()=>Object.fromEntries(HZ.map(h=>[h.k,0])),dn=z(),sv=z(),cy=z(),Ys={},Ss={},hm={},bs={},stg=sc.st?sc.st[i]:null,eps=[],dd={yr:0,hv:0,nx:0},hasDry='dry' in dn;
+  for(const h of HZ){Ys[h.k]=new Set();Ss[h.k]=new Set();hm[h.k]=Array.from({length:12},()=>new Set());bs[h.k]={}}
+  let ep=null,pt=null;
+  sc.R[i].forEach((e,j)=>{const d=days[j],y=Yr(d),full=fyS.has(y),g=stg?stg[d.m-1]:'',t=Date.UTC(y,d.m-1,d.dd),cont=pt!=null&&t-pt===864e5;pt=t;let any=false;
+   for(const h of HZ){const v=e.s[h.k]||0;if(v<50)continue;
+    if(y===cur)cy[h.k]=1;else if(full){dn[h.k]++;Ys[h.k].add(y);if(v>=75){sv[h.k]++;Ss[h.k].add(y)}if(okM(y,d.m))hm[h.k][d.m-1].add(y);if(stg&&h.k!=='dry'){bs[h.k][g]=(bs[h.k][g]||0)+1;any=true}}}
+   // 가뭄: 비 안 온 날이 이어져 경계 이상이 된 '기간'을 한 번으로 셈 (날마다 세면 한 번의 가뭄이 수십 일로 부풀려짐)
+   if(hasDry){const dv=e.s.dry||0;if(dv>=50){if(!(ep&&cont)){ep={g,max:0,sev:false};if(full)eps.push(ep)}ep.max=Math.max(ep.max,e.dry||0);if(dv>=75)ep.sev=true}else ep=null}
+   if(any){const G=P5G[g]||'off';if(G==='rest')dd.nx++;else if(G!=='off'){dd.yr++;if(G==='harvest')dd.hv++}}});
+  if(hasDry&&stg)eps.forEach(x=>{bs.dry[x.g]=(bs.dry[x.g]||0)+1});
+  const cntOf=o=>Object.fromEntries(HZ.map(h=>[h.k,o[h.k].size])),ep2={ep:eps.length,epS:eps.filter(x=>x.sev).length,epMax:Math.max(0,...eps.map(x=>x.max))};
+  return {n,dn,sv,cy,yc:cntOf(Ys),sy:cntOf(Ss),mc:Object.fromEntries(HZ.map(h=>[h.k,hm[h.k].map(s=>s.size)])),st:stg,bs,dd,...ep2,sum:HZ.reduce((a,h)=>a+(h.k==='dry'?ep2.ep:dn[h.k]),0)}});
  // 시기: 마지막 서리(1~6월 최저 0° 이하 마지막 날), 첫 서리(7월부터), 첫눈(9월~이듬해 4월 눈이 새로 쌓인 첫날), 첫 폭염(최고 33° 이상)
  const ev={lf:{},ff:{},fs:{},fh:{}};
  days.forEach(d=>{const y=Yr(d);if(d.tn<=0&&d.m<=6)ev.lf[y]=d.date;if(d.tn<=0&&d.m>=7&&!ev.ff[y])ev.ff[y]=d.date;
@@ -1108,14 +1134,28 @@ function p5Calc(days){const cur=kstToday().getFullYear(),y0=cur-5,y1=cur-1,Yr=d=
  days.forEach(d=>{const y=Yr(d),a=yr[y],ts=Date.UTC(y,d.m-1,d.dd);run=(+d.rain||0)<1?(prev!=null&&ts-prev===864e5?run+1:1):0;prev=ts;if(!a)return;
   ind.forEach((x,i)=>{if(x[2]&&x[2](d))a[i]++});const j=ind.length-1;if(run>a[j])a[j]=run});
  return {y0,y1,cur,hasCur,yrs,fy,cnt,items,all:sc.all,tm:tmr,ind,yr}}
-const P5SH={'태풍·강풍':'강풍','폭염·일소':'폭염'},p5h=n=>P5SH[n]||n,p5q=v=>!v?0:v<3?1:v<10?2:v<30?3:v<100?4:5;
+const P5SH={'태풍·강풍':'강풍','폭염·일소':'폭염'},p5h=n=>P5SH[n]||n,p5q=v=>!v?0:v<3?1:v<10?2:v<30?3:v<100?4:5,
+ p5val=(x,k)=>k==='dry'?x.ep:x.dn[k],p5sev=(x,k)=>k==='dry'?x.epS:x.sv[k],p5u=k=>k==='dry'?'번':'일';
 // 조심할 달: 2년 이상 경계 이상이 있었던 달을 이어서 묶음 (12~2월처럼 해를 넘겨도 묶음) · 재해는 3개까지
 function p5Mon(x,nY){const tm=kstToday().getMonth(),hs=[];
- for(const h of HZ){const mc=x.mc[h.k],S=mc.map(v=>v>=2);if(!S.some(Boolean))continue;const runs=[];
-  if(S.every(Boolean))runs.push([...Array(12).keys()]);else for(let i=0;i<12;i++)if(S[i]&&!S[(i+11)%12]){const r=[];for(let j=i;S[j%12];j++)r.push(j%12);runs.push(r)}
-  hs.push({h,runs,mx:Math.max(...mc),d:x.dn[h.k]})}
- return hs.sort((a,b)=>b.mx-a.mx||b.d-a.d).slice(0,3).map(o=>{const now=o.runs.some(r=>r.includes(tm)),lab=o.runs.map(r=>r.length===12?'연중':r.length===1?`${r[0]+1}월`:`${r[0]+1}~${r[r.length-1]+1}월`).join(', ');
+ for(const h of HZ){const mc=x.mc[h.k],S=mc.map(v=>v>=2);if(!S.some(Boolean))continue;
+  hs.push({h,S,mx:Math.max(...mc),d:p5val(x,h.k)})}
+ return hs.sort((a,b)=>b.mx-a.mx||b.d-a.d).slice(0,3).map(o=>{const now=o.S[tm],lab=p5Runs(o.S);
   return `<span${now?' class="p5now"':''}>${lab} ${p5h(o.h.n)}(${o.mx>=nY?'매년':`${nY}년 중 ${o.mx}년`})${now?' ← 지금':''}</span>`})}
+// ② 표 위 생육 단계 줄 (같은 단계가 이어지면 한 칸으로)
+const p5ab=g=>g==='-'?'':({과실비대기:'비대',구비대기:'비대',생육재개기:'재개'}[g]||g.replace(/기$/,''));
+function p5Strip(st){let h='',i=0;while(i<12){let j=i;while(j+1<12&&st[j+1]===st[i])j++;const g=st[i],G=P5G[g]||'off';
+  h+=`<td colspan="${j-i+1}" class="stg g-${G}" title="${i+1}${j>i?`~${j+1}`:''}월 ${g==='-'?'작물 없음':g}">${p5ab(g)}</td>`;i=j+1}
+ return `<tr class="stgr"><th scope="row">생육</th>${h}</tr>`}
+// 단계별로 본 피해: 위험한 날이 어느 생육 단계에 있었는지 + 그때 흔한 피해
+function p5Stage(it,nY){const st=it.st,D=it.dd;
+ const rows=HZ.filter(h=>p5val(it,h.k)>0).map(h=>{const u=p5u(h.k),b=Object.entries(it.bs[h.k]).filter(x=>x[1]>0).sort((a,c)=>c[1]-a[1]),top=b.slice(0,3),rest=b.slice(3).reduce((a,x)=>a+x[1],0);
+  return `<li data-hz="${h.k}"${P5HZ===h.k?' class="p5hl"':''}><b>${p5h(h.n)} ${p5val(it,h.k)}${u}</b>${h.k==='dry'&&it.epMax?` <small>(비 안 온 날이 가장 길게 ${it.epMax}일 이어짐)</small>`:''}<ul>${top.map(([g,c])=>{const G=P5G[g]||'off';
+   return `<li${G==='harvest'?' class="hv"':''}><span class="stn">${G==='harvest'?'🧺 ':''}${g==='-'?'작물 없는 때':g} <small>${p5Runs(st.map(x=>x===g))}</small></span> <b>${c}${u}</b> · ${p5fx(h.k,g)}</li>`}).join('')}${rest?`<li class="mute">그 밖의 때 ${rest}${u}</li>`:''}</ul></li>`});
+ if(!rows.length)return '';
+ return `<div class="p5st" id="p5st"><h4>🌱 생육 단계로 보면 · ${esc(it.n)}</h4>
+ <p class="p5stsum">작물이 자라는 때 경계 이상 <b>${D.yr}일</b>${D.hv?` (그중 🧺 수확기 <b>${D.hv}일</b>)`:''}${D.nx?` · 쉬는 때(휴면기) <b>${D.nx}일</b>`:''}<small>최근 ${nY}년 합계 · 여러 재해가 겹친 날은 한 번만 셈${D.nx?' · 쉬는 때 피해는 나무·꽃눈을 상하게 해 다가올 수확에 영향을 줄 수 있어요':''}</small></p>
+ <ul class="p5stl">${rows.join('')}</ul><p class="small mute">단계마다 흔히 생기는 피해를 적은 일반적인 설명이에요 · 실제로 피해가 났는지는 아니에요 · 생육 시기는 지역·품종·재배 방식에 따라 달라요</p></div>`}
 function p5Show(st,days,isSim,stTxt){const el=$('p5');P5LAST=[st,days,isSim,stTxt];if(!days||days.length<60){el.innerHTML='';return}
  const key=P5AT+'|'+st.id+'|'+days.length+'|'+days[days.length-1].date+'|'+P5KEY();if(P5C.k!==key)P5C={k:key,v:p5Calc(days)};
  const V=P5C.v,{y0,y1}=V,nY=V.fy.length,last=days[days.length-1],lm=+last.date.slice(4,6),ld=+last.date.slice(6,8),W=P5_WHO,tmo=kstToday().getMonth();
@@ -1128,15 +1168,16 @@ function p5Show(st,days,isSim,stTxt){const el=$('p5');P5LAST=[st,days,isSim,stTx
  else{const ml=V.all?(it?[it]:[]):its.slice(0,3);
   h+=`<div class="p5mon"><h3>🗓️ 조심할 달</h3><ul>${ml.map(x=>{const m=p5Mon(x,nY);return `<li><b>${esc(x.n)}</b>: ${m.length?m.join(' · '):'2년 이상 위험했던 달은 없었어요'}</li>`}).join('')}</ul>
   <p class="small mute">최근 ${nY}년 중 2년 이상 <b>경계 이상</b>인 날이 있었던 달${V.all?` · 지금은 ${esc(P5SEL)} · ①에서 다른 ${W} 이름을 누르면 바뀌어요`:its.length>3?` · ${W} ${its.length}개 중 앞의 3개 · 나머지는 ①·②에서 봐요`:''}</p></div>`}
- h+=`<h3>① ${V.all?'이 지역':'내'} ${W}은 며칠이나 위험했나</h3><p class="small mute">${V.all?P5_ALL(its.length):`내 ${W} 기준`} · 최근 ${nY}년 동안 <b>경계 이상</b>(신호 3단계 주황 · 대비가 필요한 날)이었던 날 수 · 작은 글씨 = 그런 날이 있었던 해 · <span aria-hidden="true">●</span> 올해도 있었음 · ${W} 이름을 누르면 ②에 달별로 나와요</p>
- <div class="scroll"><table class="p5t p5i"><thead><tr><th scope="col">${W}</th>${HZ.map(x=>`<th scope="col" title="${x.n}">${p5h(x.n)}</th>`).join('')}</tr></thead><tbody>`+its.map(x=>`<tr><th scope="row"><button type="button" class="p5n" data-p5="${esc(x.n)}" aria-pressed="${x.n===P5SEL}">${esc(x.n)}</button></th>${HZ.map(z=>{const v=x.dn[z.k],y=x.yc[z.k],c=x.cy[z.k],s=x.sv[z.k];
-  return `<td class="q${p5q(v)}" title="${esc(x.n)} ${z.n}: 최근 ${nY}년 동안 경계 이상 ${v}일${v?`(${y}년)`:''}${s?` · 그중 심각 ${s}일`:''}${c?' · 올해도 있었음':''}">${v?v+'일':'–'}${v||c?`<small>${v?(y>=nY?'매년':y+'년'):''}${c?'<i class="p5cur" aria-label="올해도 있었음">●</i>':''}</small>`:''}</td>`}).join('')}</tr>`).join('')+`</tbody></table></div>`;
+ h+=`<h3>① ${V.all?'이 지역':'내'} ${W}은 며칠이나 위험했나</h3><p class="small mute">${V.all?P5_ALL(its.length):`내 ${W} 기준`} · 최근 ${nY}년 동안 <b>경계 이상</b>(신호 3단계 주황 · 대비가 필요한 날)이었던 날 수 · 작은 글씨 = 그런 날이 있었던 해 · <span aria-hidden="true">●</span> 올해도 있었음 · ${P5_CELL}</p>
+ <div class="scroll"><table class="p5t p5i"><thead><tr><th scope="col">${W}</th>${HZ.map(x=>`<th scope="col" title="${x.n}">${p5h(x.n)}</th>`).join('')}</tr></thead><tbody>`+its.map(x=>`<tr><th scope="row"><button type="button" class="p5n" data-p5="${esc(x.n)}" aria-pressed="${x.n===P5SEL}">${esc(x.n)}</button></th>${HZ.map(z=>{const v=p5val(x,z.k),u=p5u(z.k),y=x.yc[z.k],c=x.cy[z.k],s=p5sev(x,z.k),tt=`${x.n} ${z.n}: 최근 ${nY}년 동안 경계 이상 ${v}${u}${v?`(${y}년)`:''}${s?` · 그중 심각 ${s}${u}`:''}${z.k==='dry'&&x.epMax?` · 가장 길게 ${x.epMax}일`:''}${c?' · 올해도 있었음':''}`,
+   in_=`${v?v+u:'–'}${v||c?`<small>${v?(y>=nY?'매년':y+'년'):''}${c?'<i class="p5cur" aria-label="올해도 있었음">●</i>':''}</small>`:''}`;
+  return `<td class="q${p5q(v)}${x.n===P5SEL&&z.k===P5HZ?' p5on':''}" title="${esc(tt)}">${v||c?`<button type="button" class="p5c" data-p5="${esc(x.n)}" data-hz="${z.k}" aria-label="${esc(tt)} · 눌러서 자세히">${in_}</button>`:in_}</td>`}).join('')}</tr>`).join('')+`</tbody></table></div>`;
  // 보험 가입 참고: 심각(75점~)까지 간 해·날 수 순 · 없으면 경계 날 수 순
- const al=its.flatMap(x=>HZ.map(z=>({n:x.n,h:p5h(z.n),d:x.dn[z.k],y:x.yc[z.k],s:x.sv[z.k],sy:x.sy[z.k]}))),
+ const al=its.flatMap(x=>HZ.map(z=>({n:x.n,h:p5h(z.n),d:p5val(x,z.k),u:p5u(z.k),y:x.yc[z.k],s:p5sev(x,z.k),sy:x.sy[z.k]}))),
   sev=al.filter(o=>o.sy).sort((a,b)=>b.sy-a.sy||b.s-a.s).slice(0,3),wrn=al.filter(o=>o.d).sort((a,b)=>b.d-a.d||b.y-a.y).slice(0,3);
- h+=`<p class="p5sum">🛡️ <b>보험 가입 참고</b> · ${sev.length?`<b>심각</b>(신호 4단계 빨강)까지 간 것: ${sev.map(o=>`${esc(o.n)} <b>${o.h} ${o.sy}년</b>(${o.s}일)`).join(', ')} (최근 ${nY}년 중)`:wrn.length?`심각까지 간 날은 없었어요 · 경계가 잦았던 것: ${wrn.map(o=>`${esc(o.n)} <b>${o.h} ${o.d}일</b>`).join(', ')}`:`최근 ${nY}년 동안 경계 이상인 날이 없었어요`}<br><small>자주 위험했던 재해가 내 보험에 들어가는지 확인해 보세요 · 참고용이에요, 보험 가입·보상 판단을 대신하지 않아요</small></p>`;
+ h+=`<p class="p5sum">🛡️ <b>보험 가입 참고</b> · ${sev.length?`<b>심각</b>(신호 4단계 빨강)까지 간 것: ${sev.map(o=>`${esc(o.n)} <b>${o.h} ${o.sy}년</b>(${o.s}${o.u})`).join(', ')} (최근 ${nY}년 중)`:wrn.length?`심각까지 간 날은 없었어요 · 경계가 잦았던 것: ${wrn.map(o=>`${esc(o.n)} <b>${o.h} ${o.d}${o.u}</b>`).join(', ')}`:`최근 ${nY}년 동안 경계 이상인 날이 없었어요`}<br><small>자주 위험했던 재해가 내 보험에 들어가는지 확인해 보세요 · 참고용이에요, 보험 가입·보상 판단을 대신하지 않아요</small></p>`;
  const rows=it?HZ.filter(x=>it.mc[x.k].some(v=>v)):[];
- h+=`<div id="p5m"><h3>② 어느 달에 위험했나 · ${esc(P5SEL)}</h3>`+(rows.length?`<div class="scroll"><table class="p5t p5m"><thead><tr><th scope="col">월</th>${[...Array(12)].map((_,i)=>`<th scope="col"${i===tmo?' class="mnow" title="이번 달"':''}>${i+1}</th>`).join('')}</tr></thead><tbody>${rows.map(x=>`<tr><th scope="row" title="${x.n}">${p5h(x.n)}</th>${it.mc[x.k].map((v,i)=>`<td class="q${qy(v)}" title="${esc(it.n)} ${i+1}월 ${x.n}: ${nY}년 중 ${v}년">${v||''}</td>`).join('')}</tr>`).join('')}</tbody></table></div><p class="small mute">숫자 = ${nY}년 중 그 달에 경계 이상인 날이 있었던 해 수 (예: ${P5_EX} 3 → ${nY}년 중 3년) · 밑줄 친 달 = 이번 달</p>`:`<p class="small mute">${esc(P5SEL)}: 최근 ${nY}년 동안 경계 이상인 날이 없었어요.</p>`)+`</div>`;
+ h+=`<div id="p5m"><h3>② 어느 달에 위험했나 · ${esc(P5SEL)}</h3>`+(rows.length?`<div class="scroll"><table class="p5t p5m"><thead><tr><th scope="col">월</th>${[...Array(12)].map((_,i)=>`<th scope="col"${i===tmo?' class="mnow" title="이번 달"':''}>${i+1}</th>`).join('')}</tr>${it.st?p5Strip(it.st):''}</thead><tbody>${rows.map(x=>`<tr><th scope="row" title="${x.n}">${p5h(x.n)}</th>${it.mc[x.k].map((v,i)=>`<td class="q${qy(v)}" title="${esc(it.n)} ${i+1}월 ${x.n}: ${nY}년 중 ${v}년">${v||''}</td>`).join('')}</tr>`).join('')}</tbody></table></div><p class="small mute">숫자 = ${nY}년 중 그 달에 경계 이상인 날이 있었던 해 수 (예: ${P5_EX} 3 → ${nY}년 중 3년) · 밑줄 친 달 = 이번 달</p>`:`<p class="small mute">${esc(P5SEL)}: 최근 ${nY}년 동안 경계 이상인 날이 없었어요.</p>`)+(it&&it.st?p5Stage(it,nY):'')+`</div>`;
  const det=(k,t,b)=>`<details class="p5d" data-k="${k}"${P5OPEN[k]?' open':''}><summary><h3>${t}</h3></summary>${b}</details>`;
  h+=det('w','③ 서리·눈·폭염은 언제쯤',`<div class="scroll"><table class="p5t p5w"><thead><tr><th scope="col"></th><th scope="col">평균</th><th scope="col">이른 해</th><th scope="col">늦은 해</th><th scope="col">올해</th></tr></thead><tbody>${V.tm.map(r=>`<tr><th scope="row">${r.n}<small>${r.dsc}</small></th><td>${r.avg}</td><td>${r.lo}</td><td>${r.hi}</td><td>${r.now}</td></tr>`).join('')}</tbody></table></div><p class="small mute">날짜는 월/일 · 관측소 높이 1.5m 기온이라 땅 가까이는 더 낮을 수 있어요 (영상 2~3°에도 서리가 내릴 수 있음)</p>`);
  const part=V.yrs.filter(y=>y!==V.cur&&(V.cnt[y]||0)>0&&V.cnt[y]<330);
@@ -1150,8 +1191,9 @@ function p5Hint(){$('p5').querySelectorAll('.scroll').forEach(s=>{const p=s.prev
  if(over&&!has)s.insertAdjacentHTML('beforebegin','<p class="p5hint" aria-hidden="true">옆으로 밀어 보기 →</p>');else if(!over&&has)p.remove()})}
 addEventListener('resize',()=>{clearTimeout(p5Hint.t);p5Hint.t=setTimeout(p5Hint,200)});
 $('p5').addEventListener('toggle',ev=>{const d=ev.target;if(d.matches&&d.matches('details.p5d')){P5OPEN[d.dataset.k]=d.open;p5Hint()}},true);
-$('p5').addEventListener('click',ev=>{const b=ev.target.closest('button[data-p5]');if(!b||!P5LAST)return;P5SEL=b.dataset.p5;p5Show(...P5LAST);
- const f=[...$('p5').querySelectorAll('button[data-p5]')].find(x=>x.dataset.p5===P5SEL);if(f)f.focus({preventScroll:true});const m=$('p5m');if(m)m.scrollIntoView({behavior:'smooth',block:'nearest'})});
+$('p5').addEventListener('click',ev=>{const b=ev.target.closest('button[data-p5]');if(!b||!P5LAST)return;P5SEL=b.dataset.p5;P5HZ=b.dataset.hz||'';p5Show(...P5LAST);
+ const f=[...$('p5').querySelectorAll('button[data-p5]')].find(x=>x.dataset.p5===P5SEL&&(x.dataset.hz||'')===P5HZ);if(f)f.focus({preventScroll:true});
+ const t=P5HZ&&$('p5st')?$('p5st').querySelector(`li[data-hz="${P5HZ}"]`):null;if(t)t.scrollIntoView({behavior:'smooth',block:'center'});else{const m=$('p5m');if(m)m.scrollIntoView({behavior:'smooth',block:'nearest'})}});
 // 우리 농장 탭 → 5년 기록으로 이동 (뒤로 가기를 누르면 원래 화면으로)
 $('recGo').addEventListener('click',()=>{P5BACK={tab:TAB,y:window.scrollY};try{history.pushState({p5:1},'')}catch(e){}P5GO=true;setTab('past')});
 $('p5Jump').addEventListener('click',ev=>{ev.preventDefault();const t=$('p5h');if(t){t.scrollIntoView({behavior:'smooth',block:'start'});t.focus({preventScroll:true})}else P5GO=true});
