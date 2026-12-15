@@ -6,7 +6,7 @@
 - 가축: https://minsulovely1223-star.github.io/farm-weather/
 - 농작물: https://minsulovely1223-star.github.io/farm-weather/crop.html
 
-> 참고용 화면입니다. 공식 예보·특보는 기상청 날씨누리에서 확인하고, 보험 가입·보상은 지역 농협이나 보험사에 문의합니다.
+> 참고용 화면입니다. 공식 예보·특보는 기상청 날씨누리에서 확인하고, 보험 가입·보상은 농축협·농협손해보험(가축재해보험은 다른 손해보험사도 있음)에 문의합니다.
 
 **고장 났을 때는 [docs/고장났을때.md](docs/고장났을때.md) 를 먼저 보세요.**
 

@@ -525,7 +525,7 @@ body.first section[class*="v-"],body.first .tabs,body.first #wrn,body.first #goR
 </div></section>
 <section class="band b-white v-farm"><div class="wrap"><div class="claim">
   <h2>🧾 피해가 났다면</h2>
-  <ol><li><b>사진·영상</b>을 찍어 두세요 · 날짜가 보이게, 전체와 가까이 둘 다</li><li><b>가입한 보험사(지역농협)</b>에 바로 사고 접수하세요</li><li>피해 난 날의 <b>실제 날씨</b>를 조회해 인쇄해 두세요</li></ol>
+  <ol><li><b>사진·영상</b>을 찍어 두세요 · 날짜가 보이게, 전체와 가까이 둘 다</li><li><b>농축협·농협손해보험 등 가입한 곳</b>에 바로 사고 접수하세요</li><li>피해 난 날의 <b>실제 날씨</b>를 조회해 인쇄해 두세요</li></ol>
   <div class="claimBtns"><button type="button" class="btn2" id="claimGo">📄 피해일 날씨 조회·인쇄</button></div>
 </div>
 <div class="p5card" id="p5card"><h2>🛡️ 보험 가입 전에 보세요</h2><p class="mute">우리 지역에 최근 5년 동안 어떤 날씨 위험이 며칠 있었는지, 어느 달을 조심할지 봐요.</p><button type="button" class="btn2" id="recGo">📊 우리 지역 최근 5년 기록 보기</button></div></div></section>
@@ -613,7 +613,7 @@ body.first section[class*="v-"],body.first .tabs,body.first #wrn,body.first #goR
     <ul>
       <li>자료: 기상청 단기·중기예보, 지상관측(ASOS), 태풍정보, 기상특보 (공공데이터포털) · 3시간마다 갱신</li>
       <li>참고용이에요. 공식 예보·특보는 <a href="https://www.weather.go.kr/" target="_blank" rel="noopener">기상청 날씨누리</a>에서 확인하세요.</li>
-      <li>보험 가입·보상은 지역 농협이나 보험사에 물어보세요.</li>
+      <li>보험 가입·보상은 농축협·농협손해보험 등 가입한 곳에 물어보세요.</li>
       <li>알림을 켜면 기기 알림 주소와 고른 지역·가축·단계만 저장해요. 이름·전화번호는 받지 않아요.</li>
       <li id="contact" hidden><!-- 운영자·문의처가 정해지면 적고 hidden 을 지우기 --></li>
     </ul>
@@ -814,7 +814,7 @@ function detail(){
  <p class="small mute">${e.s[e.top]>0?`주 원인 ${HN[e.top]} ${e.s[e.top]}점`:'뚜렷한 위험 없음'}${e.comp?` + 겹친 재해 ${e.comp}점`:''}</p>${rows}
  <h3 style="font-size:16px;margin:16px 0 0">${e.s[k]>=25?HN[k]+' 대비 지금 할 일':'평소 관리 유지'}</h3>
  ${todoL(e.s[k]>=25?actL(sp,k):['환기·음수·사료 상태 일상 점검'],'act')}
- <p class="small mute" style="margin-top:12px">${NA(d)?'4일 뒤부터는 더위·추위만 계산해요(비·눈·바람 예보 없음). ':''}${l>=2?'피해 나면 사진 남기고 가입한 보험사(지역농협)에 바로 사고 접수하세요.':'같은 단계가 며칠 이어지면 더 위험해요.'}</p>`;
+ <p class="small mute" style="margin-top:12px">${NA(d)?'4일 뒤부터는 더위·추위만 계산해요(비·눈·바람 예보 없음). ':''}${l>=2?'피해 나면 사진 남기고 농축협·농협손해보험 등 가입한 곳에 바로 사고 접수하세요.':'같은 단계가 며칠 이어지면 더 위험해요.'}</p>`;
 }
 function onCell(ev){const c=ev.target.closest('.cell');if(!c)return;const p=c.dataset.c.split(',');sel=[+p[0],+p[1]].concat(p[2]?[p[2]]:[]);render();const fc=document.querySelector(`#${ev.currentTarget.id} [data-c="${c.dataset.c}"]`);if(fc)fc.focus({preventScroll:true})}
 $('hz').addEventListener('click',onCell);$('wxc').addEventListener('click',ev=>{const t=ev.target.closest('button[data-j]');if(!t)return;sel=[+t.dataset.i,+t.dataset.j];render();const f=document.querySelector(`#wxc button[data-j="${t.dataset.j}"]`);if(f)f.focus({preventScroll:true})});$('sp').addEventListener('click',onCell);
@@ -1200,7 +1200,7 @@ function p5Show(st,days,isSim,stTxt){const el=$('p5');P5LAST=[st,days,isSim,stTx
  const part=V.yrs.filter(y=>y!==V.cur&&(V.cnt[y]||0)>0&&V.cnt[y]<330);
  h+=det('y','④ 해마다 며칠?',`<div class="scroll"><table class="p5t p5y"><thead><tr><th scope="col"></th>${V.yrs.map(y=>`<th scope="col">${y}${part.includes(y)?'*':''}${y===V.cur?`<small>~${lm}/${ld}</small>`:''}</th>`).join('')}</tr></thead><tbody>${V.ind.map((x,i)=>{const mx=Math.max(1,...V.yrs.map(y=>V.yr[y][i]));
   return `<tr><th scope="row">${x[0]}<small>${x[1]}</small></th>${V.yrs.map(y=>{const v=V.yr[y][i];return V.cnt[y]?`<td class="${y===V.cur?'now':''}" title="${y}년 ${x[0]} ${v}일${y===V.cur?' (올해 지금까지)':''}"><b>${v}</b><span class="yb" aria-hidden="true"><i style="height:${Math.round(v/mx*100)}%"></i></span></td>`:'<td class="nd">자료 없음</td>'}).join('')}</tr>`}).join('')}</tbody></table></div><p class="small mute">기상청 특보 기준(폭염 33° 등)으로 센 날 수예요 · ①은 ${W}마다 기준이 달라서 ④와 다를 수 있어요${P5_CRIT}</p>`+(part.length?`<p class="small mute">* 관측이 빠진 날이 많은 해 (그날은 셈에서 빠져요)</p>`:''));
- h+=`<ul class="p5note"><li><b>최근 5년 기준</b>이에요 · 평년(30년 평균)과 달라요</li><li>위험 날씨가 있었다고 실제 피해가 났다는 뜻은 아니에요</li><li>가까운 기상청 관측소(전국 약 100곳) 값이라 우리 ${p5j(P5_PLACE,'과','와')} 다를 수 있어요</li><li>관측이 빠진 날은 셈에서 빠져요 (자료 없음)</li><li>보험 가입·보상은 가입한 보험사(지역농협)에 확인하세요</li></ul>`;
+ h+=`<ul class="p5note"><li><b>최근 5년 기준</b>이에요 · 평년(30년 평균)과 달라요</li><li>위험 날씨가 있었다고 실제 피해가 났다는 뜻은 아니에요</li><li>가까운 기상청 관측소(전국 약 100곳) 값이라 우리 ${p5j(P5_PLACE,'과','와')} 다를 수 있어요</li><li>관측이 빠진 날은 셈에서 빠져요 (자료 없음)</li><li>보험 가입·보상은 농축협·농협손해보험 등 가입한 곳에 확인하세요</li></ul>`;
  el.innerHTML=h;p5Hint();
  if(P5GO){P5GO=false;const t=$('p5h');t.scrollIntoView({behavior:'smooth',block:'start'});t.focus({preventScroll:true})}}
 // 표가 화면보다 넓으면 '옆으로 밀어 보기' 안내
