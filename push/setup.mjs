@@ -1,5 +1,6 @@
 // 알림 서버 준비
 //   node setup.mjs prepare : workers.dev 주소·저장소(KV)·알림 열쇠(VAPID)를 없으면 만들고 wrangler.toml 작성 (배포 전에)
+//                            옵션: --no-limit (요청 제한 빼기) · --no-count (이용자 수 빼기)
 //   node setup.mjs site    : 알림 서버가 준비됐으면 site/push.json (서버 주소 + 공개 열쇠) 작성 (사이트 만들 때)
 // 비밀 열쇠(VAPID 개인키)는 Cloudflare 저장소에만 두고, 화면·파일·저장소(GitHub)에는 남기지 않음.
 import { writeFileSync } from 'node:fs';
@@ -22,7 +23,10 @@ if (mode === 'prepare') {
     `name = "${WORKER}"`, 'main = "worker.js"', 'compatibility_date = "2025-06-01"', 'workers_dev = true', 'preview_urls = false',
     `account_id = "${a}"`, '', '[[kv_namespaces]]', 'binding = "SUBS"', `id = "${ns}"`, '',
     // 너무 잦은 요청 막기 (같은 곳에서 1분에 20번). 이 기능이 안 되는 계정이면 --no-limit 으로 빼고 배포
-    ...(process.argv.includes('--no-limit') ? [] : ['[[ratelimits]]', 'name = "LIMIT"', 'namespace_id = "1001"', 'simple = { limit = 20, period = 60 }', ''])
+    ...(process.argv.includes('--no-limit') ? [] : ['[[ratelimits]]', 'name = "LIMIT"', 'namespace_id = "1001"', 'simple = { limit = 20, period = 60 }', '']),
+    // 이용자 수 저장소 (Durable Object, SQLite · 무료 요금제 가능). 이 기능이 안 되는 계정이면 --no-count 로 빼고 배포 (화면은 숫자를 숨김)
+    ...(process.argv.includes('--no-count') ? [] : ['[[durable_objects.bindings]]', 'name = "VISITS"', 'class_name = "Visits"', '',
+      '[[migrations]]', 'tag = "v1"', 'new_sqlite_classes = ["Visits"]', ''])
   ].join('\n'));
   console.log(`준비 완료: https://${WORKER}.${sd}.workers.dev`);
 } else if (mode === 'site') {

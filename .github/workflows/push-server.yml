@@ -41,8 +41,10 @@ jobs:
         run: node setup.mjs prepare
       - name: 알림 서버 배포
         run: |
-          # 요청 제한 기능을 못 쓰는 계정이면 그 기능만 빼고 다시 배포
-          npx wrangler deploy || { echo "::warning::요청 제한 없이 다시 배포해요"; node setup.mjs prepare --no-limit && npx wrangler deploy; }
+          # 이용자 수·요청 제한 기능을 못 쓰는 계정이면 그 기능만 빼고 다시 배포 (알림은 그대로 동작)
+          npx wrangler deploy && exit 0
+          echo "::warning::이용자 수 없이 다시 배포해요"; node setup.mjs prepare --no-count && npx wrangler deploy && exit 0
+          echo "::warning::이용자 수·요청 제한 없이 다시 배포해요"; node setup.mjs prepare --no-count --no-limit && npx wrangler deploy
       - name: 알림 서버 응답 확인
         env:
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}

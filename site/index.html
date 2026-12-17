@@ -356,7 +356,7 @@ dialog#ntf::backdrop{background:rgba(17,17,17,.45)}
 .dt tr.home td.k::after{content:"내 지역";margin-left:6px;font-size:12px;font-weight:700;color:var(--gtext);background:var(--gsoft);border-radius:9999px;padding:2px 8px;white-space:nowrap}
 @media(max-width:600px){.dt tr.hit{background:var(--soft);box-shadow:inset 3px 0 0 var(--primary)}}
 .tally span.z{opacity:.8}
-.upd{margin:8px 0 0;font-size:14px;color:var(--body)}.upd .stale{color:light-dark(#a3260a,#ff9a7a)}
+.upd{margin:8px 0 0;font-size:14px;color:var(--body)}.visits{margin:4px 0 0;font-size:14px;color:var(--body);font-variant-numeric:tabular-nums}.visits b{color:var(--ink);font-weight:700}.upd .stale{color:light-dark(#a3260a,#ff9a7a)}
 .basis{margin:4px 0 0}
 .wrn details.wrnd{border:0;background:none;padding:0;margin:0;box-shadow:none;border-radius:0}.wrnd summary{cursor:pointer;list-style:none;display:block;min-height:0;font-size:inherit;font-weight:400}.wrnd summary::-webkit-details-marker{display:none}.wrnd summary::before{display:none}
 .wmore{font-size:13px;font-weight:700;text-decoration:underline;white-space:nowrap}.wrnd[open] .wmore{display:none}
@@ -484,6 +484,7 @@ body.first section[class*="v-"],body.first .tabs,body.first #wrn,body.first #goR
   <div class="rule"></div>
   <p class="lead">가축별 날씨 위험을 4단계로 알려줘요.</p>
   <p class="upd" id="upd" hidden></p>
+  <p class="visits" id="visits" hidden>👥 이용자 오늘 <b class="vt">0</b>명 · 누적 <b class="va">0</b>명</p>
   <button type="button" class="pickbar" id="pickbar" aria-expanded="true" aria-controls="pick"><span id="pickSum">지역을 골라 주세요</span><b id="pickBtn">접기</b></button>
   <button type="button" class="homebtn" id="homeBtn" hidden></button>
   <form class="pick" id="pick" autocomplete="off">
@@ -615,6 +616,7 @@ body.first section[class*="v-"],body.first .tabs,body.first #wrn,body.first #goR
       <li>참고용이에요. 공식 예보·특보는 <a href="https://www.weather.go.kr/" target="_blank" rel="noopener">기상청 날씨누리</a>에서 확인하세요.</li>
       <li>보험 가입·보상은 농축협·농협손해보험 등 가입한 곳에 물어보세요.</li>
       <li>알림을 켜면 기기 알림 주소와 고른 지역·가축·단계만 저장해요. 이름·전화번호는 받지 않아요.</li>
+      <li>이용자 수는 같은 기기를 하루 1번만 세요. 누적은 날마다 센 수를 더한 값이에요. 기기·위치 정보는 저장하지 않아요.</li>
       <li id="contact" hidden><!-- 운영자·문의처가 정해지면 적고 hidden 을 지우기 --></li>
     </ul>
   </div>
@@ -1308,6 +1310,12 @@ const ntfLoadCfg=()=>location.protocol.startsWith('http')?fetch('push.json',{cac
 let PUSH_P=ntfLoadCfg();
 // 알림 서버 주소: 아직 못 읽었으면 기다리고, 실패했으면 한 번 더 읽기
 async function ntfCfg(){if(PUSH_CFG)return PUSH_CFG;await PUSH_P;if(!PUSH_CFG)PUSH_P=ntfLoadCfg(),await PUSH_P;return PUSH_CFG}
+// 이용자 수 (오늘·누적): 이 기기에서 오늘 처음 열 때만 1명 더하고, 그 뒤로는 숫자만 봄. 자동 점검 브라우저는 세지 않음. 서버가 없거나 안 되면 숨김
+const visitShow=v=>{if(!v||!(v.total>=0))return;const el=document.getElementById('visits'),f=n=>Number(n).toLocaleString('ko-KR');el.querySelector('.vt').textContent=f(v.today);el.querySelector('.va').textContent=f(v.total);el.hidden=false};
+const visitLoad=c=>{if(!c||!c.url)return;const day=new Date(Date.now()+324e5).toISOString().slice(0,10),K='fwSeen_'+PUSH_PAGE;let seen='';try{seen=localStorage.getItem(K)||''}catch(e){}
+ const hit=seen!==day&&!navigator.webdriver;
+ return fetch(c.url+(hit?'/visit':'/count'),hit?{method:'POST',headers:{'Content-Type':'text/plain'},body:JSON.stringify({page:PUSH_PAGE})}:{}).then(r=>r.ok?r.json():null).then(j=>{const v=j&&j[PUSH_PAGE];if(!v)return;if(hit)try{localStorage.setItem(K,day)}catch(e){}visitShow(v)})};
+PUSH_P.then(visitLoad).catch(()=>{});
 PUSH_P.then(()=>{ntfSync();ntfRetry()});
 $('ntfbtn').addEventListener('click',ntfOpen);$('ntfBack').addEventListener('click',ntfOpen);
 const ntfSetSum=()=>{$('ntfSetSum').textContent=`(${LV[ntfL()]} 이상 · ${NTF_F[ntfF()]} · ${$('ntfQuiet').checked?'밤엔 아침에':'밤에도'})`};
