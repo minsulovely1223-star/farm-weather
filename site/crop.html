@@ -638,7 +638,7 @@ body.first section[class*="v-"],body.first .tabs,body.first #wrn,body.first #goR
       <li>참고용이에요. 공식 예보·특보는 <a href="https://www.weather.go.kr/" target="_blank" rel="noopener">기상청 날씨누리</a>에서 확인하세요.</li>
       <li>보험 가입·보상은 농축협·농협손해보험에 물어보세요.</li>
       <li>알림을 켜면 기기 알림 주소와 고른 지역·품목·단계만 저장해요. 이름·전화번호는 받지 않아요.</li>
-      <li>이용자 수는 같은 기기를 하루 1번만 세요. 누적은 날마다 센 수를 더한 값이에요. 기기·위치 정보는 저장하지 않아요.</li>
+      <li>이용자 수는 화면을 열 때마다 1명씩 세요. 누적은 날마다 센 수를 더한 값이에요. 기기·위치 정보는 저장하지 않아요.</li>
       <li id="contact" hidden><!-- 운영자·문의처가 정해지면 적고 hidden 을 지우기 --></li>
     </ul>
   </div>
@@ -1520,11 +1520,12 @@ const ntfLoadCfg=()=>location.protocol.startsWith('http')?fetch('push.json',{cac
 let PUSH_P=ntfLoadCfg();
 // 알림 서버 주소: 아직 못 읽었으면 기다리고, 실패했으면 한 번 더 읽기
 async function ntfCfg(){if(PUSH_CFG)return PUSH_CFG;await PUSH_P;if(!PUSH_CFG)PUSH_P=ntfLoadCfg(),await PUSH_P;return PUSH_CFG}
-// 이용자 수 (오늘·누적): 이 기기에서 오늘 처음 열 때만 1명 더하고, 그 뒤로는 숫자만 봄. 자동 점검 브라우저는 세지 않음. 서버가 없거나 안 되면 숨김
+// 이용자 수 (오늘·누적): 화면을 열 때마다 1명 더함. 자동 점검 브라우저는 세지 않고 숫자만 봄. 더하기가 안 되면(잠시 막힘 등) 숫자만 보고, 서버가 없거나 안 되면 숨김
 const visitShow=v=>{if(!v||!(v.total>=0))return;const el=document.getElementById('visits'),f=n=>Number(n).toLocaleString('ko-KR');el.querySelector('.vt').textContent=f(v.today);el.querySelector('.va').textContent=f(v.total);el.hidden=false};
-const visitLoad=c=>{if(!c||!c.url)return;const day=new Date(Date.now()+324e5).toISOString().slice(0,10),K='fwSeen_'+PUSH_PAGE;let seen='';try{seen=localStorage.getItem(K)||''}catch(e){}
- const hit=seen!==day&&!navigator.webdriver;
- return fetch(c.url+(hit?'/visit':'/count'),hit?{method:'POST',headers:{'Content-Type':'text/plain'},body:JSON.stringify({page:PUSH_PAGE})}:{}).then(r=>r.ok?r.json():null).then(j=>{const v=j&&j[PUSH_PAGE];if(!v)return;if(hit)try{localStorage.setItem(K,day)}catch(e){}visitShow(v)})};
+const visitGet=(u,o)=>fetch(u,o).then(r=>r.ok?r.json():null).then(j=>j&&j[PUSH_PAGE]||null).catch(()=>null);
+const visitLoad=async c=>{if(!c||!c.url)return;
+ const v=(!navigator.webdriver&&await visitGet(c.url+'/visit',{method:'POST',headers:{'Content-Type':'text/plain'},body:JSON.stringify({page:PUSH_PAGE})}))||await visitGet(c.url+'/count');
+ visitShow(v)};
 PUSH_P.then(visitLoad).catch(()=>{});
 PUSH_P.then(()=>{ntfSync();ntfRetry()});
 $('ntfbtn').addEventListener('click',ntfOpen);$('ntfBack').addEventListener('click',ntfOpen);

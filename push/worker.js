@@ -2,7 +2,7 @@
 // 하는 일: 휴대폰이 알림을 켜면 "알림 받을 기기 주소 + 고른 지역·품목·단계"를 저장하고, 끄면 지웁니다.
 // 알림 보내기는 GitHub Actions(push/send.mjs)가 3시간마다 합니다.
 // 저장하는 것: 기기 주소(브라우저 알림 주소), 시도·시군, 가축/품목, 알림 단계, 밤 알림 설정. 이름·전화번호는 받지 않습니다.
-// 이용자 수: 화면(가축·농작물)마다 날짜별 숫자만 셉니다 (기기·위치·IP 는 저장하지 않음). 같은 기기는 하루 1번만 세도록 화면 쪽에서 막습니다.
+// 이용자 수: 화면(가축·농작물)마다 날짜별 숫자만 셉니다 (기기·위치·IP 는 저장하지 않음). 화면을 열 때마다 1번씩 셉니다.
 
 const ORIGINS = ['https://minsulovely1223-star.github.io'];
 // 브라우저 회사의 알림 서버 주소만 받음 (다른 곳으로 보내는 일을 막음)
@@ -100,7 +100,7 @@ export default {
     try { t = await req.text(); } catch { return J({ error: 'read' }, 400); }
     if (t.length > 8000) return J({ error: 'size' }, 413);              // 길이 표시 없이 보낸 큰 요청도 막음
     try { b = JSON.parse(t); } catch { return J({ error: 'json' }, 400); }
-    if (url.pathname === '/visit') {     // 이용자 1명 더하기 (화면이 이 기기에서 오늘 처음 열렸을 때만 보냄)
+    if (url.pathname === '/visit') {     // 이용자 1명 더하기 (화면을 열 때마다 보냄)
       if (!b || !PAGES.includes(b.page)) return J({ error: 'page' }, 400);
       let c;
       try { c = await visits(env, '/hit?page=' + b.page); } catch { return J({ error: 'count' }, 503); }
