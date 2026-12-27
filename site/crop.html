@@ -27,6 +27,8 @@ body{margin:0;background:var(--canvas);color:var(--ink);font:400 16px/1.5 Inter,
 .b-deep{background:var(--canvas);padding-block:0}
 .mast{height:64px;display:flex;align-items:center;gap:0;background:var(--canvas);border-bottom:1px solid var(--hair);padding-left:max(5vw,16px);padding-right:max(5vw,16px);font-weight:700;font-size:18px;letter-spacing:-.3px}
 .mast span{color:var(--primary)}
+.mast>span{margin-right:8px;white-space:nowrap;flex-shrink:0}
+@media(max-width:350px){.mast{font-size:16px;padding-left:12px;padding-right:12px}.mast nav{gap:2px}.mast nav a{padding:8px 7px!important}}
 .mast nav{display:flex;gap:4px;margin-left:auto;font-weight:600;font-size:16px}
 .mast nav a{color:var(--ink);text-decoration:none;padding:8px 16px;border-radius:12px}
 .mast nav a:hover{background:var(--soft)}
@@ -491,7 +493,7 @@ body.first section[class*="v-"],body.first .tabs,body.first #wrn,body.first #goR
 .p5stl li.hv .stn{color:var(--ink)}
 .p5w tbody th,.p5y tbody th{white-space:normal;word-break:keep-all;line-height:1.3}.p5w tbody th{max-width:7em}.p5y tbody th{max-width:6.2em}.p5w td{padding:6px 4px}
 </style></head><body>
-<div class="mast"><span>기상 신호등</span><nav aria-label="대시보드"><a href="index.html">가축</a><a href="crop.html" aria-current="page">농작물</a><button type="button" class="bigbtn ntfb" id="ntfbtn" aria-haspopup="dialog" aria-label="위험 알림 받기">🔔<span class="t"> 알림</span></button><button type="button" class="bigbtn" id="bigbtn" aria-pressed="false">큰 글씨</button></nav></div>
+<div class="mast"><span>기상 신호등</span><nav aria-label="대시보드"><a href="crop.html" aria-current="page">농작물</a><a href="index.html">가축</a><button type="button" class="bigbtn ntfb" id="ntfbtn" aria-haspopup="dialog" aria-label="위험 알림 받기">🔔<span class="t"> 알림</span></button><button type="button" class="bigbtn" id="bigbtn" aria-pressed="false">큰 글씨</button></nav></div>
 <header class="band b-warm"><div class="wrap">
   <h1 class="withsig"><span class="sig" aria-hidden="true"><i style="--c:#2e9e5b"></i><i style="--c:#f5c542"></i><i style="--c:#ff8a1f"></i><i style="--c:#e0301e"></i></span>농작물 기상 신호등</h1>
   <div class="rule"></div>
@@ -627,7 +629,7 @@ body.first section[class*="v-"],body.first .tabs,body.first #wrn,body.first #goR
   </details>
   <p id="ntfMsg" role="status"></p>
   <div class="ntfext" id="ntfExtBox" hidden><a class="btn" id="ntfExt" href="#">크롬으로 열어 알림 켜기</a><button type="button" class="btn2" id="ntfCopy">주소 복사</button></div>
-  <div class="ntfbtns"><button type="button" class="btn" id="ntfOn">알림 켜기</button><button type="button" class="btn2" id="ntfOff" hidden>알림 끄기</button><button type="button" class="btn2" id="ntfAllOff" hidden>모든 알림 끄기 (가축·농작물)</button></div>
+  <div class="ntfbtns"><button type="button" class="btn" id="ntfOn">알림 켜기</button><button type="button" class="btn2" id="ntfOff" hidden>알림 끄기</button><button type="button" class="btn2" id="ntfAllOff" hidden>모든 알림 끄기 (농작물·가축)</button></div>
   <div><b>미리 보기</b><div id="ntfPrev"></div></div>
   <p class="small mute" style="margin:0">아이폰: Safari 공유 → 홈 화면에 추가 후 사용<br>안드로이드: 크롬 ⋮ → 홈 화면에 추가하면 앱처럼 열려요</p>
   <p class="small mute" id="ntfPriv" style="margin:0" hidden>알림 서버에는 기기 알림 주소와 고른 지역·품목·단계만 저장돼요. 알림을 끄면 지워져요.</p>
@@ -1568,7 +1570,7 @@ function ntfOpen(){const S=ntfGet();NTFT=ntfTarget();NTF_BACK=false;$('ntfBack')
 async function ntfReg(){const reg=await navigator.serviceWorker.register('sw.js');await navigator.serviceWorker.ready;return reg}
 // 알림 서버에 등록·해지 (기기 알림 주소 + 지역·품목·단계만 보냄)
 const b64u=s=>{s=s.replace(/-/g,'+').replace(/_/g,'/');s+='='.repeat((4-s.length%4)%4);return Uint8Array.from(atob(s),c=>c.charCodeAt(0))};
-const NTF_KEYS=['farmNtf_live','farmNtf_crop'],NTF_ALLT='모든 알림 끄기 (가축·농작물)';let NTF_ARM=0;
+const NTF_KEYS=['farmNtf_live','farmNtf_crop'],NTF_ALLT='모든 알림 끄기 (농작물·가축)';let NTF_ARM=0;
 const ntfAnyOn=()=>NTF_KEYS.some(k=>{try{return !!(JSON.parse(localStorage.getItem(k))||{}).on}catch(e){return false}});
 function ntfAllSt(){const b=$('ntfAllOff');if(!b)return;b.hidden=!ntfAnyOn();if(!NTF_ARM)b.textContent=NTF_ALLT}
 const ntfPost=(path,body)=>fetch(PUSH_CFG.url+path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}).then(r=>{if(!r.ok)throw new Error(path+' '+r.status);return r});
@@ -1626,7 +1628,7 @@ $('ntfAllOff').addEventListener('click',async()=>{const b=$('ntfAllOff');
  if(!NTF_ARM){b.textContent='한 번 더 누르면 모두 꺼져요';NTF_ARM=setTimeout(()=>{NTF_ARM=0;ntfAllSt()},5000);return}
  clearTimeout(NTF_ARM);NTF_ARM=0;
  NTF_KEYS.forEach(k=>{try{const o=JSON.parse(localStorage.getItem(k));if(o){o.on=false;localStorage.setItem(k,JSON.stringify(o))}}catch(e){}});
- ntfStatus();$('ntfMsg').textContent='✓ 이 기기의 알림을 모두 껐어요 (가축·농작물).';
+ ntfStatus();$('ntfMsg').textContent='✓ 이 기기의 알림을 모두 껐어요 (농작물·가축).';
  await ntfUnpush('all')});
 $('ntfOff').addEventListener('click',()=>{ntfSet({...ntfGet(),on:false});ntfStatus();ntfUnpush()});
 // 알림 서버(GitHub Actions)가 화면과 같은 계산으로 위험을 구할 때 쓰는 연결 고리

@@ -27,6 +27,8 @@ body{margin:0;background:var(--canvas);color:var(--ink);font:400 16px/1.5 Inter,
 .b-deep{background:var(--canvas);padding-block:0}
 .mast{height:64px;display:flex;align-items:center;gap:0;background:var(--canvas);border-bottom:1px solid var(--hair);padding-left:max(5vw,16px);padding-right:max(5vw,16px);font-weight:700;font-size:18px;letter-spacing:-.3px}
 .mast span{color:var(--primary)}
+.mast>span{margin-right:8px;white-space:nowrap;flex-shrink:0}
+@media(max-width:350px){.mast{font-size:16px;padding-left:12px;padding-right:12px}.mast nav{gap:2px}.mast nav a{padding:8px 7px!important}}
 .mast nav{display:flex;gap:4px;margin-left:auto;font-weight:600;font-size:16px}
 .mast nav a{color:var(--ink);text-decoration:none;padding:8px 16px;border-radius:12px}
 .mast nav a:hover{background:var(--soft)}
@@ -417,6 +419,7 @@ body.first section[class*="v-"],body.first .tabs,body.first #wrn,body.first #goR
 .lvmean .badge{margin-left:4px}
 .sharerow{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;margin-top:10px}
 .sharebtn{font:inherit;font-weight:700;font-size:15px;border:1px solid currentColor;background:transparent;color:inherit;border-radius:12px;padding:10px 16px;min-height:44px;cursor:pointer}
+.agri{margin:0 0 20px;padding:14px 18px;border:1px dashed var(--hair);border-radius:16px;max-width:860px}.agri .obsg{margin-top:6px}
 .tbldet,.thrdet{margin-top:12px}
 .tbldet>summary,.thrdet>summary,.ntfmore>summary{cursor:pointer;font-weight:700;padding:10px 0;min-height:44px;box-sizing:border-box}
 .claim{border:2px solid var(--primary);border-radius:16px;padding:16px 18px}
@@ -478,7 +481,7 @@ body.first section[class*="v-"],body.first .tabs,body.first #wrn,body.first #goR
 .p5stl li.hv .stn{color:var(--ink)}
 .p5w tbody th,.p5y tbody th{white-space:normal;word-break:keep-all;line-height:1.3}.p5w tbody th{max-width:7em}.p5y tbody th{max-width:6.2em}.p5w td{padding:6px 4px}
 </style></head><body>
-<div class="mast"><span>기상 신호등</span><nav aria-label="대시보드"><a href="index.html" aria-current="page">가축</a><a href="crop.html">농작물</a><button type="button" class="bigbtn ntfb" id="ntfbtn" aria-haspopup="dialog" aria-label="위험 알림 받기">🔔<span class="t"> 알림</span></button><button type="button" class="bigbtn" id="bigbtn" aria-pressed="false">큰 글씨</button></nav></div>
+<div class="mast"><span>기상 신호등</span><nav aria-label="대시보드"><a href="crop.html">농작물</a><a href="index.html" aria-current="page">가축</a><button type="button" class="bigbtn ntfb" id="ntfbtn" aria-haspopup="dialog" aria-label="위험 알림 받기">🔔<span class="t"> 알림</span></button><button type="button" class="bigbtn" id="bigbtn" aria-pressed="false">큰 글씨</button></nav></div>
 <header class="band b-warm"><div class="wrap">
   <h1 class="withsig"><span class="sig" aria-hidden="true"><i style="--c:#2e9e5b"></i><i style="--c:#f5c542"></i><i style="--c:#ff8a1f"></i><i style="--c:#e0301e"></i></span>가축 기상 신호등</h1>
   <div class="rule"></div>
@@ -601,7 +604,7 @@ body.first section[class*="v-"],body.first .tabs,body.first #wrn,body.first #goR
   </details>
   <p id="ntfMsg" role="status"></p>
   <div class="ntfext" id="ntfExtBox" hidden><a class="btn" id="ntfExt" href="#">크롬으로 열어 알림 켜기</a><button type="button" class="btn2" id="ntfCopy">주소 복사</button></div>
-  <div class="ntfbtns"><button type="button" class="btn" id="ntfOn">알림 켜기</button><button type="button" class="btn2" id="ntfOff" hidden>알림 끄기</button><button type="button" class="btn2" id="ntfAllOff" hidden>모든 알림 끄기 (가축·농작물)</button></div>
+  <div class="ntfbtns"><button type="button" class="btn" id="ntfOn">알림 켜기</button><button type="button" class="btn2" id="ntfOff" hidden>알림 끄기</button><button type="button" class="btn2" id="ntfAllOff" hidden>모든 알림 끄기 (농작물·가축)</button></div>
   <div><b>미리 보기</b><div id="ntfPrev"></div></div>
   <p class="small mute" style="margin:0">아이폰: Safari 공유 → 홈 화면에 추가 후 사용<br>안드로이드: 크롬 ⋮ → 홈 화면에 추가하면 앱처럼 열려요</p>
   <p class="small mute" id="ntfPriv" style="margin:0" hidden>알림 서버에는 기기 알림 주소와 고른 지역·가축·단계만 저장돼요. 알림을 끄면 지워져요.</p>
@@ -612,7 +615,7 @@ body.first section[class*="v-"],body.first .tabs,body.first #wrn,body.first #goR
   <div class="about">
     <p><b>기상 신호등</b> · 재해보험에 든 농가를 위한 날씨 위험 참고 화면</p>
     <ul>
-      <li>자료: 기상청 단기·중기예보, 지상관측(ASOS), 태풍정보, 기상특보 (공공데이터포털) · 3시간마다 갱신</li>
+      <li>자료: 기상청 단기·중기예보, 지상관측(ASOS), 태풍정보, 기상특보 (공공데이터포털) · 3시간마다 갱신<span id="agriSrc" hidden><br>농장 가까운 관측: 농촌진흥청 국립농업과학원 농업날씨365 (관측값 그대로, 점수 계산에는 쓰지 않음)</span></li>
       <li>참고용이에요. 공식 예보·특보는 <a href="https://www.weather.go.kr/" target="_blank" rel="noopener">기상청 날씨누리</a>에서 확인하세요.</li>
       <li>보험 가입·보상은 농축협·농협손해보험 등 가입한 곳에 물어보세요.</li>
       <li>알림을 켜면 기기 알림 주소와 고른 지역·가축·단계만 저장해요. 이름·전화번호는 받지 않아요.</li>
@@ -1000,6 +1003,19 @@ async function obsFile(id,from,to){const m=await obsGet(id,`data/obs/${id}/meta.
  const js=await Promise.all(ys.map(y=>obsGet(id+'/'+y,`data/obs/${id}/${y}.json?h=${(m.h||{})[y]||STATIC.updated}`)));
  return js.flatMap(j=>j.days).filter(d=>d.date>=a&&d.date<=b)}
 const ago=n=>{const d=kstToday();d.setDate(d.getDate()-n);return d};
+// 6번: 농장 가까운 농업기상 관측소(국립농업과학원) 일자료. 지역 → 관측소 짝은 data/agri-map.json (20km 안, 없으면 null)
+let AGM=null;const AGF={};
+async function agriFor(sido,sgg){if(!STATIC)return null;
+ if(!AGM){try{const r=await fetch(`data/agri-map.json?v=${STATIC.updated}`);AGM=r.ok?await r.json():{}}catch(e){AGM={}}}
+ const st=AGM[sido+'|'+sgg];if(!st)return null;
+ if(!AGF[st.cd])AGF[st.cd]=fetch(`data/agri/${encodeURIComponent(st.cd)}.json?v=${STATIC.updated}`).then(r=>r.ok?r.json():null).catch(()=>null);
+ const j=await AGF[st.cd];if(!j||!j.rows)return null;$('agriSrc').hidden=false;
+ return {st,days:j.rows.map(r=>Object.fromEntries(j.keys.map((k,i)=>[k,r[i]])))}}
+const agriBox=(a,ds,title)=>{const v=(f,g)=>{const x=ds.map(d=>d[f]).filter(x=>x!=null);return x.length?g(x):null};
+ const tx=v('tx',x=>Math.max(...x)),tn=v('tn',x=>Math.min(...x)),rn=v('rain',x=>Math.round(x.reduce((s,y)=>s+y,0)*10)/10),wm=v('wind',x=>Math.max(...x));
+ return `<div class="agri"><div class="mute small">🌾 ${title} · 농업기상 ${esc(a.st.name)} 관측소 (약 ${a.st.km}km)</div>
+ <div class="obsg"><div><b>${tx==null?'–':f1(tx)+'°C'}</b><span>최고기온</span></div><div><b>${tn==null?'–':f1(tn)+'°C'}</b><span>최저기온</span></div><div><b>${rn==null?'–':f1(rn)+'mm'}</b><span>강수량</span></div><div><b>${wm==null?'–':f1(wm)+'m/s'}</b><span>최대풍속</span></div></div>
+ <p class="small mute" style="margin:6px 0 0">자료: 농촌진흥청 국립농업과학원 농업날씨365 · 관측값 그대로 · 관측소 위치가 달라 위 기상청 값과 다를 수 있어요</p></div>`};
 async function obsDays(sido,r,from,to){
  if(STATIC){if(!OBSMAP){const m=await fetch(`data/obs-map.json?v=${STATIC.updated}`);if(!m.ok)throw new Error('관측 자료 목록 없음');OBSMAP=await m.json()}
   const st=OBSMAP[sido+'|'+r[0]];if(!st)throw new Error('가까운 관측소 없음');
@@ -1031,7 +1047,10 @@ async function loadPast(){
  $('psum').innerHTML=(pnote?`<p class="small mute">${pnote}</p>`:'')+(jt<0?`<div class="err">${pd.getFullYear()}년 ${pd.getMonth()+1}월 ${pd.getDate()}일은 ${esc(stTxt)} 관측값 없음(결측) · 앞뒤 날짜를 참고하세요.</div>`:`<div class="psum"><div><div class="mute small">${esc(sido)} ${esc(r[0])} · ${esc(stTxt)}</div>
   ${pe?`<div class="mute small" style="margin-top:6px">기간 ${pd.getMonth()+1}/${pd.getDate()} ~ ${pe.getMonth()+1}/${pe.getDate()} 중 가장 위험한 날</div>`:''}<div class="big">${pd.getFullYear()}년 ${d.m}월 ${d.dd}일(${d.w}) ${wx(d)[1]}</div>
   <div><span class="lvl c${l}">${LV[l]}</span>&nbsp; ${l?`${HN[e.top]} · ${esc(who.join(', '))}`:'큰 기상 위험 없음'}</div>
-  <div class="obsg">${vals.map(v=>`<div><b>${v[1]}</b><span>${v[0]}</span></div>`).join('')}</div></div></div>`);
+  <div class="obsg">${vals.map(v=>`<div><b>${v[1]}</b><span>${v[0]}</span></div>`).join('')}</div></div></div>`)+'<div id="pagri"></div>';
+ if(!isSim)agriFor(sido,r[0]).then(a=>{const el=$('pagri');if(my!==pastReq||!el)return;if(!a){el.remove();return}
+  const a0=ymd(pd),a1=pe?ymd(pe):a0,ds=a.days.filter(x=>x.date>=a0&&x.date<=a1);
+  el.innerHTML=ds.length?agriBox(a,ds,pe?`같은 기간 농장 가까운 관측 (${ds.length}일)`:'같은 날 농장 가까운 관측'):`<p class="small mute">🌾 농업기상 ${esc(a.st.name)} 관측소(약 ${a.st.km}km): 이 날짜 자료 없음 · 작년 1월부터 있어요</p>`});
  {// 기간 합계와 최근 5년 같은 때 비교
   const Y=(YR||[]).filter(x=>x),out=[];let cmp='';
   if(pe&&D.length){const sum=D.reduce((a,x)=>a+(+x.rain||0),0),txm=Math.max(...D.map(x=>x.tx??-99)),tnm=Math.min(...D.map(x=>x.tn??99)),wm=Math.max(...D.map(x=>x.wind??0)),sm=Math.max(...D.map(x=>x.snow??0)),rd=D.filter(x=>(+x.rain||0)>=1).length;
@@ -1281,7 +1300,7 @@ function ntfOpen(){const S=ntfGet();NTFT=ntfTarget();NTF_BACK=false;$('ntfBack')
 async function ntfReg(){const reg=await navigator.serviceWorker.register('sw.js');await navigator.serviceWorker.ready;return reg}
 // 알림 서버에 등록·해지 (기기 알림 주소 + 지역·품목·단계만 보냄)
 const b64u=s=>{s=s.replace(/-/g,'+').replace(/_/g,'/');s+='='.repeat((4-s.length%4)%4);return Uint8Array.from(atob(s),c=>c.charCodeAt(0))};
-const NTF_KEYS=['farmNtf_live','farmNtf_crop'],NTF_ALLT='모든 알림 끄기 (가축·농작물)';let NTF_ARM=0;
+const NTF_KEYS=['farmNtf_live','farmNtf_crop'],NTF_ALLT='모든 알림 끄기 (농작물·가축)';let NTF_ARM=0;
 const ntfAnyOn=()=>NTF_KEYS.some(k=>{try{return !!(JSON.parse(localStorage.getItem(k))||{}).on}catch(e){return false}});
 function ntfAllSt(){const b=$('ntfAllOff');if(!b)return;b.hidden=!ntfAnyOn();if(!NTF_ARM)b.textContent=NTF_ALLT}
 const ntfPost=(path,body)=>fetch(PUSH_CFG.url+path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}).then(r=>{if(!r.ok)throw new Error(path+' '+r.status);return r});
@@ -1339,7 +1358,7 @@ $('ntfAllOff').addEventListener('click',async()=>{const b=$('ntfAllOff');
  if(!NTF_ARM){b.textContent='한 번 더 누르면 모두 꺼져요';NTF_ARM=setTimeout(()=>{NTF_ARM=0;ntfAllSt()},5000);return}
  clearTimeout(NTF_ARM);NTF_ARM=0;
  NTF_KEYS.forEach(k=>{try{const o=JSON.parse(localStorage.getItem(k));if(o){o.on=false;localStorage.setItem(k,JSON.stringify(o))}}catch(e){}});
- ntfStatus();$('ntfMsg').textContent='✓ 이 기기의 알림을 모두 껐어요 (가축·농작물).';
+ ntfStatus();$('ntfMsg').textContent='✓ 이 기기의 알림을 모두 껐어요 (농작물·가축).';
  await ntfUnpush('all')});
 $('ntfOff').addEventListener('click',()=>{ntfSet({...ntfGet(),on:false});ntfStatus();ntfUnpush()});
 // 알림 서버(GitHub Actions)가 화면과 같은 계산으로 위험을 구할 때 쓰는 연결 고리
