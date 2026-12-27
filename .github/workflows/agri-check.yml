@@ -20,6 +20,12 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
+      - name: 연결 확인 (공공데이터포털·기상청·비교용 사이트)
+        continue-on-error: true
+        run: |
+          for u in https://apis.data.go.kr/ https://www.data.go.kr/ https://apihub.kma.go.kr/ https://www.google.com/; do
+            curl -sS -m 15 -o /dev/null -w "$u → HTTP %{http_code} · %{time_total}초\n" "$u" || echo "$u → 연결 실패"
+          done
       - name: 농업기상 관측 불러 보기
         env:
           DATA_GO_KR_KEY: ${{ secrets.DATA_GO_KR_KEY || vars.DATA_GO_KR_KEY }}
