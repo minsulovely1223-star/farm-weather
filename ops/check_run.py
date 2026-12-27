@@ -60,7 +60,8 @@ def check(env=os.environ):
             t += " · 관측 서비스가 응답하지 않아 지난 자료 유지"
         if ob.get("late"):
             t += f" · 시간이 모자라 {ob['late']}곳은 다음 실행에 이어서 받음"
-        add("obs", "관측 자료(5년 기록)", t, bad=bool(ob.get("fail")) or bool(ob.get("down")), need=3)
+        # 관측소 1~2곳이 잠깐 끊기는 일은 흔함(그곳은 지난 자료 유지, 다음 실행에 최근 45일을 다시 받음) → 3곳 이상일 때만 주의
+        add("obs", "관측 자료(5년 기록)", t, bad=ob.get("fail", 0) >= 3 or bool(ob.get("down")), need=3)
         if ob.get("snowMissing"):
             add("snow", "관측 눈 항목(ddMefs)", f"{ob['snowMissing']}줄에 없음 → 눈 온 날이 빠질 수 있어요 (기상청 규격 바뀜?)", bad=True)
     ag = b.get("agri")

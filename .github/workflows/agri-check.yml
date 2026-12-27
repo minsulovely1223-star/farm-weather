@@ -1,0 +1,26 @@
+name: 농업기상 관측 연결 시험
+
+# 농촌진흥청 농업기상 관측(15078057)을 인증키로 불러 보기만 함 (사이트 배포·알림과 무관).
+# Actions → 농업기상 관측 연결 시험 → Run workflow 로 언제든 다시 돌릴 수 있음.
+on:
+  workflow_dispatch:
+  push:
+    branches: [sample/precision]   # 샘플 가지에서 이 시험 파일이 바뀔 때만 (반영 전 확인용)
+    paths: [".github/workflows/agri-check.yml", "ops/agri_check.py"]
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: 농업기상 관측 불러 보기
+        env:
+          DATA_GO_KR_KEY: ${{ secrets.DATA_GO_KR_KEY || vars.DATA_GO_KR_KEY }}
+        run: python ops/agri_check.py
