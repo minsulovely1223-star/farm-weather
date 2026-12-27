@@ -63,6 +63,19 @@ def check(env=os.environ):
         add("obs", "관측 자료(5년 기록)", t, bad=bool(ob.get("fail")) or bool(ob.get("down")), need=3)
         if ob.get("snowMissing"):
             add("snow", "관측 눈 항목(ddMefs)", f"{ob['snowMissing']}줄에 없음 → 눈 온 날이 빠질 수 있어요 (기상청 규격 바뀜?)", bad=True)
+    ag = b.get("agri")
+    if ok_build and ag is not None:
+        if ag.get("error"):
+            add("agri", "농업기상 관측(농장 가까운 날씨)", f"못 받음: {ag['error'][:80]}", bad=True, need=3)
+        elif ag.get("skip"):
+            add("agri", "농업기상 관측(농장 가까운 날씨)", f"건너뜀 · {ag['skip']}")
+        else:
+            t = f"관측소 {ag.get('ok', 0)}/{ag.get('total', 0)}곳 · 지역 {ag.get('regions', 0)}곳 연결 · 새로 받음 {ag.get('new', 0)}곳 · 호출 {ag.get('calls', 0)}번"
+            if ag.get("stop"):
+                t += f" · 멈춤: {ag['stop']}"
+            if ag.get("late"):
+                t += f" · 호출 수가 모자라 {ag['late']}곳은 다음 실행에"
+            add("agri", "농업기상 관측(농장 가까운 날씨)", t, bad=bool(ag.get("fail")) or bool(ag.get("stop")), need=3)
     ar = b.get("archive")
     if ok_build and ar is not None:
         if ar.get("error"):

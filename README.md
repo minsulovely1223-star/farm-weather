@@ -44,6 +44,7 @@ GitHub Actions (3시간마다 47분 + 아침 7시 한 번 더)
 farm-weather/
 ├─ site/                   웹에 공개되는 화면 (index.html 가축 · crop.html 농작물 · regions.js 시군구 좌표)
 ├─ build_data.py           전국 예보·관측 파일 만들기 (app.py · stations.py 의 기상청 호출 함수 사용)
+├─ agri_stations.json      농업기상 관측지점 목록 (농촌진흥청, 농장 가까운 날씨용)
 ├─ ops/check_run.py        실행 점검 (한글 요약표·연속 실패 세기)
 ├─ ops/archive.sh          예보 보관 (fc-archive 가지, 성적표용)
 ├─ ops/calibrate.mjs       피해 기록으로 기준값 맞춰 보기 (서식 ops/damage_template.csv)
@@ -61,7 +62,7 @@ farm-weather/
 
 | 이름 | 쓰는 곳 | 없으면 |
 |---|---|---|
-| `DATA_GO_KR_KEY` | 공공데이터포털 인증키 (Decoding 키) | 예보를 못 만듦 (빨간불) |
+| `DATA_GO_KR_KEY` | 공공데이터포털 인증키 (Decoding 키). 농업기상 관측(15078057)도 같은 키로 부름 (활용신청 필요) | 예보를 못 만듦 (빨간불) |
 | `CLOUDFLARE_API_TOKEN` | 알림 서버·알림 보내기 | 알림 기능만 꺼짐 |
 | `CLOUDFLARE_ACCOUNT_ID` | (선택) Cloudflare 계정 번호 | 토큰으로 자동으로 찾음 |
 | `HEALTHCHECK_URL` | (선택) 바깥 감시 Healthchecks 주소 | 실행 자체가 멈춰도 메일이 안 옴 |

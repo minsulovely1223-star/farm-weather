@@ -478,6 +478,7 @@ body.first section[class*="v-"],body.first .tabs,body.first #wrn,body.first #goR
 .p5jump{display:inline-block;margin:2px 0 6px;padding:6px 0;font-weight:600;color:var(--ink);text-underline-offset:3px}
 .sct{margin-top:10px;font-size:15px}.sct td,.sct th{padding:10px 12px;vertical-align:top;white-space:normal}@media(max-width:600px){.sct td,.sct th{padding:8px 6px}.sct .nw{display:block}}.sct td{border-bottom:1px solid var(--hair)}.sct td b{font-size:17px}
 .sct .ok{color:var(--body)}.sct .nw{white-space:nowrap;margin-right:8px;display:inline-block}#sc .lead2{font-size:17px;margin:8px 0 4px}
+.agri{margin:0 0 20px;padding:14px 18px;border:1px dashed var(--hair);border-radius:16px;max-width:860px}.agri .obsg{margin-top:6px}
 .p5card{margin-top:16px;background:var(--canvas);border-radius:16px;padding:16px 18px}.p5card h2{margin-top:0}.p5card .btn2{margin-top:4px}
 #p5h:focus{outline:none}
 .p5c{font:inherit;color:inherit;background:none;border:0;padding:0;margin:0;width:100%;display:block;cursor:pointer;text-align:center}.p5c:focus-visible{outline:2px solid var(--focus);outline-offset:3px;border-radius:4px}
@@ -637,7 +638,7 @@ body.first section[class*="v-"],body.first .tabs,body.first #wrn,body.first #goR
   <div class="about">
     <p><b>기상 신호등</b> · 재해보험에 든 농가를 위한 날씨 위험 참고 화면</p>
     <ul>
-      <li>자료: 기상청 단기·중기예보, 지상관측(ASOS), 태풍정보, 기상특보 (공공데이터포털) · 3시간마다 갱신</li>
+      <li>자료: 기상청 단기·중기예보, 지상관측(ASOS), 태풍정보, 기상특보 (공공데이터포털) · 3시간마다 갱신<span id="agriSrc" hidden><br>농장 가까운 관측: 농촌진흥청 국립농업과학원 농업날씨365 (관측값 그대로, 점수 계산에는 쓰지 않음)</span></li>
       <li>참고용이에요. 공식 예보·특보는 <a href="https://www.weather.go.kr/" target="_blank" rel="noopener">기상청 날씨누리</a>에서 확인하세요.</li>
       <li>보험 가입·보상은 농축협·농협손해보험에 물어보세요.</li>
       <li>알림을 켜면 기기 알림 주소와 고른 지역·품목·단계만 저장해요. 이름·전화번호는 받지 않아요.</li>
@@ -1039,7 +1040,7 @@ async function load(){
   if(my!==req)return;
   const days=fcGdd(j).filter(d=>d.date>=ymd(start)).slice(0,nd);
   if(!days.length){msg('이 날짜 예보 없음 · 오늘~10일 뒤만 돼요.',true);return}
-  D=prepApi(days);sel=null;render();
+  D=prepApi(days);sel=null;render();agriYesterday(SD(),r).catch(()=>{});
   msg(`자료: 기상청 예보`+(j.midError?' · 중기예보 일부 오류':'')+(j.acc&&j.acc.ahead!=null?` · 올해 봄 생육: 평년보다 ${Math.abs(j.acc.ahead)}일 ${j.acc.ahead>=0?'빠름':'늦음'}(어림)`:'')+(D.length<nd?` · ${D.length}일치만 있음`:'')+cnote);return}
  if(DEPLOYED&&!live){msg('예보를 못 불러왔어요. 새로고침해 주세요.',true);return}
  if(!live){place+=' · 예시 날씨';D=simulate(r,start,$('scen').value,nd,2);sel=null;render();
@@ -1092,12 +1093,19 @@ async function loadWrn(){if(STATIC){try{const res=await fetch(`data/warn.json?v=
 
 // ⑦ 서리 위험 밤 (과수·특용·임산물 꽃·새순 시기)
 const ACT_FROST=['해 지기 전 방상팬·미세살수 장치 점검, 새벽 2~6시 가동','연소법(왕겨·고체연료)은 기온이 0℃로 내려가기 전에 불 붙이기','서리 뒤 꽃 암술이 갈색인지 확인, 인공수분 다시 하기','피해 사진·날짜를 남기고 가입한 농축협·농협손해보험에 사고 접수'];
+// 어제 실제 최저기온 (서리 상자에 함께 보여 줌): 농업기상 관측소와 기상청 관측소
+let AGY=null;
+async function agriYesterday(sido,r){const key=sido+'|'+r[0];if(AGY&&AGY.key===key)return;
+ const a=await agriFor(sido,r[0]),y=ymd(ago(1)),d=a&&a.days.find(x=>x.date===y);if(!d||d.tn==null)return;
+ let o=null;try{o=await obsDays(sido,r,ago(1),ago(1))}catch(e){}
+ const od=o&&o.days&&o.days[0];AGY={key,name:a.st.name,km:a.st.km,tn:d.tn,m:+y.slice(4,6),dd:+y.slice(6),otn:od?od.tn:null,oname:o&&o.st?o.st.name:''};
+ if(key===SD()+'|'+$('sgg').value)drawFrost()}
 function drawFrost(){const box=$('frost');if(!box)return;const days=[];
  D.forEach((d,j)=>{const hit=R.map((r,i)=>[i,r[j]]).filter(([i,e])=>e.s.low>=25&&/서리|늦서리|새순|출아/.test(e.lowWhy)).sort((a,b)=>b[1].s.low-a[1].s.low);if(hit.length)days.push({d,hit})});
  if(!days.length){box.hidden=true;return}
  box.hidden=false;const top=Math.max(...days.flatMap(x=>x.hit.map(h=>h[1].s.low))),l=lv(top);
  box.innerHTML=`<h3>서리 위험 밤 ${days.length}일 <span class="lvl c${l}" style="font-size:14px;vertical-align:2px">${LV[l]}</span></h3>
- <p class="small mute" style="margin:0">꽃·새순 시기, 새벽 서리 피해가 날 수 있어요.</p>
+ <p class="small mute" style="margin:0">꽃·새순 시기, 새벽 서리 피해가 날 수 있어요.</p>${AGY&&AGY.key===SD()+'|'+$('sgg').value?`<p class="small" style="margin:6px 0 0">어제(${AGY.m}/${AGY.dd}) 실제 최저기온: 🌾 농업기상 ${esc(AGY.name)}(약 ${AGY.km}km) <b>${f1(AGY.tn)}°</b>${AGY.otn!=null?` · 기상청 ${esc(AGY.oname)} <b>${f1(AGY.otn)}°</b>`:''}</p>`:''}
  <div class="fd">${days.map(x=>`<span><b>${x.d.m}/${x.d.dd}(${x.d.w}) 새벽 ${f1(x.d.tn)}°</b> · ${x.hit.slice(0,3).map(([i,e])=>`${esc(CL[i].n)}(${esc(e.stage)}) ${LV[lv(e.s.low)]}`).join(', ')}</span>`).join('')}</div>
  <b>전날 저녁부터 할 일</b>${todoL(ACT_FROST)}`}
 new MutationObserver(()=>drawFrost()).observe($('sum'),{childList:true});
@@ -1258,6 +1266,19 @@ async function obsFile(id,from,to){const m=await obsGet(id,`data/obs/${id}/meta.
  const js=await Promise.all(ys.map(y=>obsGet(id+'/'+y,`data/obs/${id}/${y}.json?h=${(m.h||{})[y]||STATIC.updated}`)));
  return addGdd(js.flatMap(j=>j.days)).filter(d=>d.date>=a&&d.date<=b)}
 const ago=n=>{const d=kstToday();d.setDate(d.getDate()-n);return d};
+// 6번: 농장 가까운 농업기상 관측소(국립농업과학원) 일자료. 지역 → 관측소 짝은 data/agri-map.json (20km 안, 없으면 null)
+let AGM=null;const AGF={};
+async function agriFor(sido,sgg){if(!STATIC)return null;
+ if(!AGM){try{const r=await fetch(`data/agri-map.json?v=${STATIC.updated}`);AGM=r.ok?await r.json():{}}catch(e){AGM={}}}
+ const st=AGM[sido+'|'+sgg];if(!st)return null;
+ if(!AGF[st.cd])AGF[st.cd]=fetch(`data/agri/${encodeURIComponent(st.cd)}.json?v=${STATIC.updated}`).then(r=>r.ok?r.json():null).catch(()=>null);
+ const j=await AGF[st.cd];if(!j||!j.rows)return null;$('agriSrc').hidden=false;
+ return {st,days:j.rows.map(r=>Object.fromEntries(j.keys.map((k,i)=>[k,r[i]])))}}
+const agriBox=(a,ds,title)=>{const v=(f,g)=>{const x=ds.map(d=>d[f]).filter(x=>x!=null);return x.length?g(x):null};
+ const tx=v('tx',x=>Math.max(...x)),tn=v('tn',x=>Math.min(...x)),rn=v('rain',x=>Math.round(x.reduce((s,y)=>s+y,0)*10)/10),wm=v('wind',x=>Math.max(...x));
+ return `<div class="agri"><div class="mute small">🌾 ${title} · 농업기상 ${esc(a.st.name)} 관측소 (약 ${a.st.km}km)</div>
+ <div class="obsg"><div><b>${tx==null?'–':f1(tx)+'°C'}</b><span>최고기온</span></div><div><b>${tn==null?'–':f1(tn)+'°C'}</b><span>최저기온</span></div><div><b>${rn==null?'–':f1(rn)+'mm'}</b><span>강수량</span></div><div><b>${wm==null?'–':f1(wm)+'m/s'}</b><span>최대풍속</span></div></div>
+ <p class="small mute" style="margin:6px 0 0">자료: 농촌진흥청 국립농업과학원 농업날씨365 · 관측값 그대로 · 관측소 위치가 달라 위 기상청 값과 다를 수 있어요</p></div>`};
 async function obsDays(sido,r,from,to){
  if(STATIC){if(!OBSMAP){const m=await fetch(`data/obs-map.json?v=${STATIC.updated}`);if(!m.ok)throw new Error('관측 자료 목록 없음');OBSMAP=await m.json()}
   const st=OBSMAP[sido+'|'+r[0]];if(!st)throw new Error('가까운 관측소 없음');
@@ -1291,7 +1312,10 @@ async function loadPast(){
  $('psum').innerHTML=(pnote?`<p class="small mute">${pnote}</p>`:'')+(jt<0?`<div class="err">${pd.getFullYear()}년 ${pd.getMonth()+1}월 ${pd.getDate()}일은 ${esc(stTxt)} 관측값 없음(결측) · 앞뒤 날짜를 참고하세요.</div>`:`<div class="psum"><div><div class="mute small">${esc(sido)} ${esc(r[0])} · ${esc(stTxt)}</div>
   ${pe?`<div class="mute small" style="margin-top:6px">기간 ${pd.getMonth()+1}/${pd.getDate()} ~ ${pe.getMonth()+1}/${pe.getDate()} 중 가장 위험한 날</div>`:''}<div class="big">${pd.getFullYear()}년 ${d.m}월 ${d.dd}일(${d.w}) ${wx(d)[1]}</div>
   <div><span class="lvl c${l}">${LV[l]}</span>&nbsp; ${l?`${HN[e.top]} · ${esc(who.join(', '))}`:'큰 기상 위험 없음'}</div>
-  <div class="obsg">${vals.map(v=>`<div><b>${v[1]}</b><span>${v[0]}</span></div>`).join('')}</div></div></div>`);
+  <div class="obsg">${vals.map(v=>`<div><b>${v[1]}</b><span>${v[0]}</span></div>`).join('')}</div></div></div>`)+'<div id="pagri"></div>';
+ if(!isSim)agriFor(sido,r[0]).then(a=>{const el=$('pagri');if(my!==pastReq||!el)return;if(!a){el.remove();return}
+  const a0=ymd(pd),a1=pe?ymd(pe):a0,ds=a.days.filter(x=>x.date>=a0&&x.date<=a1);
+  el.innerHTML=ds.length?agriBox(a,ds,pe?`같은 기간 농장 가까운 관측 (${ds.length}일)`:'같은 날 농장 가까운 관측'):`<p class="small mute">🌾 농업기상 ${esc(a.st.name)} 관측소(약 ${a.st.km}km): 이 날짜 자료 없음 · 작년 1월부터 있어요</p>`});
  {// 기간 합계와 최근 5년 같은 때 비교
   const Y=(YR||[]).filter(x=>x),out=[];let cmp='';
   if(pe&&D.length){const sum=D.reduce((a,x)=>a+(+x.rain||0),0),txm=Math.max(...D.map(x=>x.tx??-99)),tnm=Math.min(...D.map(x=>x.tn??99)),wm=Math.max(...D.map(x=>x.wind??0)),sm=Math.max(...D.map(x=>x.snow??0)),rd=D.filter(x=>(+x.rain||0)>=1).length;

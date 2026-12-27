@@ -12,6 +12,8 @@ import re
 import sys
 import threading
 import time
+import urllib.error
+import urllib.parse
 import urllib.request
 from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
@@ -306,6 +308,235 @@ def build_obs(regions):
     return ok, len(fail)
 
 
+# ── 6번: 농장 가까운 날씨 = 농촌진흥청 국립농업과학원 농업기상 관측 (농업날씨365, 공공데이터포털 15078057) ──
+# 지역마다 가장 가까운 농업기상 관측소의 일자료(작년 1월 1일 ~ 어제)를 data/agri/<지점코드>.json 에 둠.
+# 이용 조건(공공누리 제4유형: 출처표시·상업적 이용금지·변경금지) 때문에 화면은 관측값을 그대로 보여 주기만 하고 점수 계산에는 쓰지 않음.
+# 같은 인증키(DATA_GO_KR_KEY)로 부르며, 활용신청 전이면 조용히 건너뜀. 하루 한도 1,000번 → 관측소마다 하루 1번만 새로 받음.
+AGRI_URL = "https://apis.data.go.kr/1390802/AgriWeather/WeatherObsrInfo/V3/GnrlWeather/getWeatherTermDayList3"
+AGRI_PREV = "https://minsulovely1223-star.github.io/farm-weather/data/agri"
+AGRI_V = 1
+AGRI_KM = 20          # 이보다 먼 관측소는 쓰지 않음
+AGRI_RECENT = 7       # 새로 받을 때 최근 며칠은 다시 받음 (나중에 고쳐지는 값 대비)
+AGRI_MAX_CALLS = 400  # 한 번 실행에 부를 수 있는 최대 횟수 (하루 한도 1,000번 안에서 다시 실행해도 넉넉하게)
+AGRI_FIELDS = {"tx": "hghst_Artmp", "tn": "lowst_Artmp", "rain": "rn", "wind": "max_Wind"}
+AGRI_KEYS = ["date", *AGRI_FIELDS]  # 파일에는 [날짜, 최고, 최저, 강수, 최대풍속] 줄로 저장 (크기 절반)
+
+
+class AgriStop(Exception):
+    """활용신청 전·인증키 문제·하루 한도 초과처럼 더 불러도 소용없는 경우"""
+
+
+def agri_parse(raw):
+    """응답(XML 또는 JSON) → ([{date, tx, tn, rain, wind}], 전체 개수). 자료 없음은 빈 목록."""
+    import xml.etree.ElementTree as ET
+    for code, why in (("SERVICE_KEY_IS_NOT_REGISTERED", "활용신청 전 (공공데이터포털에서 15078057 활용신청)"),
+                      ("SERVICE_ACCESS_DENIED", "서비스 접근 거부 (활용신청 상태 확인)"),
+                      ("LIMITED_NUMBER_OF_SERVICE_REQUESTS", "하루 호출 한도 초과"),
+                      ("DEADLINE_HAS_EXPIRED", "활용 기간 만료 (공공데이터포털에서 연장)"),
+                      ("NO_OPENAPI_SERVICE", "서비스 주소가 바뀌었거나 없어짐")):
+        if code in raw:
+            raise AgriStop(why)
+    rows, total, msg, code = [], None, "", ""
+    txt = raw.lstrip()
+    if txt.startswith("{"):
+        def walk(o):
+            nonlocal total, msg, code
+            if isinstance(o, dict):
+                for k, v in o.items():
+                    lk = k.lower()
+                    if lk == "item":
+                        rows.extend(v if isinstance(v, list) else [v])
+                    elif lk in ("total_count", "totalcount"):
+                        total = v
+                    elif lk in ("result_msg", "resultmsg"):
+                        msg = str(v)
+                    elif lk in ("result_code", "resultcode"):
+                        code = str(v)
+                    else:
+                        walk(v)
+            elif isinstance(o, list):
+                for v in o:
+                    walk(v)
+        walk(json.loads(txt))
+    else:
+        root = ET.fromstring(txt)
+        rows = [{c.tag: (c.text or "").strip() for c in it} for it in root.iter("item")]
+        total, msg, code = root.findtext(".//total_Count"), root.findtext(".//result_Msg") or "", root.findtext(".//result_Code") or ""
+
+    def num(v):
+        try:
+            x = float(v)
+        except (TypeError, ValueError):
+            return None
+        return None if x <= -90 or x >= 900 else round(x, 1)  # -99 같은 빈 값 표시는 버림
+    out = []
+    for it in rows:
+        if not isinstance(it, dict):
+            continue
+        d = re.sub(r"\D", "", str(it.get("date", "")))[:8]
+        if len(d) != 8:
+            continue
+        out.append({"date": d, **{k: num(it.get(f)) for k, f in AGRI_FIELDS.items()}})
+    try:
+        total = int(total)
+    except (TypeError, ValueError):
+        total = len(out)
+    if not out and total and not re.search(r"정상|NORMAL|SUCCESS|없", msg, re.I):
+        raise RuntimeError(f"농업기상 응답 오류 {code}: {msg[:80]}")
+    return out, total
+
+
+def agri_call(cd, a, b):
+    """한 관측소의 a~b 일자료 (최대 365일)."""
+    if app.MOCK:  # 시험용 가짜 자료
+        from datetime import timedelta
+        out, d = [], a
+        while d <= b:
+            k = d.timetuple().tm_yday
+            t = 12 - 13 * math.cos((k - 15) / 365 * 2 * math.pi)
+            out.append({"date": _ymd(d), "tx": round(t + 5, 1), "tn": round(t - 6, 1), "rain": 0.0, "wind": 3.0})
+            d += timedelta(days=1)
+        return out
+    key = urllib.parse.unquote(os.environ.get("DATA_GO_KR_KEY", "").strip().strip('"').strip("'"))
+    out, page = [], 1
+    while True:
+        q = urllib.parse.urlencode({"serviceKey": key, "Page_No": page, "Page_Size": 400, "begin_Date": a.isoformat(),
+                                    "end_Date": b.isoformat(), "obsr_Spot_Cd": cd})
+        try:
+            with urllib.request.urlopen(f"{AGRI_URL}?{q}", timeout=20) as r:
+                raw = r.read().decode("utf-8", "replace")
+        except urllib.error.HTTPError as e:  # 인증 오류도 4xx 로 옴 → 내용으로 이유를 가림
+            raw = e.read().decode("utf-8", "replace")
+            if "<" not in raw and "{" not in raw:
+                raise RuntimeError(f"농업기상 HTTP {e.code}")
+        items, total = agri_parse(raw)
+        out += items
+        if len(items) < 400 or len(out) >= total or page >= 3:
+            return out
+        page += 1
+
+
+def agri_prev(cd):
+    base = os.environ.get("AGRI_PREV_URL") or ("" if app.MOCK else AGRI_PREV)
+    if not base:
+        return None
+    try:
+        j = _get_json(f"{base}/{cd}.json")
+        if j.get("v") != AGRI_V or j.get("keys") != AGRI_KEYS or not re.fullmatch(r"\d{8}", str(j.get("upd", ""))) \
+                or not re.fullmatch(r"\d{8}", str(j.get("from", ""))):
+            return None
+        j["days"] = [dict(zip(AGRI_KEYS, r)) for r in j.get("rows") or [] if isinstance(r, list) and len(r) == len(AGRI_KEYS)
+                     and re.fullmatch(r"\d{8}", str(r[0]))]
+        return j
+    except Exception:
+        return None
+
+
+def build_agri(regions):
+    """지역 → 가장 가까운 농업기상 관측소(20km 안) 짝(agri-map.json)과 관측소별 일자료."""
+    from datetime import date, timedelta
+    try:
+        allst = json.load(open(os.path.join(ROOT, "agri_stations.json"), encoding="utf-8"))["stations"]
+    except Exception as e:
+        print("농업기상: 관측소 목록 없음 ·", e)
+        STATUS["agri"] = {"error": "관측소 목록(agri_stations.json) 없음"}
+        return
+    now = datetime.now(app.KST)
+    today = now.date()
+    # 어제 자료는 아침 6시 뒤에 받음 (자정 직후엔 하루치가 덜 모였을 수 있음) → 관측소마다 하루 한 번
+    start, end = date(today.year - 1, 1, 1), today - timedelta(days=1 if now.hour >= 6 else 2)
+    usable = [s for s in allst if s[5] <= _ymd(end - timedelta(days=30))]  # 새로 생긴 지 한 달 안 된 곳은 아직 안 씀
+
+    def km(lat, lon, s):
+        dy = (s[2] - lat) * 111.0
+        dx = (s[3] - lon) * 111.0 * math.cos(math.radians(lat))
+        return math.hypot(dx, dy)
+    mp, need = {}, {}
+    for sido, sgg, lat, lon in regions:
+        s = min(usable, key=lambda x: km(lat, lon, x))
+        d = km(lat, lon, s)
+        if d <= AGRI_KM:
+            mp[f"{sido}|{sgg}"] = {"cd": s[0], "name": s[1], "km": round(d, 1), "alt": s[4]}
+            need[s[0]] = s
+    out = os.path.join(OUT, "agri")
+    os.makedirs(out, exist_ok=True)
+    calls, stop, late = [0], [None], [0]
+    lock = threading.Lock()
+
+    def call(cd, a, b):
+        with lock:
+            if stop[0]:
+                raise AgriStop(stop[0])
+            if calls[0] >= AGRI_MAX_CALLS:
+                late[0] += 1
+                raise AgriStop("이번 실행 호출 수를 다 씀")
+            calls[0] += 1
+        try:
+            for i in range(3):  # 연결 끊김은 다시 (활용신청·한도 문제는 바로 멈춤)
+                try:
+                    return agri_call(cd, a, b)
+                except AgriStop:
+                    raise
+                except Exception:
+                    if i == 2:
+                        raise
+                    time.sleep(2 + i * 3)
+        except AgriStop as e:
+            if "호출 수" not in str(e):
+                stop[0] = str(e)
+            raise
+
+    def one(cd):
+        s = need[cd]
+        s0 = max(start, _date(s[5]))
+        pv = agri_prev(cd)
+        days = {d["date"]: d for d in (pv or {}).get("days", []) if isinstance(d, dict) and start <= _date(d["date"]) <= end}
+        frm, upd = (_date(pv["from"]), _date(pv["upd"])) if pv else (None, None)
+        fresh = pv and upd >= end and frm <= s0
+        if not fresh:
+            try:
+                if pv and frm <= s0:  # 이어 받기: 마지막으로 받은 날 다음(최소 최근 7일)부터
+                    rng = obs_chunks(max(s0, min(upd + timedelta(days=1), end - timedelta(days=AGRI_RECENT - 1))), end)
+                else:  # 처음: 작년 1월 1일(또는 관측 시작일)부터
+                    rng = obs_chunks(s0, end)
+                for a, b in reversed(rng):  # 최근 것부터
+                    for d in call(cd, a, b):
+                        days[d["date"]] = d
+                frm, upd = (min(frm, s0) if frm else s0), end
+            except Exception:
+                if not days:
+                    raise
+        lst = sorted(days.values(), key=lambda d: d["date"])
+        if not lst:
+            return False
+        with open(os.path.join(out, f"{cd}.json"), "w", encoding="utf-8") as f:
+            json.dump({"v": AGRI_V, "st": {"cd": cd, "name": s[1], "alt": s[4]}, "from": _ymd(frm or s0), "upd": _ymd(upd or end),
+                       "keys": AGRI_KEYS, "rows": [[d.get(k) for k in AGRI_KEYS] for d in lst]},
+                      f, ensure_ascii=False, separators=(",", ":"))
+        return not fresh
+
+    ok, fail, newn = 0, [], 0
+    with ThreadPoolExecutor(max_workers=4) as ex:
+        futs = {ex.submit(one, cd): cd for cd in need}
+        for fu, cd in futs.items():
+            try:
+                newn += 1 if fu.result() else 0
+                ok += 1
+            except Exception as e:
+                fail.append(f"{cd}: {str(e)[:80]}")
+    have = {f[:-5] for f in os.listdir(out) if f.endswith(".json")}
+    mp = {k: v for k, v in mp.items() if v["cd"] in have}  # 자료 있는 관측소만 화면에 알림
+    with open(os.path.join(OUT, "agri-map.json"), "w", encoding="utf-8") as f:
+        json.dump(mp, f, ensure_ascii=False, separators=(",", ":"))
+    STATUS["agri"] = {"total": len(need), "ok": ok, "fail": len(fail), "new": newn, "calls": calls[0], "regions": len(mp),
+                      "skip": stop[0] if stop[0] and stop[0].startswith("활용신청") else None,
+                      "stop": stop[0] if stop[0] and not stop[0].startswith("활용신청") else None, "late": late[0]}
+    print(f"농업기상: 관측소 {len(need)}곳 중 {ok}곳 자료 있음 (새로 받음 {newn}) · 호출 {calls[0]}번 · 지역 {len(mp)}곳에 연결"
+          + (f" · 멈춤: {stop[0]}" if stop[0] else ""))
+    for x in fail[:3]:
+        print("  농업기상 실패:", x)
+
+
 def gdd_series(days, year):
     """그해 2월 1일부터 하루 평균기온이 5℃를 넘는 만큼을 더한 적산온도 {MMDD: 값} (화면 crop.html 의 addGdd 와 같은 계산)."""
     g, out = 0.0, {}
@@ -589,6 +820,13 @@ def main():
     t1 = time.monotonic()
     obs_ok, obs_fail = build_obs(regions)
     STATUS["min"]["obs"] = round((time.monotonic() - t1) / 60, 1)
+    t2 = time.monotonic()
+    try:
+        build_agri(regions)
+    except Exception as e:  # 농장 가까운 관측을 못 받아도 예보 화면은 그대로 배포
+        STATUS["agri"] = {"error": str(e)[:120]}
+        print("::warning::농업기상 관측을 받지 못했어요:", str(e)[:120])
+    STATUS["min"]["agri"] = round((time.monotonic() - t2) / 60, 1)
     try:
         build_acc(done)
     except Exception as e:  # 적산온도를 못 넣어도 화면은 달력 기준으로 계산
