@@ -185,7 +185,7 @@ let kstHour = new Date(Date.now() + 9 * 3600e3).getUTCHours();
 let night = kstHour >= 22 || kstHour < 7;
 // 시험용: --hour 9 처럼 한국 시각을 정해 돌리기
 if (val('--hour') && (KVFILE || DRY)) { kstHour = +val('--hour'); night = kstHour >= 22 || kstHour < 7; }
-const link = r => `${r.page === 'crop' ? 'crop.html' : './'}?sido=${encodeURIComponent(r.sido)}&sgg=${encodeURIComponent(r.sgg)}&tab=farm`;
+const link = r => `${r.page === 'crop' ? 'crop.html' : 'index.html'}?sido=${encodeURIComponent(r.sido)}&sgg=${encodeURIComponent(r.sgg)}&tab=farm`;
 const line = x => `${x.when} ${x.why} 위험${x.cnt > 1 ? ` · ${x.cnt}일간` : ''}`;
 const kday = t => t ? new Date(t + 9 * 3600e3).toISOString().slice(0, 10) : '';
 

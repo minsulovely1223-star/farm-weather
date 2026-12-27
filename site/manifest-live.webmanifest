@@ -2,7 +2,7 @@
  "name": "가축 기상 신호등",
  "short_name": "가축 신호등",
  "id": "./",
- "start_url": "./",
+ "start_url": "./index.html",
  "scope": "./",
  "display": "standalone",
  "lang": "ko",

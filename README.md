@@ -3,8 +3,8 @@
 재해보험에 든 농가가 우리 지역의 날씨 위험을 미리 보도록 만든 무료 웹 화면입니다.
 기상청 예보(오늘~10일 뒤)를 가축 8종·농작물 12품목별 위험 4단계(관심·주의·경계·심각)로 보여 줍니다.
 
-- 가축: https://minsulovely1223-star.github.io/farm-weather/
-- 농작물: https://minsulovely1223-star.github.io/farm-weather/crop.html
+- 농작물: https://minsulovely1223-star.github.io/farm-weather/crop.html (사이트 첫 주소로 들어와도 이 화면)
+- 가축: https://minsulovely1223-star.github.io/farm-weather/index.html
 
 > 참고용 화면입니다. 공식 예보·특보는 기상청 날씨누리에서 확인하고, 보험 가입·보상은 농축협·농협손해보험(가축재해보험은 다른 손해보험사도 있음)에 문의합니다.
 
