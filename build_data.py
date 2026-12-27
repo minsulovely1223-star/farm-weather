@@ -318,6 +318,8 @@ AGRI_V = 1
 AGRI_KM = 20          # 이보다 먼 관측소는 쓰지 않음
 AGRI_RECENT = 7       # 새로 받을 때 최근 며칠은 다시 받음 (나중에 고쳐지는 값 대비)
 AGRI_MAX_CALLS = 400  # 한 번 실행에 부를 수 있는 최대 횟수 (하루 한도 1,000번 안에서 다시 실행해도 넉넉하게)
+AGRI_BUDGET = 8 * 60  # 농업기상은 8분까지만 (남은 관측소는 다음 실행에) → 예보 배포가 늦어지지 않게
+AGRI_WORKERS = 2      # 동시에 부르는 수 (서버가 연결을 자주 끊어서 적게)
 AGRI_FIELDS = {"tx": "hghst_Artmp", "tn": "lowst_Artmp", "rain": "rn", "wind": "max_Wind"}
 AGRI_KEYS = ["date", *AGRI_FIELDS]  # 파일에는 [날짜, 최고, 최저, 강수, 최대풍속] 줄로 저장 (크기 절반)
 
@@ -402,14 +404,23 @@ def agri_call(cd, a, b):
     while True:
         q = urllib.parse.urlencode({"serviceKey": key, "Page_No": page, "Page_Size": 400, "begin_Date": a.isoformat(),
                                     "end_Date": b.isoformat(), "obsr_Spot_Cd": cd})
-        try:
-            with urllib.request.urlopen(f"{AGRI_URL}?{q}", timeout=20) as r:
-                raw = r.read().decode("utf-8", "replace")
-        except urllib.error.HTTPError as e:  # 인증 오류도 4xx 로 옴 → 내용으로 이유를 가림
-            raw = e.read().decode("utf-8", "replace")
-            if "<" not in raw and "{" not in raw:
-                raise RuntimeError(f"농업기상 HTTP {e.code}")
-        items, total = agri_parse(raw)
+        for i in range(4):  # 서버가 연결을 끊는 일이 잦음 → 3·8·15초 쉬고 다시 (활용신청·한도 문제는 바로 멈춤)
+            try:
+                try:
+                    with urllib.request.urlopen(f"{AGRI_URL}?{q}", timeout=20) as r:
+                        raw = r.read().decode("utf-8", "replace")
+                except urllib.error.HTTPError as e:  # 인증 오류도 4xx 로 옴 → 내용으로 이유를 가림
+                    raw = e.read().decode("utf-8", "replace")
+                    if "<" not in raw and "{" not in raw:
+                        raise RuntimeError(f"농업기상 HTTP {e.code}")
+                items, total = agri_parse(raw)
+                break
+            except AgriStop:
+                raise
+            except Exception:
+                if i == 3:
+                    raise
+                time.sleep((3, 8, 15)[i])
         out += items
         if len(items) < 400 or len(out) >= total or page >= 3:
             return out
@@ -461,28 +472,20 @@ def build_agri(regions):
     out = os.path.join(OUT, "agri")
     os.makedirs(out, exist_ok=True)
     calls, stop, late = [0], [None], [0]
-    lock = threading.Lock()
+    lock, t_start = threading.Lock(), time.monotonic()
 
     def call(cd, a, b):
         with lock:
             if stop[0]:
                 raise AgriStop(stop[0])
-            if calls[0] >= AGRI_MAX_CALLS:
+            if calls[0] >= AGRI_MAX_CALLS or time.monotonic() - t_start > AGRI_BUDGET:
                 late[0] += 1
-                raise AgriStop("이번 실행 호출 수를 다 씀")
+                raise AgriStop("이번 실행 몫을 다 씀")
             calls[0] += 1
         try:
-            for i in range(3):  # 연결 끊김은 다시 (활용신청·한도 문제는 바로 멈춤)
-                try:
-                    return agri_call(cd, a, b)
-                except AgriStop:
-                    raise
-                except Exception:
-                    if i == 2:
-                        raise
-                    time.sleep(2 + i * 3)
+            return agri_call(cd, a, b)
         except AgriStop as e:
-            if "호출 수" not in str(e):
+            if "몫" not in str(e):
                 stop[0] = str(e)
             raise
 
@@ -516,12 +519,15 @@ def build_agri(regions):
         return not fresh
 
     ok, fail, newn = 0, [], 0
-    with ThreadPoolExecutor(max_workers=4) as ex:
+    with ThreadPoolExecutor(max_workers=AGRI_WORKERS) as ex:
         futs = {ex.submit(one, cd): cd for cd in need}
         for fu, cd in futs.items():
             try:
                 newn += 1 if fu.result() else 0
                 ok += 1
+            except AgriStop as e:  # 시간·호출 몫을 다 쓴 곳, 활용신청 전 → 실패로 세지 않음 (다음 실행에 이어서)
+                if "몫" not in str(e) and not str(e).startswith("활용신청"):
+                    fail.append(f"{cd}: {str(e)[:80]}")
             except Exception as e:
                 fail.append(f"{cd}: {str(e)[:80]}")
     have = {f[:-5] for f in os.listdir(out) if f.endswith(".json")}

@@ -75,7 +75,7 @@ def check(env=os.environ):
             if ag.get("stop"):
                 t += f" · 멈춤: {ag['stop']}"
             if ag.get("late"):
-                t += f" · 호출 수가 모자라 {ag['late']}곳은 다음 실행에"
+                t += f" · 시간·호출 수가 모자라 {ag['late']}곳은 다음 실행에"
             add("agri", "농업기상 관측(농장 가까운 날씨)", t, bad=bool(ag.get("fail")) or bool(ag.get("stop")), need=3)
     ar = b.get("archive")
     if ok_build and ar is not None:
