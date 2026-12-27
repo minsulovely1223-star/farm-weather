@@ -173,13 +173,18 @@ h1.withsig{display:flex;flex-wrap:wrap;align-items:center;gap:14px 18px}
 .btn2{font:600 16px Inter,"Noto Sans KR",sans-serif;background:var(--ink);color:var(--canvas);border:0;border-radius:12px;padding:12px 20px;min-height:48px;cursor:pointer;margin-top:10px}
 .dt tr.tgt td{background:var(--soft);font-weight:600}
 @media(max-width:600px){.dt tr.tgt{box-shadow:inset 3px 0 0 var(--primary);background:var(--soft)}}
+.dt.pt th small{display:none;font-size:11px;font-weight:400}
+@media(min-width:601px) and (max-width:900px){.dt.pt th,.dt.pt td{padding-left:8px;padding-right:8px;white-space:normal;word-break:keep-all}.dt.pt td.k,.dt.pt .badge{white-space:nowrap}}
 @media(max-width:600px){
  .dt.pt{display:table;width:100%}.dt.pt thead{display:table-header-group}.dt.pt tbody{display:table-row-group}
- .dt.pt tr{display:table-row;padding:0}.dt.pt th,.dt.pt td{display:table-cell;padding:9px 5px;font-size:13px;white-space:nowrap;border-bottom:1px solid var(--hair)}
- .dt.pt th{font-size:12px}.dt.pt td::before{content:none}.dt.pt td.k{font-size:13px;font-weight:600}.dt.pt td.x{color:var(--ink)}
+ .dt.pt tr{display:table-row;padding:0}.dt.pt th,.dt.pt td{display:table-cell;padding:9px 4px;font-size:13px;white-space:normal;word-break:keep-all;border-bottom:1px solid var(--hair)}
+ .dt.pt td.k,.dt.pt td.lv{white-space:nowrap}.dt.pt td.num{white-space:normal}.dt.pt .nb{white-space:nowrap}body.bigtext .dt.pt td.k{white-space:normal}body.bigtext .dt.pt{zoom:.92}body.bigtext .dt.pt th,body.bigtext .dt.pt td{padding-left:3px;padding-right:3px}body.bigtext .dt.pt th:first-child,body.bigtext .dt.pt td:first-child{padding-left:7px}.dt.pt td.lv{text-align:left}.dt.pt th:first-child,.dt.pt td:first-child{padding-left:8px}
+ .dt.pt .un{display:none}.dt.pt th small{display:block}.dt.pt.ns th:nth-child(5),.dt.pt.ns td:nth-child(5){display:none}
+ .dt.pt th{font-size:12px;vertical-align:top}.dt.pt td::before{content:none}.dt.pt td.k{font-size:13px;font-weight:600}.dt.pt td.x{color:var(--ink)}
  .dt.pt .hm{display:none}.dt.pt .badge{padding:2px 7px;font-size:12px}
  .dt.pt tr.tgt td{background:var(--soft);font-weight:700}.dt.pt tr.tgt td:first-child{box-shadow:inset 3px 0 0 var(--primary)}
 }
+@media(max-width:350px){body.bigtext .dt.pt{zoom:.85}.dt.pt td.k{white-space:normal}.dt.pt th,.dt.pt td{padding-left:3px;padding-right:3px}}
 .tabs button{white-space:nowrap}
 @media(max-width:600px){.tabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));width:100%}.tabs button{padding:10px 4px;font-size:15px}}
 body.bigtext{zoom:1.2}
@@ -1032,7 +1037,7 @@ const agriBox=(a,ds,title,N)=>{const K=Object.keys(AGN).filter(k=>!a.no.includes
  const rs=N>1&&K.includes('rain')&&rn&&rn<N;   // 비 자료가 빠진 날이 있으면 합계가 실제보다 적을 수 있음
  if(miss||rs)nt.push(N>1?`${N}일 중 ${Math.max(miss,rs?N-rn:0)}일은 자료가 비어 있어요${rs?' → 강수량 합계는 실제보다 적을 수 있어요':''}`:'이날 일부 자료가 비어 있어요');
  if(a.no.length)nt.push(`이 관측소는 ${[a.no.includes('tx')&&'기온',a.no.includes('rain')&&'비',a.no.includes('wind')&&'바람'].filter(Boolean).join('·')} 자료가 없어요`);
- return `<div class="agri"><div class="mute small">🌾 ${title} · 농업기상 ${esc(a.st.name)} 관측소 (약 ${a.st.km}km)</div>
+ return `<div class="agri"><div class="mute small">🌾 ${title} · ${esc(a.st.name)} 관측소 (약 ${a.st.km}km)</div>
  <div class="obsg">${K.map(k=>{const x=v(k);return `<div><b>${x.length?G[k](x):'–'}</b><span>${AGN[k]}${k==='rain'&&rs?` (${rn}일치)`:''}</span></div>`}).join('')}</div>
  ${nt.map(x=>`<p class="small" style="margin:6px 0 0">${x}</p>`).join('')}<p class="small mute" style="margin:6px 0 0">자료: 농촌진흥청 국립농업과학원 농업날씨365 · 관측값 그대로 · 관측소 위치가 달라 위 기상청 값과 다를 수 있어요</p></div>`};
 async function obsDays(sido,r,from,to){
@@ -1070,7 +1075,7 @@ async function loadPast(){
  if(!isSim)agriFor(sido,r[0]).then(a=>{const el=$('pagri');if(my!==pastReq||!el)return;if(!a){el.remove();return}
   const a0=ymd(pd),a1=pe?ymd(pe):a0,ds=a.days.filter(x=>x.date>=a0&&x.date<=a1);
   const N=Math.round(((pe||pd)-pd)/864e5)+1,fy=`${+a.from.slice(0,4)}년 ${+a.from.slice(4,6)}월 ${+a.from.slice(6)}일`,has=ds.some(x=>x.x||Object.keys(AGN).some(k=>x[k]!=null));
-  el.innerHTML=has?agriBox(a,ds,pe?`같은 기간 농장 가까운 관측 (${N}일)`:'같은 날 농장 가까운 관측',N):`<p class="small mute">🌾 농업기상 ${esc(a.st.name)} 관측소(약 ${a.st.km}km): ${a1<a.from?`자료가 ${fy}부터 있어요`:'이 날짜는 자료가 비어 있어요'}</p>`});
+  el.innerHTML=has?agriBox(a,ds,pe?`같은 기간 농업기상 관측 (${N}일)`:'같은 날 농업기상 관측',N):`<p class="small mute">🌾 농업기상 ${esc(a.st.name)} 관측소(약 ${a.st.km}km): ${a1<a.from?`자료가 ${fy}부터 있어요`:'이 날짜는 자료가 비어 있어요'}</p>`});
  {// 기간 합계와 최근 5년 같은 때 비교
   const Y=(YR||[]).filter(x=>x),out=[];let cmp='';
   if(pe&&D.length){const sum=D.reduce((a,x)=>a+(+x.rain||0),0),txm=Math.max(...D.map(x=>x.tx??-99)),tnm=Math.min(...D.map(x=>x.tn??99)),wm=Math.max(...D.map(x=>x.wind??0)),sm=Math.max(...D.map(x=>x.snow??0)),rd=D.filter(x=>(+x.rain||0)>=1).length;
@@ -1083,8 +1088,10 @@ async function loadPast(){
   $('phead').innerHTML=`<h2>기상 관측 확인 자료 (참고용)</h2>조회 지역: ${esc(sido)} ${esc(r[0])}<br>관측소: ${esc(stTxt)}<br>조회 날짜: ${pd.getFullYear()}.${pd.getMonth()+1}.${pd.getDate()}${pe?` ~ ${pe.getFullYear()}.${pe.getMonth()+1}.${pe.getDate()}`:' (앞뒤 3일 포함)'}<br>자료 출처: 기상청 지상관측(ASOS) 일자료 (공공데이터포털)<br>출력 시각: ${now.getFullYear()}.${now.getMonth()+1}.${now.getDate()} ${String(now.getHours()).padStart(2,'0')}:${String(now.getMinutes()).padStart(2,'0')} (한국 시간)<br><small>공식 증빙이 필요하면 기상청 '기상증명(날씨확인)' 발급을 함께 받으세요.</small>`;
   $('ptblH').hidden=false;$('ptblH').textContent=pe?`기간 관측값 (${D.length}일)`:'앞뒤 3일 관측값'}
 
- $('ptbl').innerHTML=`<thead><tr><th>날짜</th><th>날씨</th><th>최고 / 최저</th><th>강수</th><th>신적설</th><th>최대풍속</th><th>위험</th></tr></thead><tbody>`+D.map((x,j)=>{let k=0;R.forEach((y,i)=>{if(y[j].total>R[k][j].total)k=i});const q=R[k][j],ql=lv(q.total);
-  return `<tr class="${j===jt?'tgt':''}"><td class="k">${x.m}/${x.dd} (${x.w})${j===jt?' <span class="src hm">피해일</span>':''}</td><td class="x" data-l="날씨">${wx(x)[1]}</td><td class="x num" data-l="기온">${f1(x.tx)}° / ${f1(x.tn)}°</td><td class="x" data-l="강수">${u(x.rain,'mm')}</td><td class="x${x.snow>0?'':' nil'}" data-l="신적설">${u(x.snow,'cm')}</td><td class="x" data-l="풍속">${u(x.wind,'m/s')}</td><td class="lv"><span class="badge c${ql}">${LV[ql]}</span>${ql?` <span class="small hm">${HN[q.top]}·${esc(SP[k].n)}</span>`:''}</td></tr>`}).join('')+'</tbody>';
+ $('ptbl').classList.toggle('ns',!D.some(x=>x.snow>0));   // 휴대폰: 눈 온 날이 없으면 신적설 칸을 제목까지 통째로 뺌 (칸이 밀리지 않게)
+ const pu=(v,s)=>u(v,s).replace(s,`<span class="un">${s}</span>`);
+ $('ptbl').innerHTML=`<thead><tr><th>날짜</th><th>날씨</th><th>최고 / 최저</th><th>강수<small>mm</small></th><th>신적설<small>cm</small></th><th>최대<wbr>풍속<small>m/s</small></th><th>위험</th></tr></thead><tbody>`+D.map((x,j)=>{let k=0;R.forEach((y,i)=>{if(y[j].total>R[k][j].total)k=i});const q=R[k][j],ql=lv(q.total);
+  return `<tr class="${j===jt?'tgt':''}"><td class="k">${x.m}/${x.dd} (${x.w})${j===jt?' <span class="src hm">피해일</span>':''}</td><td class="x" data-l="날씨">${wx(x)[1].replace('구름많음','구름<wbr>많음')}</td><td class="x num" data-l="기온"><span class="nb">${f1(x.tx)}° /</span> <span class="nb">${f1(x.tn)}°</span></td><td class="x" data-l="강수">${pu(x.rain,'mm')}</td><td class="x" data-l="신적설">${pu(x.snow,'cm')}</td><td class="x" data-l="풍속">${pu(x.wind,'m/s')}</td><td class="lv"><span class="badge c${ql}">${LV[ql]}</span>${ql?` <span class="small hm">${HN[q.top]}·${esc(SP[k].n)}</span>`:''}</td></tr>`}).join('')+'</tbody>';
  D=keep.D;R=keep.R;sel=keep.sel;
  if(!live&&YR)setTimeout(()=>{if(my!==pastReq)return;try{p5Show(got.st,prepApi(YR),isSim,stTxt)}catch(e){$('p5').innerHTML='';console.error(e)}},0);
  msg(STATIC?`기상청 관측(ASOS) · ${STATIC.updatedText} 갱신`:live?'기상청 관측(ASOS) (내 컴퓨터 서버)':'예시 화면 (가상 날씨)');

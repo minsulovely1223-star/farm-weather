@@ -10,7 +10,7 @@ on:
 
 permissions:
   contents: read
-  actions: write   # 배포 뒤 사이트 갱신(예보 갱신 및 웹 배포)을 한 번 더 실행
+  actions: write   # 직접 돌렸을 때 사이트 갱신(예보 갱신 및 웹 배포)을 이어서 실행
 
 concurrency:
   group: push-server
@@ -60,8 +60,9 @@ jobs:
         env:
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: node send.mjs --dry --fake
-      - name: 사이트에 알림 서버 연결 (main 에서만)
-        if: github.ref == 'refs/heads/main'
+      # 코드를 올릴 때는 '예보 갱신 및 웹 배포'가 어차피 함께 돌므로 여기서 또 부르지 않음 (예전엔 사이트 갱신이 두 번 돌았음)
+      - name: 사이트에 알림 서버 연결 (Run workflow 로 직접 돌렸을 때만)
+        if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
         env:
           GH_TOKEN: ${{ github.token }}
         run: gh workflow run pages.yml --ref main
