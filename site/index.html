@@ -103,7 +103,7 @@ details[open]{padding-bottom:24px}
 .chips{display:flex;flex-wrap:wrap;gap:4px;margin-top:4px;min-height:22px}
 .chip{font-size:12px;padding:2px 9px;border-radius:9999px;font-weight:600}
 .foot{max-width:none;margin:0;background:var(--deep);color:#c5c0b1;font-size:14px;padding-block:48px}
-#msg{margin:0}.srcs .srch{margin-top:10px}.srcs+.about{border-top:0;margin-top:14px;padding-top:0}.about{margin-top:18px;padding-top:14px;border-top:1px solid var(--hair);font-size:13px;line-height:1.65}.about p{margin:0}.about ul{margin:6px 0 0;padding-left:18px}.about li{margin:2px 0}.about a{color:inherit;text-decoration:underline}
+#msg{margin:0}.srcs+.about{border-top:0;margin-top:14px;padding-top:0}.about{margin-top:18px;padding-top:14px;border-top:1px solid var(--hair);font-size:13px;line-height:1.65}.about p{margin:0}.about ul{margin:6px 0 0;padding-left:18px}.about li{margin:2px 0}.about a{color:inherit;text-decoration:underline}
 .stage{font-size:12px;color:var(--body);display:block;font-weight:400}
 @media(max-width:600px){.band{padding-block:40px}.b-deep{padding-block:0}form.pick{padding:16px}.board{grid-template-columns:58px repeat(var(--n),minmax(0,1fr));gap:2px}.cell{min-height:42px;border-radius:6px}.cell .f{display:none}.cell .v{font-size:15px}.board .h{font-size:10px}.board .rl{font-size:12px}td,th{padding:10px 8px;font-size:14px}.pick label{flex:1 1 100%}.pick select,.pick input{min-width:0;width:100%;max-width:100%;font-size:16px;padding:10px 12px}.pick input[type=date]{display:block;-webkit-appearance:none;appearance:none;text-align:left}.btn{flex:1 1 100%}.lead{font-size:17px}details{padding:4px 16px}.mast nav a{padding:8px 12px}}
 .tabs{display:inline-flex;gap:4px;background:var(--soft);border-radius:12px;padding:4px;margin-top:28px}
@@ -615,18 +615,10 @@ body.first section[class*="v-"],body.first .tabs,body.first #wrn,body.first #goR
 <footer class="wrap foot band">
   <p id="msg"></p>
   <div class="about srcs">
-    <p><b>📚 자료 출처</b> · 모두 <a href="https://www.data.go.kr/" target="_blank" rel="noopener">공공데이터포털</a> 오픈API · 3시간마다 새로 받아요 (실제 발표 시각은 화면 위에 표시)</p>
+    <p><b>📚 자료 출처</b> · <a href="https://www.data.go.kr/" target="_blank" rel="noopener">공공데이터포털</a></p>
     <ul>
-      <li><b>날씨 예보</b> · 기상청 「단기예보 조회서비스」(오늘~3일 뒤), 「중기예보 조회서비스」(4~10일 뒤)</li>
-      <li><b>지난 날씨</b> · 기상청 「지상(종관, ASOS) 일자료 조회서비스」 · 2021년~어제 · 지역에서 가장 가까운 관측소</li>
-      <li><b>태풍·특보</b> · 기상청 「태풍정보 조회서비스」, 「기상특보 조회서비스」</li>
-      <li id="agriSrc"><b>농장 가까운 관측</b> · 농촌진흥청 국립농업과학원 「농업기상 기본 관측데이터 조회」(농업날씨365) · 20km 안에 관측소가 있는 지역만 · 공공누리 제4유형(출처표시·상업적 이용금지·변경금지)이라 값을 그대로 보여 주고 점수 계산에는 쓰지 않아요</li>
-      <li><b>지역 위치</b> · 시·군·구청 부근 대표 좌표 → 기상청 예보 격자로 바꿔 씀</li>
-    </ul>
-    <p class="srch"><b>🧮 이 사이트가 계산한 값</b></p>
-    <ul>
-      <li><b>위험 점수(0~100)·신호등 단계</b> · 위 예보값을 가축별 기준값에 대어 이 사이트가 계산 · 기준값은 국립축산과학원·농촌진흥청 자료 등을 참고한 근사치</li>
-      <li><b>드문 날씨·최근 5년 기록</b> · 기상청 관측값으로 최근 5년 같은 때와 비교</li>
+      <li>기상청 · 단기예보, 중기예보, 지상관측(ASOS), 태풍정보, 기상특보</li>
+      <li id="agriSrc">농촌진흥청 국립농업과학원 · 농업기상 관측(농업날씨365)</li>
     </ul>
   </div>
   <div class="about">
