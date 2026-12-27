@@ -6,7 +6,7 @@
   (지난 실행의 연속 횟수는 GitHub Actions 캐시에 저장)
 - 문제가 있으면 마지막 '점검 결과' 단계가 실패(빨간불) → GitHub 가 실패 메일을 보냄. 바깥 감시(Healthchecks)에도 알림.
 
-환경변수: BUILD_STATUS, SEND_STATUS, STATE(연속 횟수 파일), O_BUILD/O_NPM/O_PUSHSITE/O_PUSHFB/O_DEPLOY/O_DEPLOY2/O_SEND(단계 결과),
+환경변수: BUILD_STATUS, SEND_STATUS, STATE(연속 횟수 파일), O_BUILD/O_ARCHIVE/O_NPM/O_PUSHSITE/O_PUSHFB/O_DEPLOY/O_DEPLOY2/O_SEND(단계 결과),
          HAS_CF, GITHUB_STEP_SUMMARY, GITHUB_OUTPUT, REPORT(바깥 감시로 보낼 짧은 글 파일)
 """
 import json
@@ -63,6 +63,15 @@ def check(env=os.environ):
         add("obs", "관측 자료(5년 기록)", t, bad=bool(ob.get("fail")) or bool(ob.get("down")), need=3)
         if ob.get("snowMissing"):
             add("snow", "관측 눈 항목(ddMefs)", f"{ob['snowMissing']}줄에 없음 → 눈 온 날이 빠질 수 있어요 (기상청 규격 바뀜?)", bad=True)
+    ar = b.get("archive")
+    if ok_build and ar is not None:
+        if ar.get("error"):
+            add("archive", "예보 보관·성적표", f"못 만듦: {ar['error'][:80]}", bad=True, need=3)
+        else:
+            t = f"보관 {ar.get('files', 0)}일치" + (f" (시작 {ar['since']})" if ar.get("since") else "") + f" · 성적표 짝 {ar.get('pairs', 0)}개"
+            if ar.get("saved"):
+                t += " · 오늘 예보 사본 만듦" + (" → 올리지 못함" if o("O_ARCHIVE") == "failure" else "")
+            add("archive", "예보 보관·성적표", t, bad=o("O_ARCHIVE") == "failure", need=3)
     for key, name in (("typhoon", "태풍 정보"), ("warn", "기상특보")):
         v = b.get(key)
         if ok_build and v is not None:

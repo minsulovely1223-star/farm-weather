@@ -88,7 +88,7 @@ def aggregate(items):
         rh = float(v.get("REH", 60))
         o = out.setdefault(d, {"date": d, "temps": [], "thiMax": -99, "rhAtThi": None,
                                "wind": 0.0, "rain": 0.0, "snow": 0.0, "pop": 0, "hours": 0,
-                               "rhs": [], "sky": {}, "pty": set(), "rainMaxH": 0.0})
+                               "rhs": [], "sky": {}, "pty": set(), "rainMaxH": 0.0, "calmH": 0})
         o["temps"].append(t)
         o["hours"] += 1
         x = thi(t, rh)
@@ -104,6 +104,9 @@ def aggregate(items):
         if v.get("PTY", "0") != "0":
             o["pty"].add(v["PTY"])
         o["rainMaxH"] = max(o["rainMaxH"], num(v.get("PCP", "강수없음"), ["강수없음"]))
+        # 서리 잘 생기는 새벽: 0~8시에 맑고(SKY 1) 바람 약한(2m/s 미만) 시간 수
+        if h < "0900" and v.get("SKY", "1") == "1" and float(v.get("WSD", 0)) < 2:
+            o["calmH"] += 1
     res = []
     for d, o in sorted(out.items()):
         if o["hours"] < 6:  # 하루 중 일부 시간만 있는 날은 제외
@@ -118,6 +121,7 @@ def aggregate(items):
         o["sky"] = int(max(sky, key=sky.get))  # 1 맑음, 3 구름많음, 4 흐림
         pty = o.pop("pty")  # 1 비, 2 비/눈, 3 눈, 4 소나기
         o["ptype"] = "눈" if "3" in pty else "비/눈" if "2" in pty else "비" if pty else ""
+        o["calm"] = 1 if o.pop("calmH") >= 3 else 0  # 1: 맑고 바람 약한 새벽이 3시간 이상 → 서리 잘 생김
         res.append(o)
     return res
 

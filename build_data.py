@@ -3,6 +3,7 @@
   python build_data.py          → site/data/ 에 지역별 예보 JSON 생성 (DATA_GO_KR_KEY 필요)
   python build_data.py --mock   → 키 없이 예시 데이터로 생성 (시험용)
 """
+import gzip
 import hashlib
 import json
 import math
@@ -14,7 +15,7 @@ import time
 import urllib.request
 from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
-from datetime import datetime
+from datetime import datetime, timedelta
 
 import app  # 기상청 API 호출·가공 함수 재사용
 
@@ -305,6 +306,173 @@ def build_obs(regions):
     return ok, len(fail)
 
 
+def gdd_series(days, year):
+    """그해 2월 1일부터 하루 평균기온이 5℃를 넘는 만큼을 더한 적산온도 {MMDD: 값} (화면 crop.html 의 addGdd 와 같은 계산)."""
+    g, out = 0.0, {}
+    for d in sorted((d for d in days if d["date"][:4] == str(year)), key=lambda d: d["date"]):
+        md = d["date"][4:]
+        if md >= "0201" and d.get("tx") is not None and d.get("tn") is not None:
+            g += max(0.0, (d["tx"] + d["tn"]) / 2 - 5)
+        out[md] = g
+    return out
+
+
+def build_acc(done):
+    """지역 예보 파일에 acc 를 넣음: 어제까지 가까운 관측소의 올해 적산온도(to·g)와 평년보다 며칠 빠른지(ahead, 봄에만).
+    화면은 여기에 예보 기온을 더해 꽃 필 무렵을 어림함. 관측 파일이 없으면 넣지 않음(달력 기준으로 계산)."""
+    try:
+        mp = json.load(open(os.path.join(OUT, "obs-map.json"), encoding="utf-8"))
+    except Exception as e:
+        print("적산온도: 관측소 목록 없음 ·", e)
+        return 0
+    today = datetime.now(app.KST).date()
+    y = today.year
+    memo, n = {}, 0
+
+    def station(sid):
+        if sid in memo:
+            return memo[sid]
+        res = None
+        try:
+            dd = os.path.join(OUT, "obs", str(sid))
+            cur = json.load(open(os.path.join(dd, f"{y}.json"), encoding="utf-8"))["days"]
+            cur = [d for d in cur if d.get("tx") is not None and d.get("tn") is not None]
+            if cur:
+                last = max(d["date"] for d in cur)
+                ser = gdd_series(cur, y)
+                g = ser.get(last[4:], 0.0) if last[4:] >= "0201" else 0.0
+                res = {"to": last, "g": round(g, 1), "ahead": None}
+                if "0215" <= last[4:] <= "0531" and g > 0:  # 봄에만: 지난 해들은 이 적산온도에 며칠에 닿았나
+                    t0 = datetime.strptime(last, "%Y%m%d").timetuple().tm_yday
+                    diffs = []
+                    for py in range(y - 5, y):
+                        f = os.path.join(dd, f"{py}.json")
+                        if not os.path.exists(f):
+                            continue
+                        ps = gdd_series(json.load(open(f, encoding="utf-8"))["days"], py)
+                        hit = next((md for md in sorted(ps) if ps[md] >= g), None)
+                        if hit and md_ok(hit):
+                            diffs.append(datetime.strptime(f"{py}{hit}", "%Y%m%d").timetuple().tm_yday - t0)
+                    if len(diffs) >= 3:
+                        res["ahead"] = round(sum(diffs) / len(diffs))   # +: 평년보다 빠름
+        except Exception:
+            res = None
+        memo[sid] = res
+        return res
+
+    def md_ok(md):
+        return "0201" <= md <= "0731"
+
+    for (sido, sgg, *_), j in done.items():
+        st = mp.get(f"{sido}|{sgg}")
+        acc = station(st["id"]) if st else None
+        if not acc:
+            continue
+        j["acc"] = dict(acc, st=st["id"])
+        with open(os.path.join(OUT, sido, f"{sgg}.json"), "w", encoding="utf-8") as f:
+            json.dump(j, f, ensure_ascii=False, separators=(",", ":"))
+        n += 1
+    print(f"적산온도: {n}개 지역에 넣음")
+    return n
+
+
+# ── 예보 보관·성적표: 날마다 02시 발표 예보의 사본을 fc-archive 가지에 쌓고(워크플로가 올림),
+#    쌓인 예보와 실제 관측을 짝지어 지역마다 verify/<시도>/<시군구>.json 을 만듦 → 화면이 같은 계산으로 성적표를 냄
+ARCH_IN = os.environ.get("FC_ARCHIVE_DIR")   # fc-archive 가지를 꺼내 둔 폴더 (없으면 성적표 건너뜀)
+ARCH_OUT = os.environ.get("FC_ARCHIVE_OUT")  # 오늘 예보 사본을 쓸 폴더 (없으면 보관 건너뜀)
+FC_KEYS = ("tx", "tn", "rain", "rainMaxH", "snow", "wind", "pop", "sky", "ptype", "calm")
+OB_KEYS = ("tx", "tn", "rain", "rainMaxH", "snow", "wind")
+VERIFY_DAYS = 90          # 최근 며칠을 성적표에 쓰나
+VERIFY_LEADS = (1, 3, 6)  # 며칠 전 예보를 보나 (1: 단기예보, 3·6: 중기예보)
+
+
+def save_archive(done):
+    """오늘 02시 발표 예보 사본 (지역마다 날짜별 값). 23시 발표로 만든 실행(자정~02시)은 건너뜀 → 하루 한 장."""
+    if not ARCH_OUT:
+        return None
+    base = Counter(j["base"] for j in done.values() if j.get("base")).most_common(1)
+    if not base or not base[0][0].endswith("02:00"):
+        return None
+    issued = base[0][0]
+    r = {f"{sido}|{sgg}": [[d["date"], d["src"]] + [d.get(k) for k in FC_KEYS] for d in j["days"]]
+         for (sido, sgg, *_), j in done.items() if j.get("base") == issued}
+    os.makedirs(ARCH_OUT, exist_ok=True)
+    name = issued[:8] + ".json.gz"   # 압축 (하루 약 30KB → 보관 가지가 해마다 10MB 남짓)
+    with gzip.open(os.path.join(ARCH_OUT, name), "wt", encoding="utf-8") as f:
+        json.dump({"v": 1, "issued": issued, "mid": Counter(j["mid"]["tmFc"] for j in done.values() if j.get("mid")).most_common(1)[0][0] if any(j.get("mid") for j in done.values()) else None,
+                   "keys": ["date", "src", *FC_KEYS], "r": r}, f, ensure_ascii=False, separators=(",", ":"))
+    print(f"예보 보관: {name} ({len(r)}개 지역)")
+    return name
+
+
+def build_verify(done):
+    """쌓인 예보 × 실제 관측 짝. 지역 파일: {"since": 보관 시작일, "pairs": [[날짜, 며칠 전, 예보값…, 관측값…, 관측 적산온도]]}"""
+    import glob
+    out = os.path.join(OUT, "verify")
+    os.makedirs(out, exist_ok=True)
+    files = sorted(glob.glob(os.path.join(ARCH_IN, "fc", "*", "*.json*")), key=os.path.basename) if ARCH_IN and os.path.isdir(ARCH_IN) else []
+    since = os.path.basename(files[0])[:8] if files else None
+    today = datetime.now(app.KST).date()
+    first = (today - timedelta(days=VERIFY_DAYS + max(VERIFY_LEADS))).strftime("%Y%m%d")
+    yday = (today - timedelta(days=1)).strftime("%Y%m%d")
+    arch = []
+    for f in files:
+        if os.path.basename(f)[:8] < first:
+            continue
+        try:
+            with (gzip.open(f, "rt", encoding="utf-8") if f.endswith(".gz") else open(f, encoding="utf-8")) as fh:
+                a = json.load(fh)
+            arch.append((a["issued"][:8], a["keys"], a["r"]))
+        except Exception as e:
+            print("  보관 예보 읽기 실패:", os.path.basename(f), str(e)[:60])
+    try:
+        mp = json.load(open(os.path.join(OUT, "obs-map.json"), encoding="utf-8"))
+    except Exception:
+        mp = {}
+    obs_memo, n_pairs = {}, 0
+
+    def obs_of(sid):
+        if sid not in obs_memo:
+            days, gd = {}, {}
+            for y in {today.year - 1, today.year}:
+                try:
+                    lst = json.load(open(os.path.join(OUT, "obs", str(sid), f"{y}.json"), encoding="utf-8"))["days"]
+                except Exception:
+                    continue
+                ser = gdd_series(lst, y)
+                for d in lst:
+                    days[d["date"]] = d
+                    gd[d["date"]] = round(ser.get(d["date"][4:], 0.0), 1) if d["date"][4:] >= "0201" else 0.0
+            obs_memo[sid] = (days, gd)
+        return obs_memo[sid]
+
+    for (sido, sgg, *_), j in done.items():
+        key, pairs = f"{sido}|{sgg}", []
+        st = mp.get(key)
+        if st and arch:
+            od, gd = obs_of(st["id"])
+            for iss, keys, r in arch:
+                i0 = datetime.strptime(iss, "%Y%m%d").date()
+                for row in r.get(key, []):
+                    d = dict(zip(keys, row))
+                    t = d["date"]
+                    lead = (datetime.strptime(t, "%Y%m%d").date() - i0).days
+                    if lead not in VERIFY_LEADS or t > yday or t < first or t not in od:
+                        continue
+                    o = od[t]
+                    pairs.append([t, lead, d["src"]] + [d.get(k) for k in FC_KEYS] + [o.get(k) for k in OB_KEYS] + [gd.get(t)])
+        pairs.sort()
+        n_pairs += len(pairs)
+        path = os.path.join(out, sido)
+        os.makedirs(path, exist_ok=True)
+        with open(os.path.join(path, f"{sgg}.json"), "w", encoding="utf-8") as f:
+            json.dump({"v": 1, "since": since, "keys": ["date", "lead", "src", *["f_" + k for k in FC_KEYS], *["o_" + k for k in OB_KEYS], "gdd"],
+                       "pairs": pairs}, f, ensure_ascii=False, separators=(",", ":"))
+    STATUS.setdefault("archive", {}).update({"files": len(files), "since": since, "pairs": n_pairs})
+    print(f"성적표: 보관 예보 {len(files)}일치 (시작 {since or '없음'}) · 짝 {n_pairs}개")
+    return n_pairs
+
+
 TY_URL = "https://apis.data.go.kr/1360000/TyphoonInfoService/getTyphoonInfo"
 
 
@@ -421,6 +589,16 @@ def main():
     t1 = time.monotonic()
     obs_ok, obs_fail = build_obs(regions)
     STATUS["min"]["obs"] = round((time.monotonic() - t1) / 60, 1)
+    try:
+        build_acc(done)
+    except Exception as e:  # 적산온도를 못 넣어도 화면은 달력 기준으로 계산
+        print("::warning::적산온도를 넣지 못했어요:", str(e)[:120])
+    try:
+        STATUS["archive"] = {"saved": save_archive(done)}
+        build_verify(done)
+    except Exception as e:  # 보관·성적표가 실패해도 예보 화면은 그대로 배포
+        STATUS["archive"] = {"error": str(e)[:120]}
+        print("::warning::예보 보관·성적표를 만들지 못했어요:", str(e)[:120])
     build_typhoon()
     build_warn()
     now = datetime.now(app.KST)

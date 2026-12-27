@@ -1,0 +1,31 @@
+// 농작물 점수 계산 자체 시험: node ops/selftest_crop.mjs (화면 코드를 그대로 읽어 돌림)
+import { loadCropCalc } from './crop_calc.mjs';
+const C = loadCropCalc(), apple = C.CR.find(x => x.n === '사과');
+const day = o => Object.assign({ date: '20270410', m: 4, dd: 10, tx: 15, tn: -1, thiMax: 60, rain: 0, rainMaxH: 0, snow: 0, wind: 2, src: 'fcst', ptype: '', pop: 0, sky: 1 }, o);
+const one = (c, o) => C.scoreCrop(c, [day(o)])[0];
+let bad = 0;
+const t = (name, got, want) => { const ok = JSON.stringify(got) === JSON.stringify(want); console.log(ok ? 'OK  ' : 'FAIL', name, ok ? '' : `→ ${JSON.stringify(got)} (기대 ${JSON.stringify(want)})`); if (!ok) bad++; };
+// 예전과 같아야 하는 것 (적산온도 정보 없으면 달력 기준)
+t('적산온도 없으면 4월 −1℃ = 67점', one(apple, {}).s.low, 67);
+t('8월 비 140mm·바람 13m/s = 종합 76점', one(apple, { date: '20270810', m: 8, tx: 27, tn: 22, rain: 140, rainMaxH: 20, wind: 13, ptype: '비' }).total, 76);
+// 1번: 적산온도로 꽃 필 무렵 어림
+t('싹 트기 전(적산 100): 서리 0점', one(apple, { gdd: 100 }).s.low, 0);
+t('싹 트기 전 단계 이름', one(apple, { gdd: 100 }).stage, '싹 트기 전');
+const mid = one(apple, { gdd: 180, tn: 0 }).s.low;
+t('꽃 피기 전(적산 180) 0℃: 개화기(50점)보다 낮음', mid > 0 && mid < 50, true);
+t('꽃 필 무렵(적산 230) −1℃ = 67점', one(apple, { gdd: 230 }).s.low, 67);
+t('적산온도로 어림했다는 표시', one(apple, { gdd: 230 }).est, true);
+// 2번: 맑고 바람 약한 새벽
+t('맑은 새벽 −1℃ → −2℃로 계산 = 83점', one(apple, { gdd: 230, calm: 1 }).s.low, 83);
+t('맑은 새벽 표시', one(apple, { gdd: 230, calm: 1 }).frost, true);
+t('1월 동해엔 맑은 새벽 보정 안 함', one(apple, { date: '20270115', m: 1, tn: -21, calm: 1 }).frost, false);
+// 관측 일자료 적산온도
+const d = C.addGdd([{ date: '20270131', tx: 20, tn: 10 }, { date: '20270201', tx: 20, tn: 10 }, { date: '20270202', tx: 2, tn: -4 }]);
+t('1월은 더하지 않음, 2/1부터 평균−5℃', d.map(x => x.gdd), [0, 10, 10]);
+t('1월 1일 전부터 이어지지 않는 자료는 적산온도 없음', C.addGdd([{ date: '20270301', tx: 20, tn: 10 }])[0].gdd, undefined);
+// 예보: 어제까지 관측 적산 + 예보 기온
+const f = C.fcGdd({ acc: { to: '20270409', g: 200 }, days: [{ date: '20270410', tx: 20, tn: 10 }, { date: '20270411', tx: 16, tn: 4 }] });
+t('예보 적산온도 이어 가기', f.map(x => x.gdd), [210, 215]);
+t('acc 없으면 그대로', C.fcGdd({ days: [{ date: '20270410' }] })[0].gdd, undefined);
+console.log(bad ? `실패 ${bad}개` : '모두 통과');
+process.exitCode = bad ? 1 : 0;

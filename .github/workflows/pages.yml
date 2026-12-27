@@ -48,6 +48,9 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
+      - name: 지난 보관 예보 꺼내기 (성적표용)
+        continue-on-error: true
+        run: bash ops/archive.sh pull "$RUNNER_TEMP/fc-archive"
       - name: 전국 시군구 예보 만들기
         id: build
         timeout-minutes: 50   # 기상청이 느리거나 멈춰도 이 이상 붙잡히지 않게 (연속 실패면 그 전에 스스로 멈춤)
@@ -55,7 +58,14 @@ jobs:
           DATA_GO_KR_KEY: ${{ secrets.DATA_GO_KR_KEY || vars.DATA_GO_KR_KEY }}
           BUILD_STATUS: ${{ runner.temp }}/build-status.json
           PYTHONUNBUFFERED: "1"   # 기록에 줄마다 실제 시각이 찍히게
+          FC_ARCHIVE_DIR: ${{ runner.temp }}/fc-archive   # 지난 보관 예보 (성적표 만들기)
+          FC_ARCHIVE_OUT: ${{ runner.temp }}/fc-new       # 오늘 예보 사본 (아래 단계가 보관 가지에 올림)
         run: python build_data.py
+      - name: 오늘 예보 보관 (하루 한 번 · fc-archive 가지)
+        id: archive
+        if: steps.build.outcome == 'success'
+        continue-on-error: true
+        run: bash ops/archive.sh push "$RUNNER_TEMP/fc-archive" "$RUNNER_TEMP/fc-new"
       # ── 실제 알림 (알림 서버 비밀값이 있을 때만 · 실패해도 사이트 배포는 계속)
       - uses: actions/setup-node@v4
         if: env.HAS_CF == 'true'
@@ -136,6 +146,7 @@ jobs:
           STATE: .ops-state/state.json
           REPORT: ${{ runner.temp }}/check.txt
           O_BUILD: ${{ steps.build.outcome }}
+          O_ARCHIVE: ${{ steps.archive.outcome }}
           O_NPM: ${{ steps.npm.outcome }}
           O_PUSHSITE: ${{ steps.pushsite.outcome }}
           O_PUSHFB: ${{ steps.pushfb.outcome }}

@@ -45,9 +45,13 @@ farm-weather/
 ├─ site/                   웹에 공개되는 화면 (index.html 가축 · crop.html 농작물 · regions.js 시군구 좌표)
 ├─ build_data.py           전국 예보·관측 파일 만들기 (app.py · stations.py 의 기상청 호출 함수 사용)
 ├─ ops/check_run.py        실행 점검 (한글 요약표·연속 실패 세기)
+├─ ops/archive.sh          예보 보관 (fc-archive 가지, 성적표용)
+├─ ops/calibrate.mjs       피해 기록으로 기준값 맞춰 보기 (서식 ops/damage_template.csv)
+├─ ops/selftest_crop.mjs   농작물 점수 계산 자체 시험
 ├─ push/                   알림: worker.js(알림 서버) · send.mjs(보내기) · setup.mjs(준비) · cf.mjs(Cloudflare 도우미)
 ├─ docs/고장났을때.md       고장 대응 순서
 ├─ docs/작업기록.md         지금까지 만든 내용과 위험 계산 기준
+├─ docs/정밀도_높이기.md    적산온도·맑은 새벽·예보 보관·성적표·기준값 보정·농업기상 관측
 └─ .github/workflows/      pages.yml(예보 갱신 및 웹 배포) · push-server.yml(알림 서버 배포)
 ```
 
