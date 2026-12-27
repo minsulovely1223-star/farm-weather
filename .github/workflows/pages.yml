@@ -5,6 +5,11 @@ on:
     - cron: "47 */3 * * *"   # 3시간마다 47분 (18시 중기예보 발표 직후를 피함)
     - cron: "7 22 * * *"     # 아침 7시(한국) 한 번 더: 밤사이 미룬 알림 보내기
   workflow_dispatch:          # Actions 탭에서 '지금 실행' 가능
+    inputs:
+      retry:
+        description: "자동으로 쓰는 칸이에요. 그대로 두세요"
+        type: boolean
+        default: false
   push:
     branches: [main]
 
@@ -12,6 +17,7 @@ permissions:
   contents: write   # 60일 자동 중지 방지용 빈 기록
   pages: write
   id-token: write
+  actions: write    # 자료 서버에 닿지 않는 컴퓨터에 걸리면 새 컴퓨터로 한 번 더 실행
 
 concurrency:
   group: pages
@@ -28,14 +34,20 @@ jobs:
       HAS_CF: ${{ secrets.CLOUDFLARE_API_TOKEN != '' }}
       HAS_HC: ${{ secrets.HEALTHCHECK_URL != '' }}   # 바깥 감시(Healthchecks) 주소가 있으면 시작·끝을 알림 (없으면 건너뜀)
     steps:
+      - uses: actions/checkout@v4
+      # NET=ok 면 진행. NET=moved 면 새 컴퓨터로 넘긴 것 → 아래 단계를 모두 건너뛰고 조용히 끝냄
+      - name: 자료 서버에 닿는지 확인 (안 닿으면 새 컴퓨터로 한 번 더)
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RETRY: ${{ inputs.retry || false }}
+        run: bash ops/net_check.sh
       - name: 바깥 감시에 시작 알리기 (Healthchecks)
-        if: env.HAS_HC == 'true'
+        if: env.NET == 'ok' && env.HAS_HC == 'true'
         env:
           HC: ${{ secrets.HEALTHCHECK_URL }}
         run: curl -fsS -m 10 --retry 3 "$HC/start" > /dev/null || echo "::warning::바깥 감시에 시작을 알리지 못했어요"
-      - uses: actions/checkout@v4
       - name: 60일 자동 중지 방지 (50일마다 빈 기록 남김)
-        if: github.event_name == 'schedule'
+        if: env.NET == 'ok' && github.event_name == 'schedule'
         run: |
           days=$(( ( $(date +%s) - $(git log -1 --format=%ct) ) / 86400 ))
           echo "마지막 변경 후 ${days}일"
@@ -46,13 +58,16 @@ jobs:
             git push
           fi
       - uses: actions/setup-python@v5
+        if: env.NET == 'ok'
         with:
           python-version: "3.12"
       - name: 지난 보관 예보 꺼내기 (성적표용)
+        if: env.NET == 'ok'
         continue-on-error: true
         run: bash ops/archive.sh pull "$RUNNER_TEMP/fc-archive"
       - name: 전국 시군구 예보 만들기
         id: build
+        if: env.NET == 'ok'
         timeout-minutes: 50   # 기상청이 느리거나 멈춰도 이 이상 붙잡히지 않게 (연속 실패면 그 전에 스스로 멈춤)
         env:
           DATA_GO_KR_KEY: ${{ secrets.DATA_GO_KR_KEY || vars.DATA_GO_KR_KEY }}
@@ -68,18 +83,18 @@ jobs:
         run: bash ops/archive.sh push "$RUNNER_TEMP/fc-archive" "$RUNNER_TEMP/fc-new"
       # ── 실제 알림 (알림 서버 비밀값이 있을 때만 · 실패해도 사이트 배포는 계속)
       - uses: actions/setup-node@v4
-        if: env.HAS_CF == 'true'
+        if: env.NET == 'ok' && env.HAS_CF == 'true'
         with:
           node-version: "22"
       - name: 알림 도구 설치
         id: npm
-        if: env.HAS_CF == 'true'
+        if: env.NET == 'ok' && env.HAS_CF == 'true'
         continue-on-error: true
         working-directory: push
         run: npm ci --no-audit --no-fund
       - name: 사이트에 알림 서버 주소 넣기 (push.json)
         id: pushsite
-        if: env.HAS_CF == 'true'
+        if: env.NET == 'ok' && env.HAS_CF == 'true'
         continue-on-error: true
         working-directory: push
         env:
@@ -91,7 +106,7 @@ jobs:
       - name: 알림 서버 주소를 못 만들었으면 지난번 것 다시 쓰기
         id: pushfb
         # Cloudflare 가 잠깐 응답하지 않아도 사이트에 「시험 단계」 안내가 뜨지 않게
-        if: env.HAS_CF == 'true'
+        if: env.NET == 'ok' && env.HAS_CF == 'true'
         continue-on-error: true
         run: |
           if [ -s site/push.json ]; then echo "push.json 있음"; exit 0; fi
@@ -102,13 +117,17 @@ jobs:
             echo "::error::알림 서버 주소(push.json)를 만들지 못했어요"; exit 1
           fi
       - uses: actions/configure-pages@v5
+        if: env.NET == 'ok'
       - uses: actions/upload-pages-artifact@v3
+        if: env.NET == 'ok'
         with:
           path: site
       - name: 올린 사이트 파일이 준비될 때까지 잠깐 기다리기
         # 관측 자료가 5년치라 파일이 커져서, 올린 직후 바로 찾으면 못 찾을 때가 있음
+        if: env.NET == 'ok'
         run: sleep 15
       - id: deploy
+        if: env.NET == 'ok'
         continue-on-error: true
         uses: actions/deploy-pages@v4
       - name: 배포가 실패하면 30초 뒤 한 번 더
@@ -130,7 +149,7 @@ jobs:
         run: node send.mjs --status "$RUNNER_TEMP/send-status.json"
       # ── 점검: 위 단계들 중 '실패해도 계속'인 것들의 숨은 실패를 찾아 한글 요약표(Summary)로 남김. 문제면 빨간불 + 바깥 감시 알림
       - name: 지난 점검 기록 불러오기 (연속 실패 횟수)
-        if: always()
+        if: always() && env.NET != 'moved'
         continue-on-error: true
         uses: actions/cache/restore@v4
         with:
@@ -139,7 +158,7 @@ jobs:
           restore-keys: ops-state-
       - name: 점검
         id: check
-        if: always()
+        if: always() && env.NET != 'moved'
         env:
           BUILD_STATUS: ${{ runner.temp }}/build-status.json
           SEND_STATUS: ${{ runner.temp }}/send-status.json
@@ -162,7 +181,7 @@ jobs:
           path: .ops-state
           key: ops-state-${{ github.run_id }}-${{ github.run_attempt }}
       - name: 바깥 감시에 결과 알리기 (Healthchecks)
-        if: always() && env.HAS_HC == 'true'
+        if: always() && env.NET != 'moved' && env.HAS_HC == 'true'
         env:
           HC: ${{ secrets.HEALTHCHECK_URL }}
         run: |

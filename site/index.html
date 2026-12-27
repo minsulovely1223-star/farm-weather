@@ -905,19 +905,22 @@ async function load(){
 // ⑤ 기상청 기상특보 (발효 현황 글을 읽어 우리 시군에 해당하는지 확인)
 const WRN_DEMO={demo:1,tmFc:'예시',t6:'o 한파주의보 : 충청북도(제천, 단양, 충주, 청주), 강원도(강원북부산지, 철원, 화천)\no 건조주의보 : 경상북도(포항, 경주), 부산',t7:'(1) 대설 예비특보\n o 12월 5일 밤: 전북자치도(무주, 진안, 장수)'};
 let WRN=null;
-const PROV={'서울특별시':['서울'],'부산광역시':['부산'],'대구광역시':['대구'],'인천광역시':['인천'],'광주광역시':['광주'],'대전광역시':['대전'],'울산광역시':['울산'],'세종특별자치시':['세종'],'경기도':['경기'],'강원특별자치도':['강원'],'충청북도':['충청북도','충북'],'충청남도':['충청남도','충남'],'전북특별자치도':['전라북도','전북'],'전라남도':['전라남도','전남'],'경상북도':['경상북도','경북'],'경상남도':['경상남도','경남'],'제주특별자치도':['제주']};
+const PROV={'서울특별시':['서울'],'부산광역시':['부산'],'대구광역시':['대구'],'인천광역시':['인천'],'광주광역시':['광주','전남광주'],'대전광역시':['대전'],'울산광역시':['울산'],'세종특별자치시':['세종'],'경기도':['경기'],'강원특별자치도':['강원'],'충청북도':['충청북도','충북'],'충청남도':['충청남도','충남'],'전북특별자치도':['전라북도','전북'],'전라남도':['전라남도','전남'],'경상북도':['경상북도','경북'],'경상남도':['경상남도','경남'],'제주특별자치도':['제주']};
 const ISLE={'울릉도':['경상북도','울릉군'],'흑산도':['전라남도','신안군'],'서해5도':['인천광역시','옹진군'],'거문도':['전라남도','여수시'],'추자도':['제주특별자치도','제주시']};
 function splitTop(t){const o=[];let d=0,b='';for(const ch of t){if(ch==='('||ch==='（')d++;if(ch===')'||ch==='）')d--;if(ch===','&&!d){o.push(b.trim());b=''}else b+=ch}if(b.trim())o.push(b.trim());return o}
+const SEA=/바다|해상$/;   // 바다 특보(앞바다·먼바다·제주도전해상)는 시군 특보로 세지 않음
 function wrnFor(sido,sgg){if(!WRN||WRN.error||!WRN.t6&&WRN.t6!=='')return null;
- const al=PROV[sido]||[sido.slice(0,2)],base=sgg.replace(/(특별자치시|시|군|구)$/,''),out=[];
+ const al=PROV[sido]||[sido.slice(0,2)],base=sido==='광주광역시'?'광주':sgg.replace(/(특별자치시|시|군|구)$/,''),out=[];   // 광주는 '전남광주통합시(광주, …)'처럼 발표
  for(const line of String(WRN.t6).split(/\r?\n/)){const m=line.match(/^\s*o\s*([^:：]+?)\s*[:：]\s*(.+)$/);if(!m)continue;
   for(const seg of splitTop(m[2])){const mm=seg.match(/^([^(（]+)(?:[(（](.*)[)）])?$/);if(!mm)continue;const nm=mm[1].trim();
    const isl=Object.keys(ISLE).find(k=>nm.startsWith(k));if(isl){if(ISLE[isl][0]===sido)out.push({w:m[1].trim(),st:ISLE[isl][1]===sgg?'mine':'part',sub:[nm]});continue}
-   if(!al.some(a=>nm.startsWith(a)))continue;
+   if(SEA.test(nm)||!al.some(a=>nm.startsWith(a)))continue;
+   if(/제외\s*$/.test(mm[2]||'')){const no=mm[2].replace(/\s*제외\s*$/,'').split(',').map(x=>x.trim()).some(x=>x===base||x===sgg);out.push({w:m[1].trim(),st:no?'part':'mine',sub:no?[mm[2].trim()]:[]});continue}   // '(군위 제외)'
    const sub=mm[2]?mm[2].split(',').map(x=>x.trim()).filter(Boolean):[];
    const hit=!sub.length||(base.length>=2&&sub.some(x=>x.includes(base)||base.includes(x.replace(/(평지|산지|북부|남부|동부|서부|중부)$/,''))&&x.replace(/(평지|산지|북부|남부|동부|서부|중부)$/,'').length>=2));
    out.push({w:m[1].trim(),st:hit?'mine':'part',sub})}}
- const pre=String(WRN.t7||'').split(/\r?\n/).filter(l=>al.some(a=>l.includes(a))).map(l=>l.replace(/^\s*o\s*/,'').trim());
+ const pre=String(WRN.t7||'').split(/\r?\n/).map(l=>{const m=l.match(/^\s*o\s*(.+?)\s*[:：]\s*(.+)$/);if(!m)return '';
+  const sg=splitTop(m[2]).filter(x=>{const n=x.split(/[(（]/)[0].trim();return !SEA.test(n)&&al.some(a=>n.startsWith(a))});return sg.length?`${m[1]}: ${sg.join(', ')}`:''}).filter(Boolean);
  return {list:out,pre}}
 function showWrn(){const box=$('wrn');if(!box)return;if(TAB==='past'){box.hidden=true;return}if(isAll()){showWrnAll(box);return}const sido=SD(),sgg=$('sgg').value,r=wrnFor(sido,sgg);if(!r){box.hidden=true;return}
  const mine=r.list.filter(x=>x.st==='mine'),part=r.list.filter(x=>x.st==='part'),when=`<span class="wt">기상청 특보 · ${WRN.demo?'예시 화면':esc(WRN.tmFc||'')}</span>`;
@@ -1018,12 +1021,20 @@ async function agriFor(sido,sgg){if(!STATIC)return null;
  const st=AGM[sido+'|'+sgg];if(!st)return null;
  if(!AGF[st.cd])AGF[st.cd]=fetch(`data/agri/${encodeURIComponent(st.cd)}.json?v=${STATIC.updated}`).then(r=>r.ok?r.json():null).catch(()=>null);
  const j=await AGF[st.cd];if(!j||!j.rows)return null;$('agriSrc').hidden=false;
- return {st,days:j.rows.map(r=>Object.fromEntries(j.keys.map((k,i)=>[k,r[i]])))}}
-const agriBox=(a,ds,title)=>{const v=(f,g)=>{const x=ds.map(d=>d[f]).filter(x=>x!=null);return x.length?g(x):null};
- const tx=v('tx',x=>Math.max(...x)),tn=v('tn',x=>Math.min(...x)),rn=v('rain',x=>Math.round(x.reduce((s,y)=>s+y,0)*10)/10),wm=v('wind',x=>Math.max(...x));
+ const all=j.rows.map(r=>Object.fromEntries(j.keys.map((k,i)=>[k,r[i]]))),no=Object.keys(AGN).filter(k=>all.every(d=>d[k]==null)),sus=j.sus||{};
+ return {st,from:j.from,no,days:all.map(d=>{const x=sus[d.date];if(x){d.x=x;x.forEach(k=>d[k]=null)}return d})}}
+// 기기 이상으로 보이는 값(sus: 자료를 만들 때 기상청 값과 견줘 표시한 것)은 고치지 않고 빼고 보여 줌. no: 이 관측소가 재지 않는 항목
+const AGN={tx:'최고기온',tn:'최저기온',rain:'강수량',wind:'최대풍속'};
+const agriBox=(a,ds,title,N)=>{const K=Object.keys(AGN).filter(k=>!a.no.includes(k)),v=k=>ds.map(d=>d[k]).filter(x=>x!=null),md=x=>`${+x.slice(4,6)}/${+x.slice(6)}`,nt=[];
+ const G={tx:x=>f1(Math.max(...x))+'°C',tn:x=>f1(Math.min(...x))+'°C',rain:x=>f1(Math.round(x.reduce((s,y)=>s+y,0)*10)/10)+'mm',wind:x=>f1(Math.max(...x))+'m/s'};
+ const bad=ds.filter(d=>d.x),miss=N-Math.min(N,...K.map(k=>ds.filter(d=>d[k]!=null||(d.x||[]).includes(k)).length)),rn=v('rain').length;
+ if(bad.length)nt.push(`⚠️ 기상청 값과 크게 달라 기기 이상일 수 있는 값은 뺐어요: ${bad.slice(0,3).map(d=>`${md(d.date)} ${d.x.map(k=>AGN[k]).join('·')}`).join(', ')}${bad.length>3?` 외 ${bad.length-3}일`:''}`);
+ const rs=N>1&&K.includes('rain')&&rn&&rn<N;   // 비 자료가 빠진 날이 있으면 합계가 실제보다 적을 수 있음
+ if(miss||rs)nt.push(N>1?`${N}일 중 ${Math.max(miss,rs?N-rn:0)}일은 자료가 비어 있어요${rs?' → 강수량 합계는 실제보다 적을 수 있어요':''}`:'이날 일부 자료가 비어 있어요');
+ if(a.no.length)nt.push(`이 관측소는 ${[a.no.includes('tx')&&'기온',a.no.includes('rain')&&'비',a.no.includes('wind')&&'바람'].filter(Boolean).join('·')} 자료가 없어요`);
  return `<div class="agri"><div class="mute small">🌾 ${title} · 농업기상 ${esc(a.st.name)} 관측소 (약 ${a.st.km}km)</div>
- <div class="obsg"><div><b>${tx==null?'–':f1(tx)+'°C'}</b><span>최고기온</span></div><div><b>${tn==null?'–':f1(tn)+'°C'}</b><span>최저기온</span></div><div><b>${rn==null?'–':f1(rn)+'mm'}</b><span>강수량</span></div><div><b>${wm==null?'–':f1(wm)+'m/s'}</b><span>최대풍속</span></div></div>
- <p class="small mute" style="margin:6px 0 0">자료: 농촌진흥청 국립농업과학원 농업날씨365 · 관측값 그대로 · 관측소 위치가 달라 위 기상청 값과 다를 수 있어요</p></div>`};
+ <div class="obsg">${K.map(k=>{const x=v(k);return `<div><b>${x.length?G[k](x):'–'}</b><span>${AGN[k]}${k==='rain'&&rs?` (${rn}일치)`:''}</span></div>`}).join('')}</div>
+ ${nt.map(x=>`<p class="small" style="margin:6px 0 0">${x}</p>`).join('')}<p class="small mute" style="margin:6px 0 0">자료: 농촌진흥청 국립농업과학원 농업날씨365 · 관측값 그대로 · 관측소 위치가 달라 위 기상청 값과 다를 수 있어요</p></div>`};
 async function obsDays(sido,r,from,to){
  if(STATIC){if(!OBSMAP){const m=await fetch(`data/obs-map.json?v=${STATIC.updated}`);if(!m.ok)throw new Error('관측 자료 목록 없음');OBSMAP=await m.json()}
   const st=OBSMAP[sido+'|'+r[0]];if(!st)throw new Error('가까운 관측소 없음');
@@ -1053,12 +1064,13 @@ async function loadPast(){
 
  $('pastTitle').innerHTML=`피해일 날씨 조회${isSim?'<span class="areaBadge">예시 날씨</span>':''}`;
  $('psum').innerHTML=(pnote?`<p class="small mute">${pnote}</p>`:'')+(jt<0?`<div class="err">${pd.getFullYear()}년 ${pd.getMonth()+1}월 ${pd.getDate()}일은 ${esc(stTxt)} 관측값 없음(결측) · 앞뒤 날짜를 참고하세요.</div>`:`<div class="psum"><div><div class="mute small">${esc(sido)} ${esc(r[0])} · ${esc(stTxt)}</div>
-  ${pe?`<div class="mute small" style="margin-top:6px">기간 ${pd.getMonth()+1}/${pd.getDate()} ~ ${pe.getMonth()+1}/${pe.getDate()} 중 가장 위험한 날</div>`:''}<div class="big">${pd.getFullYear()}년 ${d.m}월 ${d.dd}일(${d.w}) ${wx(d)[1]}</div>
+  ${pe?`<div class="mute small" style="margin-top:6px">기간 ${pd.getMonth()+1}/${pd.getDate()} ~ ${pe.getMonth()+1}/${pe.getDate()} 중 가장 위험한 날</div>`:''}<div class="big">${+d.date.slice(0,4)}년 ${d.m}월 ${d.dd}일(${d.w}) ${wx(d)[1]}</div>
   <div><span class="lvl c${l}">${LV[l]}</span>&nbsp; ${l?`${HN[e.top]} · ${esc(who.join(', '))}`:'큰 기상 위험 없음'}</div>
   <div class="obsg">${vals.map(v=>`<div><b>${v[1]}</b><span>${v[0]}</span></div>`).join('')}</div></div></div>`)+'<div id="pagri"></div>';
  if(!isSim)agriFor(sido,r[0]).then(a=>{const el=$('pagri');if(my!==pastReq||!el)return;if(!a){el.remove();return}
   const a0=ymd(pd),a1=pe?ymd(pe):a0,ds=a.days.filter(x=>x.date>=a0&&x.date<=a1);
-  el.innerHTML=ds.length?agriBox(a,ds,pe?`같은 기간 농장 가까운 관측 (${ds.length}일)`:'같은 날 농장 가까운 관측'):`<p class="small mute">🌾 농업기상 ${esc(a.st.name)} 관측소(약 ${a.st.km}km): 이 날짜 자료 없음 · 작년 1월부터 있어요</p>`});
+  const N=Math.round(((pe||pd)-pd)/864e5)+1,fy=`${+a.from.slice(0,4)}년 ${+a.from.slice(4,6)}월 ${+a.from.slice(6)}일`,has=ds.some(x=>x.x||Object.keys(AGN).some(k=>x[k]!=null));
+  el.innerHTML=has?agriBox(a,ds,pe?`같은 기간 농장 가까운 관측 (${N}일)`:'같은 날 농장 가까운 관측',N):`<p class="small mute">🌾 농업기상 ${esc(a.st.name)} 관측소(약 ${a.st.km}km): ${a1<a.from?`자료가 ${fy}부터 있어요`:'이 날짜는 자료가 비어 있어요'}</p>`});
  {// 기간 합계와 최근 5년 같은 때 비교
   const Y=(YR||[]).filter(x=>x),out=[];let cmp='';
   if(pe&&D.length){const sum=D.reduce((a,x)=>a+(+x.rain||0),0),txm=Math.max(...D.map(x=>x.tx??-99)),tnm=Math.min(...D.map(x=>x.tn??99)),wm=Math.max(...D.map(x=>x.wind??0)),sm=Math.max(...D.map(x=>x.snow??0)),rd=D.filter(x=>(+x.rain||0)>=1).length;

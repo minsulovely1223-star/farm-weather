@@ -26,6 +26,12 @@ t('1월 1일 전부터 이어지지 않는 자료는 적산온도 없음', C.add
 // 예보: 어제까지 관측 적산 + 예보 기온
 const f = C.fcGdd({ acc: { to: '20270409', g: 200 }, days: [{ date: '20270410', tx: 20, tn: 10 }, { date: '20270411', tx: 16, tn: 4 }] });
 t('예보 적산온도 이어 가기', f.map(x => x.gdd), [210, 215]);
+// 관측이 며칠 비었을 때: 달력 기준으로 바뀌지 않고 이어 감 (3월 초 사과에 없는 서리 위험이 켜지던 문제)
+const gap = C.fcGdd({ acc: { to: '20270305', g: 30 }, days: [{ date: '20270310', tx: 12, tn: 2 }, { date: '20270311', tx: 12, tn: 2 }] });
+t('관측 4일 공백: 하루 평균 2씩 더해 이어 가기', gap.map(x => x.gdd), [40, 42]);
+t('관측 4일 공백 뒤 3월 초 −4℃: 싹 트기 전이라 저온 0점', one(apple, { date: '20270310', m: 3, dd: 10, tn: -4, gdd: gap[0].gdd }).s.low, 0);
+t('1월 공백은 더하지 않음', C.fcGdd({ acc: { to: '20270128', g: 0 }, days: [{ date: '20270203', tx: 12, tn: 2 }] })[0].gdd, 6);
+t('한 달 넘게 비면 어림하지 않음', C.fcGdd({ acc: { to: '20270201', g: 5 }, days: [{ date: '20270310', tx: 12, tn: 2 }] })[0].gdd, undefined);
 t('acc 없으면 그대로', C.fcGdd({ days: [{ date: '20270410' }] })[0].gdd, undefined);
 console.log(bad ? `실패 ${bad}개` : '모두 통과');
 process.exitCode = bad ? 1 : 0;

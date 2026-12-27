@@ -72,11 +72,18 @@ def check(env=os.environ):
             add("agri", "농업기상 관측(농장 가까운 날씨)", f"건너뜀 · {ag['skip']}")
         else:
             t = f"관측소 {ag.get('ok', 0)}/{ag.get('total', 0)}곳 · 지역 {ag.get('regions', 0)}곳 연결 · 새로 받음 {ag.get('new', 0)}곳 · 호출 {ag.get('calls', 0)}번"
+            old, tot = ag.get("old", 0), ag.get("total", 0)
+            if old:  # 화면에는 지난 자료가 보임 → '정상'으로 숨기지 않고 몇 곳인지 적음
+                t += f" · 새로 못 받아 지난 자료로 보여 주는 곳 {old}곳"
+            if ag.get("fail"):
+                t += f" · 자료가 전혀 없는 곳 {ag['fail']}곳"
             if ag.get("stop"):
                 t += f" · 멈춤: {ag['stop']}"
+            if ag.get("sus"):
+                t += f" · 기기 이상으로 보여 뺀 값 {ag['sus']}개(작년 1월부터)"
             if ag.get("late"):
                 t += f" · 시간·호출 수가 모자라 {ag['late']}곳은 다음 실행에"
-            add("agri", "농업기상 관측(농장 가까운 날씨)", t, bad=bool(ag.get("fail")) or bool(ag.get("stop")), need=3)
+            add("agri", "농업기상 관측(농장 가까운 날씨)", t, bad=bool(ag.get("fail")) or bool(ag.get("stop")) or old >= max(3, tot // 10), need=3)
     ar = b.get("archive")
     if ok_build and ar is not None:
         if ar.get("error"):

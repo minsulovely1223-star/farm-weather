@@ -20,6 +20,7 @@ from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta
 
 import app  # 기상청 API 호출·가공 함수 재사용
+import stations
 
 ROOT = os.path.dirname(os.path.abspath(__file__))
 OUT = os.path.join(ROOT, "site", "data")
@@ -321,6 +322,7 @@ AGRI_MAX_CALLS = 400  # 한 번 실행에 부를 수 있는 최대 횟수 (하�
 AGRI_BUDGET = 8 * 60  # 농업기상은 8분까지만 (남은 관측소는 다음 실행에) → 예보 배포가 늦어지지 않게
 AGRI_WORKERS = 2      # 동시에 부르는 수 (서버가 연결을 자주 끊어서 적게)
 AGRI_FIELDS = {"tx": "hghst_Artmp", "tn": "lowst_Artmp", "rain": "rn", "wind": "max_Wind"}
+AGRI_NOTEMP = 0.1     # 기온이 있는 날이 이보다 적은 관측소는 '기온을 재지 않는 곳'으로 보고 다음으로 가까운 곳을 찾음
 AGRI_KEYS = ["date", *AGRI_FIELDS]  # 파일에는 [날짜, 최고, 최저, 강수, 최대풍속] 줄로 저장 (크기 절반)
 
 
@@ -443,6 +445,46 @@ def agri_prev(cd):
         return None
 
 
+def agri_suspect(lat, lon, days):
+    """관측기기 이상으로 보이는 값 찾기 → {날짜: [항목]}. 값은 고치지 않고 표시만 함 (화면에서 그 값을 빼고 보여 줌).
+    가까운 기상청 관측소와 견줌. 기온은 두 곳의 '평소 차이'(가운데값)를 뺀 뒤 봄 → 원래 추운 산지는 걸리지 않음.
+    기준은 2025~2026년 관측소 133곳 자료로 정함 (정상 값은 거의 모두 9℃ 안, 고장 값은 10℃ 넘게 떨어져 있음)."""
+    import statistics
+    root, near = os.path.join(OUT, "obs"), None
+    for s in sorted(stations.STATIONS, key=lambda s: math.hypot((s[2] - lat) * 111.0, (s[3] - lon) * 111.0 * math.cos(math.radians(lat)))):
+        if os.path.isdir(os.path.join(root, str(s[0]))):
+            near = os.path.join(root, str(s[0]))
+            break
+    ob = {}
+    for y in sorted({d["date"][:4] for d in days}) if near else ():
+        try:
+            ob.update({r["date"]: r for r in json.load(open(os.path.join(near, f"{y}.json"), encoding="utf-8"))["days"]})
+        except Exception:
+            pass
+    usual = {}
+    for k in ("tx", "tn"):
+        v = [d[k] - ob[d["date"]][k] for d in days if d.get(k) is not None and ob.get(d["date"], {}).get(k) is not None]
+        usual[k] = statistics.median(v) if len(v) >= 20 else None
+    bad = {}
+    for d in days:
+        o, hit = ob.get(d["date"], {}), []
+        for k in ("tx", "tn"):
+            v = d.get(k)
+            if v is None:
+                continue
+            off = abs(v - o[k] - (usual[k] or 0)) if o.get(k) is not None else 0
+            if v < -35 or v > 45 or off >= (10 if usual[k] is not None else 15) or (v == 0 and off >= 5):  # 한여름에 딱 0.0 = 빈 값
+                hit.append(k)
+        r, w, m = d.get("rain"), d.get("wind"), d["date"][4:6]
+        if r is not None and o.get("rain") is not None and o["rain"] < 5 and r >= (50 if m in ("12", "01", "02") else 150):
+            hit.append("rain")
+        if w is not None and (w >= 60 or (w >= 25 and o.get("wind") is not None and w >= 3 * o["wind"])):
+            hit.append("wind")
+        if hit:
+            bad[d["date"]] = hit
+    return bad
+
+
 def build_agri(regions):
     """지역 → 가장 가까운 농업기상 관측소(20km 안) 짝(agri-map.json)과 관측소별 일자료."""
     from datetime import date, timedelta
@@ -462,16 +504,9 @@ def build_agri(regions):
         dy = (s[2] - lat) * 111.0
         dx = (s[3] - lon) * 111.0 * math.cos(math.radians(lat))
         return math.hypot(dx, dy)
-    mp, need = {}, {}
-    for sido, sgg, lat, lon in regions:
-        s = min(usable, key=lambda x: km(lat, lon, x))
-        d = km(lat, lon, s)
-        if d <= AGRI_KM:
-            mp[f"{sido}|{sgg}"] = {"cd": s[0], "name": s[1], "km": round(d, 1), "alt": s[4]}
-            need[s[0]] = s
     out = os.path.join(OUT, "agri")
     os.makedirs(out, exist_ok=True)
-    calls, stop, late = [0], [None], [0]
+    calls, stop, late, need = [0], [None], [0], {}
     lock, t_start = threading.Lock(), time.monotonic()
 
     def call(cd, a, b):
@@ -490,12 +525,14 @@ def build_agri(regions):
             raise
 
     def one(cd):
+        """→ (결과 "new"·"same"·"old"(새로 못 받아 지난 자료), 기온 있는 날의 비율, 이상값 수). 자료가 전혀 없으면 None."""
         s = need[cd]
         s0 = max(start, _date(s[5]))
         pv = agri_prev(cd)
         days = {d["date"]: d for d in (pv or {}).get("days", []) if isinstance(d, dict) and start <= _date(d["date"]) <= end}
         frm, upd = (_date(pv["from"]), _date(pv["upd"])) if pv else (None, None)
         fresh = pv and upd >= end and frm <= s0
+        how = "same" if fresh else "new"
         if not fresh:
             try:
                 if pv and frm <= s0:  # 이어 받기: 마지막으로 받은 날 다음(최소 최근 7일)부터
@@ -506,40 +543,71 @@ def build_agri(regions):
                     for d in call(cd, a, b):
                         days[d["date"]] = d
                 frm, upd = (min(frm, s0) if frm else s0), end
-            except Exception:
+            except Exception as e:
                 if not days:
                     raise
+                how = "late" if isinstance(e, AgriStop) and "몫" in str(e) else "old"  # 지난 자료로 보여 주되, 점검표에는 '새로 못 받음'으로 셈
+                errs.append(f"{cd}: {str(e)[:80]}")
+                if not (pv and frm <= s0):  # 처음 받다가 끊김: 받은 날부터만 적어 둠 → 다음 실행이 처음부터 다시 받음
+                    frm, upd = _date(min(days)), _date(max(days))
         lst = sorted(days.values(), key=lambda d: d["date"])
         if not lst:
-            return False
+            return None
+        sus = agri_suspect(s[2], s[3], lst)
         with open(os.path.join(out, f"{cd}.json"), "w", encoding="utf-8") as f:
             json.dump({"v": AGRI_V, "st": {"cd": cd, "name": s[1], "alt": s[4]}, "from": _ymd(frm or s0), "upd": _ymd(upd or end),
-                       "keys": AGRI_KEYS, "rows": [[d.get(k) for k in AGRI_KEYS] for d in lst]},
+                       "keys": AGRI_KEYS, "sus": sus, "rows": [[d.get(k) for k in AGRI_KEYS] for d in lst]},
                       f, ensure_ascii=False, separators=(",", ":"))
-        return not fresh
+        return how, sum(d.get("tx") is not None and d.get("tn") is not None for d in lst) / len(lst), sum(map(len, sus.values()))
 
-    ok, fail, newn = 0, [], 0
-    with ThreadPoolExecutor(max_workers=AGRI_WORKERS) as ex:
-        futs = {ex.submit(one, cd): cd for cd in need}
-        for fu, cd in futs.items():
-            try:
-                newn += 1 if fu.result() else 0
-                ok += 1
-            except AgriStop as e:  # 시간·호출 몫을 다 쓴 곳, 활용신청 전 → 실패로 세지 않음 (다음 실행에 이어서)
-                if "몫" not in str(e) and not str(e).startswith("활용신청"):
+    fail, errs, res = [], [], {}
+
+    def fetch(cds):
+        with ThreadPoolExecutor(max_workers=AGRI_WORKERS) as ex:
+            futs = {ex.submit(one, cd): cd for cd in cds}
+            for fu, cd in futs.items():
+                try:
+                    r = fu.result()
+                    if r:
+                        res[cd] = r
+                except AgriStop as e:  # 시간·호출 몫을 다 쓴 곳, 활용신청 전 → 실패로 세지 않음 (다음 실행에 이어서)
+                    if "몫" not in str(e) and not str(e).startswith("활용신청"):
+                        fail.append(f"{cd}: {str(e)[:80]}")
+                except Exception as e:
                     fail.append(f"{cd}: {str(e)[:80]}")
-            except Exception as e:
-                fail.append(f"{cd}: {str(e)[:80]}")
-    have = {f[:-5] for f in os.listdir(out) if f.endswith(".json")}
-    mp = {k: v for k, v in mp.items() if v["cd"] in have}  # 자료 있는 관측소만 화면에 알림
+
+    # 지역마다 20km 안 관측소를 가까운 순으로. 가장 가까운 곳이 기온을 재지 않으면 다음 곳으로 (모두 그러면 가장 가까운 곳 그대로)
+    cand = {}
+    for sido, sgg, lat, lon in regions:
+        c = sorted((round(km(lat, lon, s), 1), s[0], s) for s in usable if km(lat, lon, s) <= AGRI_KM)
+        if c:
+            cand[f"{sido}|{sgg}"] = c
+    pos = {k: 0 for k in cand}
+    for _ in range(4):
+        todo = {c[pos[k]][1]: c[pos[k]][2] for k, c in cand.items() if pos[k] < len(c)}
+        fresh_cds = [cd for cd in todo if cd not in need]
+        if not fresh_cds:
+            break
+        need.update(todo)
+        fetch(fresh_cds)
+        for k, c in cand.items():
+            while pos[k] < len(c) and (res.get(c[pos[k]][1]) or (0, 1))[1] < AGRI_NOTEMP:
+                pos[k] += 1
+    mp = {}
+    for k, c in cand.items():
+        i = pos[k] if pos[k] < len(c) and c[pos[k]][1] in res else 0
+        d, cd, s = c[i]
+        if cd in res:  # 자료 있는 관측소만 화면에 알림
+            mp[k] = {"cd": cd, "name": s[1], "km": d, "alt": s[4]}
+    ok, how = len(res), Counter(r[0] for r in res.values())
     with open(os.path.join(OUT, "agri-map.json"), "w", encoding="utf-8") as f:
         json.dump(mp, f, ensure_ascii=False, separators=(",", ":"))
-    STATUS["agri"] = {"total": len(need), "ok": ok, "fail": len(fail), "new": newn, "calls": calls[0], "regions": len(mp),
+    STATUS["agri"] = {"total": len(need), "ok": ok, "fail": len(fail), "new": how["new"], "old": how["old"], "sus": sum(r[2] for r in res.values()), "calls": calls[0], "regions": len(mp),
                       "skip": stop[0] if stop[0] and stop[0].startswith("활용신청") else None,
                       "stop": stop[0] if stop[0] and not stop[0].startswith("활용신청") else None, "late": late[0]}
-    print(f"농업기상: 관측소 {len(need)}곳 중 {ok}곳 자료 있음 (새로 받음 {newn}) · 호출 {calls[0]}번 · 지역 {len(mp)}곳에 연결"
+    print(f"농업기상: 관측소 {len(need)}곳 중 {ok}곳 자료 있음 (새로 받음 {how['new']} · 새로 못 받아 지난 자료 {how['old']}) · 기기 이상으로 뺀 값 {sum(r[2] for r in res.values())}개 · 호출 {calls[0]}번 · 지역 {len(mp)}곳에 연결"
           + (f" · 멈춤: {stop[0]}" if stop[0] else ""))
-    for x in fail[:3]:
+    for x in (fail + errs)[:3]:
         print("  농업기상 실패:", x)
 
 
