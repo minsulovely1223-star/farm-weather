@@ -24,6 +24,7 @@ API = "https://apis.data.go.kr/1360000/VilageFcstInfoService_2.0/getVilageFcst"
 ASOS = "https://apis.data.go.kr/1360000/AsosDalyInfoService/getWthrDataList"
 MID_TA = "https://apis.data.go.kr/1360000/MidFcstInfoService/getMidTa"
 MID_LAND = "https://apis.data.go.kr/1360000/MidFcstInfoService/getMidLandFcst"
+TIMEOUT = 30  # 답을 기다리는 시간(초)
 NORMAL_RH = [60, 60, 58, 60, 65, 72, 80, 78, 72, 66, 64, 62]  # 월별 평년 상대습도(근사)
 MOCK = "--mock" in sys.argv
 PORT = int(os.environ.get("PORT", "8000"))
@@ -236,7 +237,7 @@ def call_api(url, service_name, params):
         raise RuntimeError(".env 파일에 DATA_GO_KR_KEY 가 없습니다. README 를 참고하세요.")
     service_key = urllib.parse.unquote(service_key)  # Encoding/Decoding 키 모두 허용
     q = urllib.parse.urlencode({"serviceKey": service_key, "pageNo": 1, "dataType": "JSON", **params})
-    with urllib.request.urlopen(f"{url}?{q}", timeout=30) as r:
+    with urllib.request.urlopen(f"{url}?{q}", timeout=TIMEOUT) as r:
         raw = r.read().decode("utf-8")
     try:
         data = json.loads(raw)

@@ -91,6 +91,12 @@ def to_grid(lat, lon):
     return math.floor(ra * math.sin(th) + 43 + 0.5), math.floor(ro - ra * math.cos(th) + 136 + 0.5)
 
 
+# 기상청 서버는 평소에도 4번 중 1번쯤 답 없이 10초 뒤에 끊음 (2026-12-28 재 봄: 하나씩 불러도 같고, 여덟씩 불러도 늘지 않음)
+#  → 처음 끊긴 것은 바로 다시 부르고, 거듭 끊기면 쉬었다가 부름. 지역 예보는 여덟 곳씩 함께 받음
+WAIT = (0.5, 3, 8, 15)
+REG_WORKERS = 8
+
+
 def retry(fn, *a, brk=None):
     for i in range(5):
         if brk and brk.down:
@@ -100,18 +106,19 @@ def retry(fn, *a, brk=None):
         except Exception:
             if i == 4:
                 raise
-            time.sleep(3 + i * 4)
+            time.sleep(WAIT[i])
 
 
 def newest(nx, ny, issue):
-    """새 발표 받기 (세 번까지). 못 받으면 None → 그 지역은 02시 발표만 씀."""
-    for i in range(3):
+    """새 발표 받기 (네 번까지). 못 받으면 None → 그 지역은 02시 발표만 씀."""
+    for i in range(4):
         if NEW_BRK.down or REG_BRK.down:
             return None
         try:
             items = app.newest_issue(nx, ny, issue)
         except Exception:
-            time.sleep(2 + i * 3)
+            if i < 3:
+                time.sleep(WAIT[i])
             continue
         NEW_BRK.done(bool(items))
         return items
@@ -998,7 +1005,7 @@ def main():
     REG_BRK.reset()
     KEEP_FIRST = set_issues()
     done, fail = {}, []
-    with ThreadPoolExecutor(max_workers=4) as ex:
+    with ThreadPoolExecutor(max_workers=REG_WORKERS) as ex:
         futs = {ex.submit(build_region, *r): r for r in regions}
         for f, r in futs.items():
             try:
