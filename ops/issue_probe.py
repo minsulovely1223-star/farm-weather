@@ -1,34 +1,41 @@
-"""시험용: 저녁 발표(17·20·23시)의 글피 비·눈 값이 번호인지 양인지 보기 (사이트와 무관, 반영하지 않음). 날씨 값만 출력."""
-import os, sys, time
-from collections import Counter, defaultdict
+"""시험용: 새 발표 쓰기 코드를 실제 기상청 자료로 돌려 봄 (사이트와 무관, 반영하지 않음). 날씨 값만 출력."""
+import base64, json, os, sys, time, zlib
 from concurrent.futures import ThreadPoolExecutor
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, date
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-import app
-now = datetime.now(app.KST)
-T = now.strftime("%Y%m%d"); Y = (now - timedelta(days=1)).strftime("%Y%m%d")
-P = [("청주", 69, 107), ("강릉", 92, 131), ("대관령", 89, 130), ("군산", 56, 92), ("목포", 50, 67), ("제주", 52, 38), ("울릉", 127, 127), ("춘천", 73, 134), ("철원", 65, 139), ("광주", 58, 74)]
-def get(a):
-    n, x, y, d, h = a
-    for k in range(4):
-        try:
-            return a, app.call_api(app.API, "단기예보", {"numOfRows": 1500, "base_date": d, "base_time": h, "nx": x, "ny": y})
-        except Exception:
-            time.sleep(3)
-    return a, []
-jobs = [(n, x, y, d, h) for n, x, y in P for d, h in ((Y, "2000"), (T, "1400"), (T, "1700"))]
-t0 = time.time()
-with ThreadPoolExecutor(4) as ex:
-    res = list(ex.map(get, jobs))
-print(f"{len(jobs)}번 부름 · {time.time() - t0:.0f}초")
-for (n, x, y, d, h), it in res:
-    by = defaultdict(dict)
-    for i in it:
-        by[i["fcstDate"]].setdefault(i["fcstTime"][:2], {})[i["category"]] = i["fcstValue"]
-    print(f"\n[{n}] {d[4:]} {h} 발표 {len(it)}줄")
-    b0 = datetime.strptime(d, "%Y%m%d")
-    for dd in (2, 3, 4):
-        day = (b0 + timedelta(days=dd)).strftime("%Y%m%d"); hs = by.get(day)
-        if not hs: continue
-        for c in ("PCP", "SNO", "WSD"):
-            print(f"  +{dd}일 {day[4:]} {len(hs):2d}칸 {c}:", " ".join(f"{v}×{k}" if k > 1 else v for v, k in Counter(hs[a].get(c, "-") for a in sorted(hs)).items())[:230])
+import app, build_data as B
+B.OUT = "/tmp/out"; B.ARCH_OUT = "/tmp/new"; B.ARCH_IN = "/tmp/none"
+R = [(s, g[0], g[1], g[2]) for s, l in B.load_regions().items() for g in l]
+P = R[::6]
+B.set_issues()
+print("발표", B.ISSUES, "지역", len(P))
+stat = {}
+org = app.call_api
+def call(url, name, p):
+    t = time.time()
+    try:
+        r = org(url, name, p); k = f"{name[:12]} {p.get('base_time', '')} {p['numOfRows']}"
+        a = stat.setdefault(k, [0, 0.0, 0]); a[0] += 1; a[1] += time.time() - t; a[2] += len(r); return r
+    except Exception as e:
+        stat.setdefault("오류 " + type(e).__name__, [0, 0.0, 0])[0] += 1; raise
+app.call_api = call
+def run(keep):
+    B.KEEP_FIRST = keep; app.CACHE.clear(); stat.clear(); t = time.time(); out = {}
+    def one(r):
+        try: return r, B.build_region(*r)
+        except Exception as e: return r, str(e)[:80]
+    with ThreadPoolExecutor(4) as ex:
+        for r, j in ex.map(one, P): out[r] = j
+    print(f"{'앞 발표 전부' if keep else '앞 발표 300줄'}: {time.time() - t:.0f}초 ({len(P)}곳) → 229곳이면 {(time.time() - t) / len(P) * 229 / 60:.1f}분")
+    for k, (n, s, l) in sorted(stat.items()): print(f"   {k}: {n}번 · 평균 {s / max(n, 1):.1f}초 · 평균 {l / max(n, 1):.0f}줄")
+    return out
+A = run(False)
+bad = {r: j for r, j in A.items() if isinstance(j, str)}; print("실패", len(bad), list(bad.values())[:2])
+print("쓴 발표", {b: sum(1 for j in A.values() if not isinstance(j, str) and j["base"] == b) for b in {j["base"] for j in A.values() if not isinstance(j, str)}})
+F = run(True)
+same = sum(1 for r in P if not isinstance(A[r], str) and not isinstance(F[r], str) and A[r]["days"] == F[r]["days"])
+print("300줄만 받아도 같은 결과:", same, "/", len(P))
+print("보관할 사본", len(B.FIRST), "곳")
+pack = {"days": {f"{r[0]}|{r[1]}": j for r, j in F.items() if not isinstance(j, str)}, "first": B.FIRST}
+b = base64.b64encode(zlib.compress(json.dumps(pack, ensure_ascii=False, separators=(",", ":")).encode(), 9)).decode()
+for i in range(0, len(b), 6000): print(f"@@{i // 6000:03d}:{b[i:i + 6000]}")

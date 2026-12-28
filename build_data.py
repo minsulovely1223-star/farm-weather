@@ -56,6 +56,10 @@ class Breaker:
 
 REG_BRK = Breaker(20)  # 예보: 20곳 연속 실패
 OBS_BRK = Breaker(10)  # 관측: 관측소 10곳 연속 실패
+NEW_BRK = Breaker(10)  # 새 발표: 10곳 연속 못 받으면 나머지는 02시 발표만 씀
+KEEP_FIRST = False     # 이번 실행에서 02시 발표 사본을 만들지 (set_issues 가 정함)
+ISSUES = None          # (02시 발표, 가장 새 발표). 한 번 정해 모든 지역이 같은 발표를 쓰게 함
+FIRST = {}             # 예보 보관용: 지역 → 02시 발표만으로 낸 날짜별 값 (오늘 사본이 아직 없을 때만 채움)
 
 
 def save_status():
@@ -99,20 +103,51 @@ def retry(fn, *a, brk=None):
             time.sleep(3 + i * 4)
 
 
+def newest(nx, ny, issue):
+    """새 발표 받기 (세 번까지). 못 받으면 None → 그 지역은 02시 발표만 씀."""
+    for i in range(3):
+        if NEW_BRK.down or REG_BRK.down:
+            return None
+        try:
+            items = app.newest_issue(nx, ny, issue)
+        except Exception:
+            time.sleep(2 + i * 3)
+            continue
+        NEW_BRK.done(bool(items))
+        return items
+    NEW_BRK.done(False)
+    return None
+
+
+def set_issues(now=None):
+    """이번 실행에서 쓸 발표를 정함. 돌려주는 값: 오늘 02시 발표 사본을 아직 보관하지 않았으면 True."""
+    global ISSUES
+    ISSUES = (app.base_datetime(now), app.latest_issue(now))
+    day, hh = ISSUES[0]
+    FIRST.clear()
+    NEW_BRK.reset()
+    return bool(ARCH_OUT) and hh == "0200" and not (ARCH_IN and os.path.exists(os.path.join(ARCH_IN, "fc", day[:4], day + ".json.gz")))
+
+
 def build_one(sido, sgg, lat, lon):
     nx, ny = to_grid(lat, lon)
     out = {"sido": sido, "sgg": sgg, "nx": nx, "ny": ny}
-    fc = retry(app.fetch_forecast, nx, ny, brk=REG_BRK)
+    fc = app.fetch_forecast(nx, ny, ISSUES, KEEP_FIRST, ask=lambda fn, *a: retry(fn, *a, brk=REG_BRK), newest=newest)
     days = [dict(d, src="fcst") for d in fc["days"]]
     out["base"] = fc["base"]
-    have = {d["date"] for d in days}
+    have, mid_days = {d["date"] for d in days}, []
     try:
         mid = retry(app.fetch_mid, sido, sgg, lat, lon)
+        mid_days = mid["days"]
         days += [d for d in mid["days"] if d["date"] not in have]
         out["mid"] = {"tmFc": mid["tmFc"], "temp": mid["temp"]["name"]}
     except Exception as e:  # 중기예보가 실패해도 단기예보는 저장
         out["midError"] = str(e)[:200]
     out["days"] = sorted(days, key=lambda d: d["date"])
+    if "first" in fc:
+        f0 = [dict(d, src="fcst") for d in fc["first"]]
+        got = {d["date"] for d in f0}
+        FIRST[f"{sido}|{sgg}"] = sorted(f0 + [d for d in mid_days if d["date"] not in got], key=lambda d: d["date"])
     path = os.path.join(OUT, sido)
     os.makedirs(path, exist_ok=True)
     with open(os.path.join(path, f"{sgg}.json"), "w", encoding="utf-8") as f:
@@ -174,7 +209,8 @@ def obs_prev(sid, a, b):
                 if j.get("v") != OBS_V:
                     return None
                 days += [d for d in j.get("days") or [] if isinstance(d, dict) and re.fullmatch(rf"{y}\d{{4}}", str(d.get("date", "")))]
-        return {"days": days, "cov": cov} if days else None
+        g = str(m.get("g") or "")   # 이날부터는 최대순간풍속(gust)도 들어 있음 (2026-12 전에 만든 파일에는 없음)
+        return {"days": days, "cov": cov, "g": g if re.fullmatch(r"\d{8}", g) else None} if days else None
     except Exception:
         return None
 
@@ -192,7 +228,7 @@ def obs_chunks(a, b):
 
 def build_obs(regions):
     """피해일 조회·5년 기록용: 시군구별 가장 가까운 ASOS 관측소의 일자료 (5년 전 1월 1일 ~ 어제).
-    지난번 파일에 이어 붙이고, 최근 45일과 빠진 기간만 새로 받음."""
+    지난번 파일에 이어 붙이고, 최근 45일과 빠진 기간만 새로 받음 (최대순간풍속이 없는 예전 기간도 빠진 것으로 보고 채움)."""
     from datetime import date, timedelta
     from stations import STATIONS, nearest
     today = datetime.now(app.KST).date()
@@ -209,7 +245,7 @@ def build_obs(regions):
     calls, late = [0], [0]
     OBS_BRK.reset()
 
-    def write(sid, st, days, cov):
+    def write(sid, st, days, cov, g):
         """관측소 폴더에 연도별 파일과 meta.json (화면은 필요한 해만 받음). h: 파일 내용 표시값 → 바뀐 해만 새로 받게."""
         days = sorted((d for d in days.values() if start <= _date(d["date"]) <= end), key=lambda d: d["date"])
         if sid not in app.SNOW_STN:  # 눈을 재지 않는 관측소: 예전에 0으로 저장한 값도 '자료 없음'으로
@@ -226,29 +262,31 @@ def build_obs(regions):
                 f.write(txt)
             h[str(y)] = hashlib.sha1(txt.encode("utf-8")).hexdigest()[:8]
         with open(os.path.join(dd, "meta.json"), "w", encoding="utf-8") as f:
-            json.dump({"v": OBS_V, "station": st, "cov": cov, "years": sorted(by), "h": h}, f, ensure_ascii=False, separators=(",", ":"))
+            json.dump({"v": OBS_V, "station": st, "cov": cov, "g": g, "years": sorted(by), "h": h}, f, ensure_ascii=False, separators=(",", ":"))
         return len(days)
 
     def one(sid):
         lat, lon = pos[sid]
         pv = obs_prev(sid, start, recent - timedelta(days=1))
-        days, have = {}, []  # have: 자료를 확실히 가진 기간들 [(시작, 끝)]
+        days, have, hg = {}, [], []  # have: 자료를 확실히 가진 기간들 [(시작, 끝)] · hg: 그중 최대순간풍속까지 가진 기간들
         if pv:
             c0, c1 = max(start, _date(pv["cov"][0])), min(recent - timedelta(days=1), _date(pv["cov"][1]))
             if c0 <= c1:
                 have.append((c0, c1))
+                if pv["g"] and _date(pv["g"]) <= c1:
+                    hg.append((max(c0, _date(pv["g"])), c1))
                 for d in pv["days"]:
                     if c0 <= _date(d["date"]) <= c1:
                         days[d["date"]] = d
-        old = (have[0][0] if have else recent) - timedelta(days=1)
+        old = (hg[0][0] if hg else recent) - timedelta(days=1)
         todo = [(recent, end)]  # 최근 45일 먼저
-        if have and have[0][1] + timedelta(days=1) < recent:
-            todo += list(reversed(obs_chunks(have[0][1] + timedelta(days=1), recent - timedelta(days=1))))
+        if hg and hg[0][1] + timedelta(days=1) < recent:
+            todo += list(reversed(obs_chunks(hg[0][1] + timedelta(days=1), recent - timedelta(days=1))))
         todo += list(reversed(obs_chunks(start, old))) if old >= start else []
         st, err = dict(need[sid]), None
         if OBS_BRK.down:  # 관측 서비스 장애: 묻지 않고 지난 파일 그대로 (실패로 셈)
             if pv:
-                write(sid, st, {d["date"]: d for d in pv["days"]}, pv["cov"])
+                write(sid, st, {d["date"]: d for d in pv["days"]}, pv["cov"], pv["g"])
             raise Down("기상청 관측 응답 없음 · 지난 자료 유지")
         for i, (a, b) in enumerate(todo):
             if i and time.monotonic() - T0 > OBS_BUDGET:  # 시간이 모자라면 예전 기간은 다음 실행에 이어서
@@ -264,7 +302,7 @@ def build_obs(regions):
                     if not isinstance(e, Down):
                         OBS_BRK.done(False, e)
                     if pv:
-                        write(sid, st, {d["date"]: d for d in pv["days"]}, pv["cov"])
+                        write(sid, st, {d["date"]: d for d in pv["days"]}, pv["cov"], pv["g"])
                     raise
                 err = e
                 break
@@ -272,15 +310,18 @@ def build_obs(regions):
             for d in got:
                 days[d["date"]] = d
             have.append((a, b))
+            hg.append((a, b))
         # 어제부터 거꾸로 이어진 기간만 '확실한 기간'으로 기록 → 다음번에 빠진 앞부분만 받음
-        have.sort()
-        c0, c1 = end, end
-        for a, b in reversed(have):
-            if b + timedelta(days=1) >= c0:
-                c0 = min(c0, a)
-        n = write(sid, st, days, [_ymd(c0), _ymd(c1)])
+        def since(ps):
+            c = end
+            for a, b in sorted(ps, reverse=True):
+                if b + timedelta(days=1) >= c:
+                    c = min(c, a)
+            return _ymd(c)
+        c0 = since(have)
+        n = write(sid, st, days, [c0, _ymd(end)], since(hg))
         if err:
-            raise RuntimeError(f"일부 기간만 받음 ({_ymd(c0)}~, {n}일): {str(err)[:60]}")
+            raise RuntimeError(f"일부 기간만 받음 ({c0}~, {n}일): {str(err)[:60]}")
         return n
 
     ok, fail = 0, []
@@ -784,20 +825,17 @@ ARCH_OUT = os.environ.get("FC_ARCHIVE_OUT")  # 오늘 예보 사본을 쓸 폴�
 FC_KEYS = ("tx", "tn", "rain", "rainMaxH", "snow", "wind", "pop", "sky", "ptype", "calm")
 OB_KEYS = ("tx", "tn", "rain", "rainMaxH", "snow", "wind")
 VERIFY_DAYS = 90          # 최근 며칠을 성적표에 쓰나
-VERIFY_LEADS = (1, 3, 6)  # 며칠 전 예보를 보나 (1: 단기예보, 3: 단기예보지만 비·눈·바람은 등급뿐, 6: 중기예보)
+VERIFY_LEADS = (1, 3, 6)  # 며칠 전 예보를 보나 (02시 발표 기준. 1: 단기예보, 3: 단기예보지만 비·눈·바람은 등급뿐, 6: 중기예보)
 
 
 def save_archive(done):
-    """오늘 02시 발표 예보 사본 (지역마다 날짜별 값). 23시 발표로 만든 실행(자정~02시)은 건너뜀 → 하루 한 장."""
-    if not ARCH_OUT:
+    """오늘 02시 발표 예보 사본 (지역마다 날짜별 값). 그 뒤 새 발표를 쓴 실행에서도 02시 발표만으로 낸 값을 보관해 날마다 같은 조건으로 견줌.
+    23시 발표로 만든 실행(자정~02시)과, 오늘 사본이 이미 있는 실행은 건너뜀 → 하루 한 장."""
+    if not ARCH_OUT or not FIRST:
         return None
-    base = Counter(j["base"] for j in done.values() if j.get("base")).most_common(1)
-    if not base or not base[0][0].endswith("02:00"):
-        return None
-    issued = base[0][0]
+    issued = f"{ISSUES[0][0]} {ISSUES[0][1][:2]}:{ISSUES[0][1][2:]}"
     amt = ("rain", "rainMaxH", "snow", "wind")   # 등급(q)으로 온 날은 양을 모르므로 비움
-    r = {f"{sido}|{sgg}": [[d["date"], d["src"]] + [None if d.get("q") and k in amt else d.get(k) for k in FC_KEYS] for d in j["days"]]
-         for (sido, sgg, *_), j in done.items() if j.get("base") == issued}
+    r = {k: [[d["date"], d["src"]] + [None if d.get("q") and c in amt else d.get(c) for c in FC_KEYS] for d in days] for k, days in FIRST.items()}
     os.makedirs(ARCH_OUT, exist_ok=True)
     name = issued[:8] + ".json.gz"   # 압축 (하루 약 30KB → 보관 가지가 해마다 10MB 남짓)
     with gzip.open(os.path.join(ARCH_OUT, name), "wt", encoding="utf-8") as f:
@@ -956,7 +994,9 @@ def main():
         sys.exit("DATA_GO_KR_KEY 가 없습니다. 저장소 Settings > Secrets and variables > Actions > "
                  "Repository secrets 에 이름 DATA_GO_KR_KEY 로 인증키를 등록한 뒤 다시 실행하세요.")
     regions = [(s, g[0], g[1], g[2]) for s, lst in load_regions().items() for g in lst]
+    global KEEP_FIRST
     REG_BRK.reset()
+    KEEP_FIRST = set_issues()
     done, fail = {}, []
     with ThreadPoolExecutor(max_workers=4) as ex:
         futs = {ex.submit(build_region, *r): r for r in regions}
@@ -988,7 +1028,8 @@ def main():
     # 실제 발표 시각 (지역마다 같음. 드물게 섞이면 가장 많은 것)
     fc_base = Counter(j["base"] for j in done.values() if j.get("base")).most_common(1)
     mid_tm = Counter(j["mid"]["tmFc"] for j in done.values() if j.get("mid")).most_common(1)
-    STATUS["regions"] = {"total": len(regions), "ok": ok, "fail": len(fail)}
+    last = f"{ISSUES[1][0]} {ISSUES[1][1][:2]}:{ISSUES[1][1][2:]}"
+    STATUS["regions"] = {"total": len(regions), "ok": ok, "fail": len(fail), "issue": last, "old": sum(j.get("base") != last for j in done.values())}
     STATUS["mid"] = {"fail": sum(len(v) for v in mid_err.values())}
     t1 = time.monotonic()
     obs_ok, obs_fail = build_obs(regions)
@@ -1006,7 +1047,9 @@ def main():
         print("::warning::적산온도를 넣지 못했어요:", str(e)[:120])
     try:
         build_snow(done)
+        STATUS["snow"] = {"error": None}
     except Exception as e:  # 못 넣어도 화면은 오늘부터 올 눈만으로 계산
+        STATUS["snow"] = {"error": str(e)[:120]}
         print("::warning::쌓인 눈을 넣지 못했어요:", str(e)[:120])
     try:
         STATUS["archive"] = {"saved": save_archive(done)}
