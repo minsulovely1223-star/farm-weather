@@ -34,4 +34,4 @@ jobs:
         if: env.NET == 'ok'
         env:
           DATA_GO_KR_KEY: ${{ secrets.DATA_GO_KR_KEY || vars.DATA_GO_KR_KEY }}
-        run: python ops/agri_check.py
+        run: python ops/gust_probe.py
