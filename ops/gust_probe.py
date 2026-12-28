@@ -7,7 +7,8 @@ import app
 from stations import STATIONS
 
 end = datetime.now(app.KST) - timedelta(days=1)
-SP = [("20210101", "20221231"), ("20230101", "20241231"), ("20250101", end.strftime("%Y%m%d"))]
+SP = [("20230101", "20241231"), ("20250101", end.strftime("%Y%m%d"))]
+SH = int(os.environ.get("SHARD", "0"))
 
 
 def g(x):
@@ -29,16 +30,15 @@ def one(job):
     return sid, err
 
 
-ids = [s[0] if isinstance(s, (list, tuple)) else s["id"] for s in STATIONS]
-out, bad = {}, []
-with ThreadPoolExecutor(6) as ex:
+ids = [s[0] for s in STATIONS][SH::4]
+n = 0
+with ThreadPoolExecutor(2) as ex:
     for sid, r in ex.map(one, [(i, p) for i in ids for p in SP]):
         if isinstance(r, str):
-            bad.append((sid, r))
-        else:
-            out.setdefault(str(sid), []).extend(r)
-print("관측소", len(out), "줄", sum(map(len, out.values())), "실패", bad)
-b = base64.b64encode(zlib.compress(json.dumps(out, separators=(",", ":")).encode(), 9)).decode()
-print("크기", len(b))
-for i in range(0, len(b), 6000):
-    print(f"@@{i // 6000:04d}:{b[i:i + 6000]}")
+            print("실패", sid, r, flush=True)
+            continue
+        n += len(r)
+        b = base64.b64encode(zlib.compress(json.dumps(r, separators=(",", ":")).encode(), 9)).decode()
+        for i in range(0, len(b), 6000):
+            print(f"@@{sid}:{r[0][0]}:{i // 6000:03d}:{b[i:i + 6000]}", flush=True)
+print("끝", SH, "줄", n)
