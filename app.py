@@ -71,6 +71,26 @@ def thi(t, rh):
     return (1.8 * t + 32) - (0.55 - 0.0055 * rh) * (1.8 * t - 26)
 
 
+# 단기예보 연장기간(02시 발표의 글피)은 3시간 간격이고, 비·눈·바람을 양이 아니라 등급 번호로 줌 (기상청 「단기예보 서비스 개선에 따른 API 변경 알림」 2024.8.28.)
+#   비 1: 시간당 3mm 미만, 2: 3~15mm, 3: 15mm 이상 · 눈 1: 시간당 1cm 미만, 2: 1cm 이상 · 바람 1: 4m/s 미만, 2: 4~9m/s, 3: 9m/s 이상
+# 점수는 그 등급의 가장 작은 값으로 계산하고(적어도 이만큼), 화면에는 등급(q)을 글자로 보여 줌
+GRADE = {"PCP": {1: 0.5, 2: 3.0, 3: 15.0}, "SNO": {1: 0.1, 2: 1.0}, "WSD": {1: 0.0, 2: 4.0, 3: 9.0}}
+
+
+def grade_days(hours):
+    """3시간 간격으로만 있는 날(등급으로 주는 날)의 날짜 모음."""
+    by = {}
+    for d, h in hours:
+        by.setdefault(d, []).append(int(h[:2]))
+    return {d for d, hs in by.items() if len(hs) >= 6 and all(h % 3 == 0 for h in hs)}
+
+
+def grade(cat, text):
+    """'2' 같은 등급 번호 → (번호, 가장 작은 값). 등급이 아니면(예: '강수없음', '1.0mm') None."""
+    t = str(text).strip()
+    return (int(t), GRADE[cat][int(t)]) if t.isdigit() and int(t) in GRADE[cat] else None
+
+
 def aggregate(items):
     """시간별 단기예보 항목 → 날짜별 요약."""
     hours = {}
@@ -81,6 +101,7 @@ def aggregate(items):
         if c in ("TMX", "TMN"):
             days.setdefault(d, {})[c] = float(v)
     out = {}
+    coarse = grade_days(hours)
     for (d, h), v in sorted(hours.items()):
         if "TMP" not in v:
             continue
@@ -94,18 +115,30 @@ def aggregate(items):
         x = thi(t, rh)
         if x > o["thiMax"]:
             o["thiMax"], o["rhAtThi"] = round(x, 1), rh
-        o["wind"] = max(o["wind"], float(v.get("WSD", 0)))
-        o["rain"] += num(v.get("PCP", "강수없음"), ["강수없음"])
-        o["snow"] += num(v.get("SNO", "적설없음"), ["적설없음"])
+        if d in coarse:
+            q = o.setdefault("q", {"r": 0, "s": 0, "w": 0})
+            pcp, sno, wsd = (grade(c, v.get(c, "")) for c in ("PCP", "SNO", "WSD"))
+            if h == "0000":  # 0시 한 칸은 앞날에서 이어진 실제 값일 수 있어, 번호와 헷갈리는 바람은 세지 않음
+                wsd = None
+            rn = pcp[1] if pcp else num(v.get("PCP", "강수없음"), ["강수없음"]) if "m" in str(v.get("PCP", "")) else 0.0
+            sn = sno[1] if sno else num(v.get("SNO", "적설없음"), ["적설없음"]) if "m" in str(v.get("SNO", "")) else 0.0
+            q["r"], q["s"], q["w"] = (max(q[k], g[0] if g else 0) for k, g in (("r", pcp), ("s", sno), ("w", wsd)))
+            ws = wsd[1] if wsd else 0.0
+        else:
+            rn, sn = num(v.get("PCP", "강수없음"), ["강수없음"]), num(v.get("SNO", "적설없음"), ["적설없음"])
+            ws = float(v.get("WSD", 0))
+        o["wind"] = max(o["wind"], ws)
+        o["rain"] += rn
+        o["snow"] += sn
         o["pop"] = max(o["pop"], int(float(v.get("POP", 0))))
         o["rhs"].append(rh)
         sk = v.get("SKY", "1")
         o["sky"][sk] = o["sky"].get(sk, 0) + 1
         if v.get("PTY", "0") != "0":
             o["pty"].add(v["PTY"])
-        o["rainMaxH"] = max(o["rainMaxH"], num(v.get("PCP", "강수없음"), ["강수없음"]))
-        # 서리 잘 생기는 새벽: 0~8시에 맑고(SKY 1) 바람 약한(2m/s 미만) 시간 수
-        if h < "0900" and v.get("SKY", "1") == "1" and float(v.get("WSD", 0)) < 2:
+        o["rainMaxH"] = max(o["rainMaxH"], rn)
+        # 서리 잘 생기는 새벽: 0~8시에 맑고(SKY 1) 바람 약한(2m/s 미만) 시간 수 (등급으로 주는 날은 2m/s 미만인지 알 수 없어 세지 않음)
+        if d not in coarse and h < "0900" and v.get("SKY", "1") == "1" and float(v.get("WSD", 0)) < 2:
             o["calmH"] += 1
     res = []
     for d, o in sorted(out.items()):
@@ -136,7 +169,7 @@ def mock_items(nx, ny, base_date):
     for dd in range(4):
         shift = rnd.uniform(-4, 4) - (6 if month in (12, 1, 2) and dd == 2 else 0) + (4 if month in (7, 8) and dd == 1 else 0)
         for hh in range(24):
-            if dd == 0 and hh < 3:
+            if dd == 0 and hh < 3 or dd == 3 and hh % 3:  # 글피는 3시간 간격
                 continue
             t = mean + shift + 5 * math.sin((hh - 9) / 24 * 2 * math.pi)
             d = (start + timedelta(days=dd)).strftime("%Y%m%d")
@@ -146,6 +179,8 @@ def mock_items(nx, ny, base_date):
                     "SNO": "2.0cm" if snowy else "적설없음", "POP": 60 if dd == 1 else 20,
                     "SKY": 4 if dd == 1 else (3 if dd == 2 else 1),
                     "PTY": 3 if snowy else (1 if dd == 1 and 8 <= hh <= 12 else 0)}
+            if dd == 3:  # 글피: 비·눈·바람은 등급 번호
+                vals.update(WSD=rnd.randint(1, 3), PCP="강수없음" if hh < 12 else str(rnd.randint(1, 2)), SNO="1" if month in (12, 1, 2) and hh >= 12 else "적설없음")
             for c, v in vals.items():
                 items.append({"fcstDate": d, "fcstTime": f"{hh:02d}00", "category": c, "fcstValue": str(v)})
     return items
@@ -196,6 +231,9 @@ def mock_asos(stn, start, end):
     return items
 
 
+# 새로 쌓인 눈(신적설)을 재는 관측소. 그 밖의 관측소는 이 값이 늘 비어 있어(2021~2026년 확인. 영월은 6년에 하루뿐이라 뺌) 0cm가 아니라 '자료 없음'으로 둠
+SNOW_STN = {93, 108, 112, 115, 119, 131, 133, 136, 138, 143, 146, 152, 156, 159, 165, 168, 177, 184, 189}
+
 OBS_STAT = {"rows": 0, "snowkey": 0}  # 빌드 기록용: 받은 줄 수, 그중 신적설(ddMefs) 항목이 있던 줄 수
 
 
@@ -216,13 +254,13 @@ def fetch_obs(lat, lon, start, end, rows=60):
         if tx is None or tn is None:
             continue
         # 눈: 그날 새로 쌓인 눈(일 최심신적설 ddMefs). 쌓여 있던 눈 깊이(ddMes)는 녹기 전까지 며칠씩 남아 '눈 온 날'이 부풀려짐.
-        rain, snow, tca = f(it.get("sumRn")), f(it.get("ddMefs")), f(it.get("avgTca"))
+        rain, snow, tca = f(it.get("sumRn")), f(it.get("ddMefs"), 0.0 if st["id"] in SNOW_STN else None), f(it.get("avgTca"))
         days.append({"date": it["tm"].replace("-", ""), "src": "obs", "tx": tx, "tn": tn,
                      "thiMax": thi_obs(tx, f(it.get("minRhm"), f(it.get("avgRhm"), 60))),
                      "rh": round(f(it.get("avgRhm"), 60)), "wind": f(it.get("maxWs")), "rain": rain,
                      "rainMaxH": f(it.get("hr1MaxRn")), "snow": snow, "pop": None,
                      "sky": 4 if tca >= 8 else 3 if tca >= 5 else 1,
-                     "ptype": "눈" if snow > 0 else "비" if rain > 0 else ""})
+                     "ptype": "눈" if (snow or 0) > 0 else "비" if rain > 0 else ""})
     return days, st
 
 

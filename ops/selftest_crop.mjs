@@ -45,5 +45,17 @@ const sj = { sn: [['20270108', -1, 0, 20], ['20270109', -1, 0, 0]], days: hd([{ 
 t('어제까지 쌓인 눈: 연동은 남은 눈까지, 단동은 어제·오늘 눈만', H.map(c => C.scoreCrop(c, C.snowPre(sj, sj.days))[0].gh.roof), [5, 21.2]);
 t('전에 온 눈이 없으면 그대로', C.snowPre({ days: sj.days }, sj.days), sj.days);
 t('시작일을 뒤로 골라도 그 전 예보의 눈을 이어 감', C.scoreCrop(H[1], C.snowPre({ days: hd([{ snow: 10 }, { snow: 0 }]) }, hd([{ snow: 10 }, { snow: 0 }]).slice(1)))[0].gh.roof, 9);
+// 가뭄: 예보 첫날 전부터 이어진 마른 날 (지역 파일의 dr)
+const AP = (m, n, o = {}) => Array.from({ length: n }, (_, i) => day({ date: `2027${String(m).padStart(2, '0')}${10 + i}`, m, dd: 10 + i, tx: 20, tn: 10, ...o }));
+const dryOf = (j, days = j.days) => C.scoreCrop(apple, C.snowPre(j, days)).map(e => [e.dry, e.s.dry]);
+t('dr 없으면 예전과 똑같음', JSON.stringify(C.scoreCrop(apple, AP(5, 7))) === JSON.stringify(C.scoreCrop(apple, C.snowPre({ days: AP(5, 7) }, AP(5, 7)))), true);
+t('앞서 13일 가물었으면 첫날이 14일째 = 주의', dryOf({ dr: 13, days: AP(5, 7) })[0], [14, 25]);
+t('앞서 29일이면 첫날이 30일째 = 심각', dryOf({ dr: 29, days: AP(5, 7) })[0], [30, 75]);
+t('이어서 세어도 점수가 예전보다 낮아지지 않음', [1, 5, 9, 13, 20, 40].every(dr => dryOf({ dr, days: AP(5, 7) }).every((x, i) => x[1] >= C.scoreCrop(apple, AP(5, 7))[i].s.dry)), true);
+{ const w = AP(5, 5); w[2] = { ...w[2], rain: 12 }; t('비가 오면 다시 처음부터', dryOf({ dr: 20, days: w }).map(x => x[0]), [21, 22, 0, 1, 2]);
+  t('시작일을 뒤로 골라도 이어서 셈', dryOf({ dr: 20, days: AP(5, 5) }, AP(5, 5).slice(2))[0][0], 23); t('시작일 전에 비가 왔으면 그 뒤부터', dryOf({ dr: 20, days: w }, w.slice(4))[0][0], 2); }
+// 글피: 등급의 가장 작은 값으로 계산 · 눈을 재지 않는 관측소(눈 없음)도 멈추지 않음
+t('9m/s 이상 등급: 사과 강풍 주의부터', one(apple, { date: '20270810', m: 8, tx: 27, tn: 22, wind: 9, q: { r: 0, s: 0, w: 3 } }).s.wind >= 25, true);
+t('눈 자료 없음: 하우스는 바람만으로 계산', C.scoreCrop(H[0], hd([{ src: 'obs', snow: null, wind: 13 }]))[0].gh.roof, 0);
 console.log(bad ? `실패 ${bad}개` : '모두 통과');
 process.exitCode = bad ? 1 : 0;

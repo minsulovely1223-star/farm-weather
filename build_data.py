@@ -212,6 +212,8 @@ def build_obs(regions):
     def write(sid, st, days, cov):
         """관측소 폴더에 연도별 파일과 meta.json (화면은 필요한 해만 받음). h: 파일 내용 표시값 → 바뀐 해만 새로 받게."""
         days = sorted((d for d in days.values() if start <= _date(d["date"]) <= end), key=lambda d: d["date"])
+        if sid not in app.SNOW_STN:  # 눈을 재지 않는 관측소: 예전에 0으로 저장한 값도 '자료 없음'으로
+            days = [d if d.get("snow") else {**d, "snow": None} for d in days]
         dd = os.path.join(out, str(sid))
         os.makedirs(dd, exist_ok=True)
         by = {}
@@ -682,17 +684,20 @@ def build_acc(done):
 
 
 SNOW_DAYS = 10  # 하우스 지붕 눈: 예보 첫날 전 며칠까지 거슬러 보나
+DRY_DAYS = 90   # 가뭄: 비 안 온 날이 며칠째 이어졌는지 거슬러 세는 한도
 
 
 def build_snow(done):
-    """예보 첫날 전에 내린 눈을 지역 예보 파일 sn 에 [[날짜, 최고기온, 비, 새로 쌓인 눈], …] 으로 넣음 (눈이 온 적 없으면 안 넣음).
-    화면은 이것으로 하우스 지붕에 남은 눈을 이어서 계산. 어제 관측은 오늘 오전 늦게야 나오므로, 아직 없는 날은 그날 보관한 예보로 메움."""
+    """예보 첫날 전 날씨를 지역 예보 파일에 넣어, 화면이 첫날부터 이어서 계산하게 함.
+    sn: 내린 눈 [[날짜, 최고기온, 비, 새로 쌓인 눈], …] (눈이 온 적 없으면 안 넣음) → 하우스 지붕에 남은 눈
+    dr: 예보 첫날 전날까지 비 1mm 미만인 날이 며칠째 이어졌나 → 가뭄
+    어제 관측은 오늘 오전 늦게야 나오고 눈을 재지 않는 관측소도 많아, 없는 값은 그날 보관한 예보로 메움."""
     import glob
     try:
         mp = json.load(open(os.path.join(OUT, "obs-map.json"), encoding="utf-8"))
     except Exception:
         mp = {}
-    obs, arch, n, filled = {}, {}, 0, 0
+    obs, arch, n, filled, dry = {}, {}, 0, 0, []
 
     def obs_of(sid, years):
         if sid not in obs:
@@ -722,28 +727,53 @@ def build_snow(done):
         key, d0 = f"{sido}|{sgg}", datetime.strptime(j["days"][0]["date"], "%Y%m%d").date()
         want = [d0 - timedelta(days=k) for k in range(SNOW_DAYS, 0, -1)]
         st, rows = mp.get(key), []
-        od = obs_of(st["id"], {want[0].year, want[-1].year}) if st else {}
+        od = obs_of(st["id"], {(d0 - timedelta(days=DRY_DAYS)).year, want[-1].year}) if st else {}
+
+        def saved(t, k):
+            """그날 발표한 예보(없으면 하루·이틀 전 발표분)에서 그날 값. k 항목이 있어야 함."""
+            ds = t.strftime("%Y%m%d")
+            for back in range(3):
+                a = arch_of((t - timedelta(days=back)).strftime("%Y%m%d"))
+                o = next((d for d in (dict(zip(a["keys"], r)) for r in a["r"].get(key, [])) if d["date"] == ds), None) if a else None
+                if o and o.get(k) is not None:
+                    return o
+            return None
+
+        run = gap = 0
+        for k in range(1, DRY_DAYS + 1):
+            t = d0 - timedelta(days=k)
+            o = od.get(t.strftime("%Y%m%d")) or saved(t, "rain")
+            if not o or o.get("rain") is None:
+                gap += 1
+                if gap > 2:  # 자료 없는 날이 사흘이 되면 그 앞은 모르는 것으로
+                    break
+                continue
+            if o["rain"] >= 1:
+                break
+            run += 1
+        if run:
+            j["dr"] = run
+            dry.append(run)
         for t in want:
             ds = t.strftime("%Y%m%d")
             o = od.get(ds)
-            if not o:
-                for back in range(3):  # 그날 발표한 예보, 없으면 하루·이틀 전 발표분
-                    a = arch_of((t - timedelta(days=back)).strftime("%Y%m%d"))
-                    o = next((d for d in (dict(zip(a["keys"], r)) for r in a["r"].get(key, [])) if d["date"] == ds), None) if a else None
-                    if o:
-                        filled += 1
-                        break
+            if not o or o.get("snow") is None:
+                a = saved(t, "snow")
+                filled += bool(a)
+                o = {**a, **{k: v for k, v in (o or {}).items() if v is not None}} if a else o
             if o:
                 rows.append([ds, o.get("tx"), o.get("rain"), o.get("snow")])
         while rows and not rows[0][3]:
             rows.pop(0)
-        if not rows:
+        if rows:
+            j["sn"] = rows
+            n += 1
+        if not rows and not run:
             continue
-        j["sn"] = rows
         with open(os.path.join(OUT, sido, f"{sgg}.json"), "w", encoding="utf-8") as f:
             json.dump(j, f, ensure_ascii=False, separators=(",", ":"))
-        n += 1
-    print(f"쌓인 눈: 최근 {SNOW_DAYS}일에 눈 온 {n}개 지역에 넣음 (관측이 아직 없어 보관 예보로 메운 날 {filled}개)")
+    print(f"쌓인 눈: 최근 {SNOW_DAYS}일에 눈 온 {n}개 지역에 넣음 (눈 관측이 없어 보관 예보로 메운 날 {filled}개)")
+    print(f"가뭄: 비 안 온 날이 14일 넘게 이어진 지역 {sum(x >= 14 for x in dry)}개 · 가장 길게 {max(dry, default=0)}일")
     return n
 
 
@@ -754,7 +784,7 @@ ARCH_OUT = os.environ.get("FC_ARCHIVE_OUT")  # 오늘 예보 사본을 쓸 폴�
 FC_KEYS = ("tx", "tn", "rain", "rainMaxH", "snow", "wind", "pop", "sky", "ptype", "calm")
 OB_KEYS = ("tx", "tn", "rain", "rainMaxH", "snow", "wind")
 VERIFY_DAYS = 90          # 최근 며칠을 성적표에 쓰나
-VERIFY_LEADS = (1, 3, 6)  # 며칠 전 예보를 보나 (1: 단기예보, 3·6: 중기예보)
+VERIFY_LEADS = (1, 3, 6)  # 며칠 전 예보를 보나 (1: 단기예보, 3: 단기예보지만 비·눈·바람은 등급뿐, 6: 중기예보)
 
 
 def save_archive(done):
@@ -765,7 +795,8 @@ def save_archive(done):
     if not base or not base[0][0].endswith("02:00"):
         return None
     issued = base[0][0]
-    r = {f"{sido}|{sgg}": [[d["date"], d["src"]] + [d.get(k) for k in FC_KEYS] for d in j["days"]]
+    amt = ("rain", "rainMaxH", "snow", "wind")   # 등급(q)으로 온 날은 양을 모르므로 비움
+    r = {f"{sido}|{sgg}": [[d["date"], d["src"]] + [None if d.get("q") and k in amt else d.get(k) for k in FC_KEYS] for d in j["days"]]
          for (sido, sgg, *_), j in done.items() if j.get("base") == issued}
     os.makedirs(ARCH_OUT, exist_ok=True)
     name = issued[:8] + ".json.gz"   # 압축 (하루 약 30KB → 보관 가지가 해마다 10MB 남짓)
@@ -831,6 +862,8 @@ def build_verify(done):
                     if lead not in VERIFY_LEADS or t > yday or t < first or t not in od:
                         continue
                     o = od[t]
+                    if lead >= 3:  # 3일 뒤부터는 비·눈·바람 양이 없음 (2026-12-28까지 보관한 사본에는 등급 번호가 양처럼 들어 있어 여기서 뺌)
+                        d.update(src="mid", rain=None, rainMaxH=None, snow=None, wind=None)
                     pairs.append([t, lead, d["src"]] + [d.get(k) for k in FC_KEYS] + [o.get(k) for k in OB_KEYS] + [gd.get(t)])
         pairs.sort()
         n_pairs += len(pairs)
