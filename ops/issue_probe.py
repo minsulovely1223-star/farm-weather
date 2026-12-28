@@ -3,7 +3,7 @@ import http.client, os, socket, sys, time, urllib.parse
 from concurrent.futures import ThreadPoolExecutor
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import app, build_data as B
-from app import to_grid
+to_grid = B.to_grid
 R = [(g[1], g[2]) for s, l in B.load_regions().items() for g in l]
 KEY = app.SERVICE_KEY if hasattr(app, "SERVICE_KEY") else os.environ["DATA_GO_KR_KEY"]
 H = "apis.data.go.kr"
