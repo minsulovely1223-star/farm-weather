@@ -8,20 +8,21 @@ R = [(g[1], g[2]) for s, l in B.load_regions().items() for g in l]
 KEY = app.SERVICE_KEY if hasattr(app, "SERVICE_KEY") else os.environ["DATA_GO_KR_KEY"]
 H = "apis.data.go.kr"
 print("주소", sorted({x[4][0] for x in socket.getaddrinfo(H, 443, proto=socket.IPPROTO_TCP)}))
+import urllib.request
 def one(a):
     i, rows, tmo = a
     nx, ny = to_grid(*R[i % len(R)])
-    q = urllib.parse.urlencode({"serviceKey": urllib.parse.unquote(KEY), "pageNo": 1, "numOfRows": rows, "dataType": "JSON", "base_date": B.ISSUES[0][0], "base_time": "0200", "nx": nx, "ny": ny})
-    t = time.time(); t1 = None; ip = "?"
+    q = urllib.parse.urlencode({"serviceKey": urllib.parse.unquote(KEY.strip().strip('"').strip("'")), "pageNo": 1, "dataType": "JSON", "numOfRows": rows, "base_date": B.ISSUES[0][0], "base_time": "0200", "nx": nx, "ny": ny})
+    t = time.time(); t1 = None
     try:
-        c = http.client.HTTPSConnection(H, timeout=tmo); c.connect(); ip = c.sock.getpeername()[0]
-        c.request("GET", "/1360000/VilageFcstInfoService_2.0/getVilageFcst?" + q); r = c.getresponse(); t1 = time.time() - t; b = r.read()
-        ok = r.status == 200 and b'"item"' in b; e = "" if ok else f"HTTP {r.status}"
-    except Exception as x: ok, e = False, type(x).__name__
-    return ok, time.time() - t, t1, e, ip
+        with urllib.request.urlopen(app.API + "?" + q, timeout=tmo) as r: t1 = time.time() - t; b = r.read()
+        ok = b'"item"' in b; e = "" if ok else "답 이상 " + b[:80].decode("utf-8", "replace").replace("\n", " ")
+    except Exception as x: ok, e = False, type(x).__name__ + (str(getattr(x, "code", "")) or "")
+    return ok, time.time() - t, t1 or 0, e, ""
 def run(name, n, w, rows=300, tmo=30, off=0):
     t = time.time()
     with ThreadPoolExecutor(w) as ex: L = list(ex.map(one, [(off + i, rows, tmo) for i in range(n)]))
+    if not any(x[0] for x in L): print(name, '모두 실패', L[0][3], flush=True); return
     g = sorted(x[1] for x in L if x[0]); f = sorted(x[2] for x in L if x[0]); bad = [x for x in L if not x[0]]
     errs = {}
     for x in bad: errs[x[3]] = errs.get(x[3], 0) + 1
