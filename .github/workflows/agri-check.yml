@@ -5,8 +5,8 @@ name: 농업기상 관측 연결 시험
 on:
   workflow_dispatch:
   push:
-    branches: [sample/precision]   # 샘플 가지에서 이 시험 파일이 바뀔 때만 (반영 전 확인용)
-    paths: [".github/workflows/agri-check.yml", "ops/agri_check.py", "build_data.py", "agri_stations.json", "ops/net_check.sh"]
+    branches: [sample/issue-probe]   # 샘플 가지에서 이 시험 파일이 바뀔 때만 (반영 전 확인용)
+    paths: [".github/workflows/agri-check.yml", "ops/agri_check.py", "ops/issue_probe.py", "build_data.py", "agri_stations.json", "ops/net_check.sh"]
 
 permissions:
   contents: read
@@ -34,4 +34,4 @@ jobs:
         if: env.NET == 'ok'
         env:
           DATA_GO_KR_KEY: ${{ secrets.DATA_GO_KR_KEY || vars.DATA_GO_KR_KEY }}
-        run: python ops/agri_check.py
+        run: python ops/issue_probe.py
