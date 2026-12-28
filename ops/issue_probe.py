@@ -17,12 +17,11 @@ def run(name, P, keep=False):
     d = time.time() - t; ok = [j for j in out.values() if not isinstance(j, str)]
     print(f"{name}: {len(P)}곳 {d:.0f}초 → 229곳이면 {d / len(P) * 229 / 60:.1f}분 · 실패 {len(P) - len(ok)} · 새 발표 못 받음 {sum(j['base'] != ok[0]['base'] and j['base'].endswith('02:00') for j in ok) if ok else '-'} · 중기 오류 {sum('midError' in j for j in ok)}", flush=True)
     return out
-P = R[::6]
-new = B.newest
+P = R[3::29]
 A = run("새 방식", P)
-B.newest = lambda *a: None; run("02시 발표만", P); B.newest = new
 F = run("새 방식 + 보관", P, True)
 print("300줄만 받아도 같은 결과:", sum(1 for r in P if not isinstance(A[r], str) and not isinstance(F[r], str) and A[r]["days"] == F[r]["days"]), "/", len(P), "· 보관할 사본", len(B.FIRST), "곳", flush=True)
-pack = {"days": {f"{r[0]}|{r[1]}": j for r, j in F.items() if not isinstance(j, str)}, "first": B.FIRST}
-b = base64.b64encode(zlib.compress(json.dumps(pack, ensure_ascii=False, separators=(",", ":")).encode(), 9)).decode()
-for i in range(0, len(b), 6000): print(f"@@{i // 6000:03d}:{b[i:i + 6000]}")
+K = ("date", "src", "tx", "tn", "rain", "snow", "wind", "pop", "sky", "q")
+for r in P:
+    if isinstance(F[r], str): continue
+    print("##", json.dumps({"r": r[1], "base": F[r]["base"], "new": [[d.get(k) for k in K] for d in F[r]["days"][:6]], "first": [[d.get(k) for k in K] for d in B.FIRST[f"{r[0]}|{r[1]}"][:6]]}, ensure_ascii=False))
