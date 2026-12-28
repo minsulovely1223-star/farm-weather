@@ -162,6 +162,7 @@ h1.withsig{display:flex;flex-wrap:wrap;align-items:center;gap:14px 18px}
  .tabs{margin-top:16px}
 }
 .pastpick{display:flex;flex-wrap:wrap;gap:12px;align-items:end;margin:18px 0 20px}
+.pastpick input[aria-invalid=true],.pastpick input[aria-invalid=true]:focus{border:2px solid #e5484d!important;outline-color:#e5484d}.pastpick button:disabled{opacity:.45;cursor:not-allowed}.pbad p{margin:6px 0 0}.pbad div{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}.pbad .btn2{margin:0}
 .pastpick label{display:flex;flex-direction:column;gap:6px;font-size:14px;font-weight:600}
 .pastpick input{font:400 17px Inter,"Noto Sans KR",sans-serif;color:var(--ink);background:var(--canvas);border:1px solid var(--field);border-radius:6px;padding:11px 14px;min-height:48px}
 .psum{display:block;margin-bottom:24px;max-width:860px}
@@ -586,7 +587,7 @@ body.first section[class*="v-"],body.first .tabs,body.first #wrn,body.first #goR
   <h2 id="pastTitle">피해일 날씨 조회</h2>
   <p class="mute">가까운 관측소 <b>실제 관측값</b> · 보험 손해평가 참고용</p>
   <a href="#p5h" class="p5jump noprint" id="p5Jump">↓ 최근 5년 우리 지역 날씨 기록</a>
-  <div class="pastpick"><label for="pday">피해 날짜 <small id="pdayHint" class="mute"></small><input type="date" id="pday"></label><label for="pend">기간 끝 <small class="mute">(선택)</small><input type="date" id="pend"></label><button type="button" class="btn2 noprint" id="pclear" style="margin:0">하루만 보기</button><button type="button" class="btn2 noprint" id="pprint" style="margin:0">인쇄·PDF 저장</button></div>
+  <div class="pastpick"><label for="pday">피해 날짜 <small id="pdayHint" class="mute"></small><input type="date" id="pday"></label><label for="pend">기간 끝 <small class="mute">(선택 · 최대 31일)</small><input type="date" id="pend"></label><button type="button" class="btn2 noprint" id="pclear" style="margin:0">하루만 보기</button><button type="button" class="btn2 noprint" id="pprint" style="margin:0">인쇄·PDF 저장</button></div>
   <div class="printhead" id="phead"></div>
   <div id="psum"></div>
   <h3 style="margin-top:8px" id="ptblH">앞뒤 3일 관측값</h3>
@@ -1193,7 +1194,7 @@ const sdShort=sd=>sd.replace(/특별자치도|특별자치시|특별시|광역�
 const md=d=>`${d.getMonth()+1}/${d.getDate()}`,ymdIso=v=>`${v.slice(0,4)}-${v.slice(4,6)}-${v.slice(6,8)}`;
 // 지난 날짜: 조회 기간 (5년 전 1월 1일부터 어제까지, 최대 31일)
 function jsRange(){const mn=P5MIN(),mx=ago(1);let f=$('jsFrom').value?new Date($('jsFrom').value+'T00:00:00'):ago(7),t=$('jsTo').value?new Date($('jsTo').value+'T00:00:00'):ago(1),note='';
- if(t>mx)t=new Date(mx);if(t<mn)t=new Date(mn);if(f<mn){f=new Date(mn);note=` 조회는 ${mn.getFullYear()}년 1월 1일부터 돼요.`}if(f>t)f=new Date(t);
+ if(t>mx)t=new Date(mx);if(t<mn)t=new Date(mn);if(f<mn){f=new Date(mn);note=` 조회는 ${mn.getFullYear()}년 1월 1일부터 돼요.`}if(f>t){const h=d=>`${d.getFullYear()}.${d.getMonth()+1}.${d.getDate()}`;return {bad:`<b>끝 날짜가 시작일보다 앞이에요</b><br>시작일 ${h(f)} · 끝 날짜 ${h(t)}<br>날짜를 다시 고르고 조회를 눌러 주세요.`}}
  const lim=new Date(f);lim.setDate(f.getDate()+30);if(t>lim){t=lim;note=' 기간은 최대 31일이라 끝 날짜를 줄였어요.'}
  for(const k of ['jsFrom','jsTo']){$(k).min=iso(mn);$(k).max=iso(mx)}$('jsFrom').value=iso(f);$('jsTo').value=iso(t);return {from:f,to:t,note}}
 // 지난 날짜: 시군에서 가장 가까운 관측소의 일자료 (같은 관측소는 한 번만 받기)
@@ -1213,7 +1214,7 @@ async function loadJusan(){
  $('jsSub').textContent=past?'주산지 실제 관측 위험 · 보험 손해평가 참고용':'품목별 주산지 시군의 예보 위험';$('jsBasis').textContent=past?'기준: 기간 중 최고 단계 · 가까운 관측소 실제 값':BASIS(+$('ndays').value);
  if(DEPLOYED&&!live&&!STATIC){$('jsHead').innerHTML=`<div class="err">${past?'관측':'예보'} 자료를 못 불러왔어요. 새로고침해 주세요.</div>`;$('jsTbl').innerHTML='';$('jsDetail').innerHTML='';return}
  let key,fetchDays,cnote,span;
- if(past){const g=jsRange();cnote=g.note;const n=Math.round((g.to-g.from)/864e5)+1;span=`${STATIC||live?'관측':'예시 날씨'} ${md(g.from)}~${md(g.to)}`;key=['P',iso(g.from),iso(g.to),$('scen').value,STATIC&&STATIC.updated].join('#');fetchDays=(sd,r)=>jsObs(sd,r,g.from,g.to).then(x=>x.days.length?{d:x.days,st:x.st}:null)}
+ if(past){const g=jsRange();if(g.bad){$('jsHead').innerHTML=`<div class="err" role="alert">${g.bad}</div>`;$('jsTbl').innerHTML='';$('jsDetail').innerHTML='';return}cnote=g.note;const n=Math.round((g.to-g.from)/864e5)+1;span=`${STATIC||live?'관측':'예시 날씨'} ${md(g.from)}~${md(g.to)}`;key=['P',iso(g.from),iso(g.to),$('scen').value,STATIC&&STATIC.updated].join('#');fetchDays=(sd,r)=>jsObs(sd,r,g.from,g.to).then(x=>x.days.length?{d:x.days,st:x.st}:null)}
  else{const nd=+$('ndays').value,c=clampStart();cnote=c.note;span=`${md(c.start)}부터 ${nd}일`;key=['F',iso(c.start),nd,$('scen').value,STATIC&&STATIC.updated].join('#');fetchDays=(sd,r)=>daysFor(sd,r,c.start,nd).then(d=>({d,st:null}))}
  if(JSC.key!==key)JSC={key,days:{}};
  const all=CR.filter(c=>JUSAN[c.n]),mine=all.filter(c=>MY.includes(c.n)),crops=mine.length?mine:all,noJs=MY.filter(n=>!JUSAN[n]);
@@ -1377,12 +1378,27 @@ async function obsDays0(sido,r,from,to){
  return {st:{name:'예시',id:'-',km:0},days:demoObs(r,from,to)}}
 // 예시 화면: 5년치 가상 관측값을 한 번 만들어 두 탭이 같은 값을 씀 (가정한 날씨는 5일 전쯤 일어난 것으로)
 function demoObs(r,from,to){const sc=$('scen').value==='frost'?'':$('scen').value;return demo5(r,sc).filter(d=>d.date>=ymd(from)&&d.date<=ymd(to))}
+// 피해일 기간 확인: 잘못 고르면 조회하지 않고, 무엇이 틀렸는지와 바로 고치는 단추를 보여줌. 맞으면 null
+let PDSET=false;
+function pastBad(pd,pe,mx){
+ const add=(d,n)=>{const x=new Date(d);x.setDate(x.getDate()+n);return x},f=d=>`${d.getFullYear()}.${d.getMonth()+1}.${d.getDate()}`,g=(d,o)=>d.getFullYear()===o.getFullYear()?`${d.getMonth()+1}.${d.getDate()}`:f(d);
+ if(!pe)return null;
+ const n=Math.round((pe-pd)/864e5)+1,one=`<button type="button" class="btn2" data-pf="|">${pd.getMonth()+1}월 ${pd.getDate()}일 하루만 보기</button>`,b=(a,z,t)=>`<button type="button" class="btn2" data-pf="${a?iso(a):''}|${iso(z)}">${t}</button>`;
+ if(pe<pd)return {h:'끝 날짜가 피해 날짜보다 앞이에요',p:`피해 날짜 ${f(pd)}<br>끝 날짜 ${f(pe)}<br>날짜를 다시 골라 주세요.`,b:(2-n<=31&&pe>=P5MIN()?b(pe,pd,`${f(pe)} ~ ${g(pd,pe)}로 바꿔 보기`):'')+one};
+ const lim=add(pd,30),end=lim<mx?lim:mx;
+ if(pe>mx)return {h:'끝 날짜는 어제까지만 돼요',p:`고른 끝 날짜 ${f(pe)}<br>어제 ${f(mx)}`,b:(end>pd?b(null,end,`${g(end,pd)}까지 보기`):'')+one};
+ if(n>31)return {h:'기간은 최대 31일까지 볼 수 있어요',p:`${f(pd)} ~ ${g(pe,pd)}<br>지금 고른 기간은 ${n}일이에요.`,b:b(null,end,`${g(end,pd)}까지 보기`)+one};
+ return null}
 async function loadPast(){
  const my=++pastReq,sido=SD(),list=REGIONS[sido],r=list.find(x=>x[0]===$('sgg').value)||list[0];
- const mn=P5MIN(),mx=ago(1);if(P5AT!==sido+'|'+r[0]){P5AT=sido+'|'+r[0];$('p5').innerHTML='';P5LAST=null}let pd=$('pday').value?new Date($('pday').value+'T00:00:00'):mx;const pnote='';$('pday').value=iso(pd);updPick();
+ const mn=P5MIN(),mx=ago(1);if(P5AT!==sido+'|'+r[0]){P5AT=sido+'|'+r[0];$('p5').innerHTML='';P5LAST=null}let pd=$('pday').value?new Date($('pday').value+'T00:00:00'):mx;const pnote='';$('pday').value=iso(pd);$('pend').removeAttribute('aria-invalid');$('pprint').disabled=false;updPick();
  if(pd<mn||pd>mx){const f=d=>`${d.getFullYear()}.${d.getMonth()+1}.${d.getDate()}`;$('pastTitle').textContent='피해일 날씨 조회';$('phead').innerHTML='';$('ptbl').innerHTML='';$('ptblH').textContent='관측값';
   $('psum').innerHTML=`<div class="err">${f(pd)}: 조회할 수 없는 날짜예요 · ${f(mn)}~${f(mx)}만 돼요.${pd<mn?'<br>그 전 날씨는 기상청 「기상자료개방포털」에서 확인하세요.':''}</div>`;return}
- let pe=$('pend').value?new Date($('pend').value+'T00:00:00'):null;if(pe&&pe<=pd)pe=null;if(pe){const lim=new Date(pd);lim.setDate(pd.getDate()+30);if(pe>lim)pe=lim;if(pe>mx)pe=new Date(mx);$('pend').value=iso(pe)}
+ let pe=$('pend').value?new Date($('pend').value+'T00:00:00'):null;
+ {const lim=new Date(pd);lim.setDate(pd.getDate()+30);$('pend').min=iso(PDSET?pd:mn);$('pend').max=iso(PDSET&&lim<mx?lim:mx);   // 피해 날짜를 고른 뒤에는 끝 달력에서 앞날과 31일 뒤를 못 고르게
+  const w=pastBad(pd,pe,mx);if(w){$('pend').setAttribute('aria-invalid','true');$('pprint').disabled=true;$('pastTitle').textContent='피해일 날씨 조회';$('phead').innerHTML='';$('ptbl').innerHTML='';$('ptblH').hidden=true;
+   $('psum').innerHTML=`<div class="err pbad" role="alert"><b>${w.h}</b><p>${w.p}</p><div>${w.b}</div></div>`;return}}
+ if(pe&&+pe===+pd)pe=null;
  const from=new Date(pd);if(!pe)from.setDate(pd.getDate()-3);if(from<mn)from.setTime(mn.getTime());const to=pe?new Date(pe):new Date(pd);if(!pe)to.setDate(pd.getDate()+3);if(to>mx)to.setTime(mx.getTime());
  if(DEPLOYED&&!live&&!STATIC){$('psum').innerHTML='<div class="err">관측 자료를 못 불러왔어요. 새로고침해 주세요.</div>';$('ptbl').innerHTML='';return}
  $('psum').innerHTML='<p class="mute">불러오는 중…</p>';$('ptblH').hidden=true;$('ptbl').innerHTML='';
@@ -1859,7 +1875,9 @@ drawMine();
  $('sgg').addEventListener('change',()=>{saveHome();TAB==='area'?markRow():TAB==='past'?loadPast():TAB==='jusan'?loadJusan():load()});
  if(live){$('p5card').hidden=true;$('p5Jump').hidden=true}
  $('pday').min=iso(P5MIN());$('pday').max=iso(ago(1));$('pday').value=iso(ago(1));$('pdayHint').textContent=`(${P5MIN().getFullYear()}년부터)`;
- $('pday').addEventListener('change',loadPast);$('pend').min=iso(P5MIN());$('pend').max=iso(ago(1));$('pend').addEventListener('change',loadPast);
+ $('pday').addEventListener('change',()=>{PDSET=true;loadPast()});
+ $('psum').addEventListener('click',ev=>{const b=ev.target.closest('button[data-pf]');if(!b)return;const [a,z]=b.dataset.pf.split('|');if(a)$('pday').value=a;$('pend').value=z;PDSET=true;loadPast();$('pday').focus({preventScroll:true})});
+ $('pend').min=iso(P5MIN());$('pend').max=iso(ago(1));$('pend').addEventListener('change',loadPast);
  $('pclear').addEventListener('click',()=>{$('pend').value='';loadPast()});$('pprint').addEventListener('click',()=>window.print());
  $('pick').addEventListener('submit',e=>{e.preventDefault();document.body.classList.remove('first');saveHome();const go=FIRST&&!isAll()&&TAB==='area';FIRST=false;go?setTab('farm'):refresh();if(isPhone()){setPick(false);const v=document.querySelector('.v-'+TAB);if(v)v.scrollIntoView({behavior:'smooth',block:'start'})}});
  setPick(!HOME&&!Q.get('sido'));if(FIRST&&!Q.get('sido'))document.body.classList.add('first');
