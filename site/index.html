@@ -316,10 +316,12 @@ th{background:var(--soft)}
 .frost{margin-top:16px;border:2px solid #3d7fc1;background:light-dark(#eef5fc,#13202c);border-radius:24px;padding:20px 22px}
 .frost h3{margin:0 0 6px;color:light-dark(#1f5c99,#8fc0ef)}.frost ul{margin:6px 0 0;padding-left:20px}.frost li{margin:2px 0}
 .frost .fd{display:flex;flex-wrap:wrap;gap:6px 14px;margin:8px 0;font-size:15px}.frost .fd span{background:var(--canvas);border-radius:10px;padding:6px 10px}
+.missd{margin:6px 0 0;font-weight:600}.tynofc{margin:10px 0;font-weight:600}
 .prank{margin:10px 0 0;font-size:15px;color:var(--ink)}.prank li{margin:2px 0}
 .ptot{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;margin-top:12px}.ptot div{background:var(--canvas);border-radius:12px;padding:10px 12px}.ptot b{display:block;font-size:20px}.ptot span{font-size:13px;color:var(--body)}
+.v-farm.wait{opacity:.45;pointer-events:none}
 .printhead{display:none}
-@media print{.mast,form.pick,.pickbar,.tabs,.wrn,.foot,.noprint{display:none!important}body{background:#fff;color:#000}.band{padding-block:8px}
+@media print{:root,:root[data-theme]{color-scheme:light}.lvl,.badge{background:#fff!important;color:#000!important;border:1.5px solid #000}.lvl.c3,.badge.c3{border-width:3px;font-weight:800}.mast,form.pick,.pickbar,.tabs,.wrn,.foot,.noprint{display:none!important}body{background:#fff;color:#000}.band{padding-block:8px}
  .printhead{display:block;border:1px solid #999;border-radius:8px;padding:12px 14px;margin-bottom:12px;font-size:13px;line-height:1.6}.printhead h2{font-size:18px;margin:0 0 6px}
  .dt,.psum{box-shadow:none!important}a[href]::after{content:""}}
 
@@ -385,6 +387,7 @@ dialog#ntf::backdrop{background:rgba(17,17,17,.45)}
  #atbl td.x,#atop td.x{order:3;font-size:14px;color:var(--body)}#atbl td.x::before,#atop td.x::before{content:attr(data-l) " ";font-weight:600;color:var(--ink)}
  #atbl td.rk,#atop td.rk,#atbl td.go,#atop td.go,#atbl td.nil,#atop td.nil{display:none}
  #atbl tr.hit,#atbl tr.home,#atop tr.home{background:var(--soft)}#atbl tr.hit{box-shadow:inset 3px 0 0 var(--primary)}}
+@media(max-width:360px){body.bigtext .board{grid-template-columns:46px repeat(var(--n),minmax(0,1fr))}body.bigtext .board .h{font-size:8.5px;letter-spacing:-.04em}body.bigtext .board .h b{font-size:10px;letter-spacing:-.05em}body.bigtext #hz .h{transform:scaleX(.85)}body.bigtext .board .rl{font-size:11px}}
 @media(max-width:420px){body.bigtext .mast>span{display:none}body.bigtext .mast{padding-left:12px;padding-right:12px}body.bigtext .mast nav{margin-left:0;width:100%;justify-content:space-between}body.bigtext .mast nav a{padding:8px 8px}}
 @media(max-width:420px){body.bigtext .tabs{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .sum ul.todo,ul.todo{list-style:none;padding:0;margin:0;display:grid;gap:10px}
@@ -686,7 +689,7 @@ const rX=d=>rT(d)+(d.q?['',' (시간당 3mm 미만)',' (시간당 3~15mm)',' (�
 const NS=d=>d.src==='obs'&&d.snow==null;   // 새로 쌓인 눈을 재지 않는 관측소
 const NSW=d=>NS(d)&&d.rain>=1&&d.tn<=1;   // 그런 곳에서 눈이었을 수도 있는 날
 const WD='일월화수목금토',$=id=>document.getElementById(id);
-let MY=[];try{MY=JSON.parse(localStorage.getItem('myLive'))||[]}catch(e){}
+let MY=[];try{const a=JSON.parse(localStorage.getItem('myLive'));if(Array.isArray(a))MY=a.filter(n=>SP_ALL.some(c=>c.n===n))}catch(e){}
 // 시도 「전체」(전국): 지역 현황에서만 쓰고, 다른 탭은 마지막으로 고른 시도·시군을 씀
 const ALLSD='전체';let LASTSD='',SDX=null;
 const isAll=()=>document.getElementById('sido').value===ALLSD;
@@ -696,7 +699,8 @@ const fillSggFor=v=>{const el=document.getElementById('sgg');el.innerHTML=REGION
 const allUI=()=>{const el=document.getElementById('sgg');el.closest('label').hidden=isAll()};
 const saveAll=()=>{try{localStorage.setItem('farmAllSd',isAll()?'1':'0')}catch(e){}};
 // 내 지역: 조회 버튼이나 시도·시군을 직접 고를 때만 저장 (목록을 눌러 둘러본 곳은 저장 안 함)
-let HOME=null,PROG=false;try{const h=JSON.parse(localStorage.getItem('farmRegion'));if(h&&REGIONS[h[0]]&&REGIONS[h[0]].some(x=>x[0]===h[1]))HOME=h}catch(e){}
+const sggsOf=sd=>Object.keys(REGIONS).includes(sd)?REGIONS[sd]:[];
+let HOME=null,PROG=false;try{const h=JSON.parse(localStorage.getItem('farmRegion'));if(Array.isArray(h)&&sggsOf(h[0]).some(x=>x[0]===h[1]))HOME=h}catch(e){}
 let FIRST=!HOME;
 const saveHome=()=>{if(isAll()||PROG)return;const h=[SD(),document.getElementById('sgg').value];if(!REGIONS[h[0]]||!REGIONS[h[0]].some(x=>x[0]===h[1]))return;HOME=h;try{localStorage.setItem('farmRegion',JSON.stringify(h))}catch(e){}};
 let TAB='farm'; // 처음 열면 우리 농장부터, 이후엔 마지막 탭 기억
@@ -787,9 +791,15 @@ function todayLine(){if(!D.length)return '';const t=kstToday(),d=D[0],isT=d.m===
 function whyLine(e,d){if(!e||e.total<25)return '';const k=e.top,v={heat:`최고 ${f1(d.tx)}°`+(d.thiMax&&1?` · 더위지수 ${f1(d.thiMax)}`:''),cold:`최저 ${f1(d.tn)}°`,low:`최저 ${f1(d.tn)}°`,rain:d.q?rX(d):`비 ${u(d.rain,'mm')}`,snow:d.q?sX(d):`눈 ${u(d.snow,'cm')}`,wind:`바람 ${wT(d)}`,dry:`비 없는 날 ${e.dry||'?'}일째`}[k]||'';
  return `<div class="why">근거: ${HN[k]} ${e.s[k]}점 · ${d.m}/${d.dd} ${v} 예상${k==='low'&&e.lowWhy?` (${esc(e.lowWhy)})`:''}</div>`}
 function mineNote(){if(!MY.length)return '';const have=SP.map(x=>x.n),eff=MY.filter(n=>have.includes(n));return eff.length?` · ${eff.join(', ')}만`:` · 전체 가축`}
-function clampStart(){const t0=kstToday(),mx=new Date(t0);mx.setDate(t0.getDate()+10);let st=$('start').value?new Date($('start').value+'T00:00:00'):t0,note='';
- if(st<t0||st>mx){note=` · 예보 범위 밖이라 ${(st<t0?t0:mx).getMonth()+1}/${(st<t0?t0:mx).getDate()}로 바꿈`;st=st<t0?t0:mx}
- $('start').value=iso(st);if(note){clampMsg=note;clampedTo=iso(st)}else if(iso(st)!==clampedTo)clampMsg='';return {start:st,note:clampMsg}}
+// 날짜 칸: 키보드로 치는 중(연도가 덜 찼거나 빈칸이 남음)에는 기다리고, 칸을 벗어날 때 마저 조회함. 치는 동안 값·범위를 다시 쓰면 입력이 끊김
+const dHalf=el=>document.activeElement===el&&(el.value?+el.value.slice(0,4)<1000:el.validity.badInput),setAt=(el,k,v)=>{if(el[k]!==v)el[k]=v};
+function onDate(id,f,out){const el=$(id);let w=false;el.addEventListener('change',()=>{w=dHalf(el);if(!w)f()});el.addEventListener('blur',()=>{if(w){w=false;f()}else if(out)out()})}
+// 예보가 있는 마지막 날: 중기예보 발표일 + 10일 (저녁 발표가 들어오기 전에는 오늘 + 9일)
+function fcMax(){const t0=kstToday(),mx=new Date(t0);mx.setDate(t0.getDate()+10);const m=/^(\d{4})(\d\d)(\d\d)/.exec(STATIC&&STATIC.midTmFc||'');if(m){const e=new Date(+m[1],m[2]-1,+m[3]+10);if(e<mx)return e<t0?t0:e}return mx}
+function dateLim(){const t=kstToday(),mx=fcMax();setAt($('start'),'min',iso(t));setAt($('start'),'max',iso(mx));$('dateHint').textContent=`(${mx.getMonth()+1}/${mx.getDate()}까지)`}
+function clampStart(){const t0=kstToday(),mx=fcMax(),el=$('start');let st=el.value?new Date(el.value+'T00:00:00'):t0,note='';
+ if(st<t0){note=' · 예보는 오늘부터 볼 수 있어요';st=t0}else if(st>mx){note=` · 예보가 ${mx.getMonth()+1}/${mx.getDate()}까지만 있어요`;st=mx}
+ if(document.activeElement!==el)setAt(el,'value',iso(st));if(note){clampMsg=note;clampedTo=iso(st)}else if(iso(st)!==clampedTo)clampMsg='';return {start:st,note:clampMsg}}
 let clampMsg='',clampedTo='';
 function wxChart(){const n=D.length,box=$('wxc');if(!box)return;if(!n){box.innerHTML='';return}
  const T=D.flatMap(d=>[d.tx,d.tn]).filter(v=>v!=null),lo=Math.floor(Math.min(...T)/5)*5,hi=Math.ceil(Math.max(...T)/5)*5,span=Math.max(5,hi-lo),pad=18,H=150-pad*2;
@@ -805,11 +815,13 @@ function wxChart(){const n=D.length,box=$('wxc');if(!box)return;if(!n){box.inner
    <span class="rr">${rain}</span><span class="sn">${d.q?(d.q.s?sT(d):''):d.snow>0?f1(d.snow)+'cm':''}</span>
    <span class="wd${d.wind>=14||d.q&&d.q.w===3?' hi':''}">${d.wind==null?'–':d.q?QT.w[d.q.w||0]:f1(d.wind)}</span><span class="rk c${l}">${LV[l]}</span></button>`}).join('');
 }
+// 가장 위험한 날: 가장 높은 단계가 처음 오는 날, 그날 점수가 가장 높은 것 (첫 카드와 지역 현황이 함께 씀)
+function topPick(){let b=[0,0];R.forEach((r,i)=>r.forEach((e,j)=>{const c=R[b[0]][b[1]],le=lv(e.total),lc=lv(c.total);if(le>lc||(le===lc&&(j<b[1]||(j===b[1]&&(e.total>c.total||(e.total===c.total&&e.raw>c.raw))))))b=[i,j]}));return b}
 function render(){
  scoreAll();
  const n=D.length;document.documentElement.style.setProperty('--n',n);
  const head='<div></div>'+D.map(d=>`<div class="h"><b>${d.w}</b>${d.m}/${d.dd}</div>`).join('');
- let b=[0,0];R.forEach((r,i)=>r.forEach((e,j)=>{const c=R[b[0]][b[1]],le=lv(e.total),lc=lv(c.total);if(le>lc||(le===lc&&(j<b[1]||(j===b[1]&&(e.total>c.total||(e.total===c.total&&e.raw>c.raw))))))b=[i,j]}));
+ let b=topPick();
  if(!sel)sel=b;
  const bE=R[b[0]][b[1]],bD=D[b[1]],selKey=sel.join(','),W=D.map(warns);
  const bl=lv(bE.total),wk=d=>`${d.m}월 ${d.dd}일(${d.w})`;
@@ -843,8 +855,9 @@ function detail(){
  ${todoL(e.s[k]>=25?actL(sp,k):['환기·음수·사료 상태 일상 점검'],'act')}
  <p class="small mute" style="margin-top:12px">${NA(d)?'이 날은 더위·추위만 계산해요(비·눈·바람 예보가 아직 없음). ':''}${l>=2?'피해 나면 사진 남기고 농축협·농협손해보험 등 가입한 곳에 바로 사고 접수하세요.':'같은 단계가 며칠 이어지면 더 위험해요.'}</p>`;
 }
-function onCell(ev){const c=ev.target.closest('.cell');if(!c)return;const p=c.dataset.c.split(',');sel=[+p[0],+p[1]].concat(p[2]?[p[2]]:[]);render();const fc=document.querySelector(`#${ev.currentTarget.id} [data-c="${c.dataset.c}"]`);if(fc)fc.focus({preventScroll:true})}
-$('hz').addEventListener('click',onCell);$('wxc').addEventListener('click',ev=>{const t=ev.target.closest('button[data-j]');if(!t)return;sel=[+t.dataset.i,+t.dataset.j];render();const f=document.querySelector(`#wxc button[data-j="${t.dataset.j}"]`);if(f)f.focus({preventScroll:true})});$('sp').addEventListener('click',onCell);
+function onCell(ev){const c=ev.target.closest('.cell');if(!c)return;const p=c.dataset.c.split(',');sel=[+p[0],+p[1]].concat(p[2]?[p[2]]:[]);render();const fc=document.querySelector(`#${ev.currentTarget.id} [data-c="${c.dataset.c}"]`);if(fc)fc.focus({preventScroll:true});seeDet()}
+const seeDet=()=>$('detail').scrollIntoView({behavior:'smooth',block:'nearest'});
+$('hz').addEventListener('click',onCell);$('wxc').addEventListener('click',ev=>{const t=ev.target.closest('button[data-j]');if(!t)return;sel=[+t.dataset.i,+t.dataset.j];render();const f=document.querySelector(`#wxc button[data-j="${t.dataset.j}"]`);if(f)f.focus({preventScroll:true});seeDet()});$('sp').addEventListener('click',onCell);
 $('tbl').addEventListener('click',ev=>{const t=ev.target.closest('tr[data-j]');if(!t)return;sel=[+t.dataset.i,+t.dataset.j];render();const fb=document.querySelector(`#tbl tr[data-j="${t.dataset.j}"] .rowbtn`);if(fb)fb.focus({preventScroll:true});$('detail').scrollIntoView({behavior:'smooth',block:'nearest'})});
 $('legend').innerHTML=['관심 0~24','주의 25~49','경계 50~74','심각 75~100'].map((l,i)=>`<span><i class="c${i}"></i>${l}</span>`).join('');
 $('thr').innerHTML='<thead><tr><th>가축</th><th>폭염 지표</th><th>주의</th><th>경계</th><th>심각</th><th>한파 주의/경계/심각</th><th>호우·대설·강풍 가중치</th></tr></thead><tbody>'+
@@ -886,29 +899,32 @@ function showUpd(){const u=$('upd');if(STATIC&&STATIC.updated){const t=new Date(
  else if(!live){u.textContent='예시 화면 · 가상 날씨';u.hidden=false}}
 function msg(t,err){const m=$('msg');m.textContent=t||'';if(err){$('sum').innerHTML='';const e=document.createElement('div');e.className='err';e.textContent=t;$('sum').append(e);$('sum').style.display='block'}else $('sum').style.display=''}
 const live=location.protocol==='http:'&&/^(localhost|127\.0\.0\.1)$/.test(location.hostname)&&location.port==='8000';
+// 다른 지역을 받는 동안에는 앞 지역 화면을 누를 수 없게 하고, 못 받으면 지움 (앞 지역 날씨가 새 지역 이름으로 나오지 않게)
+let farmKey='';const farmWait=on=>document.querySelectorAll('.v-farm').forEach(e=>{e.classList.toggle('wait',on);e.inert=on});
+function farmFail(t){D=[];R=[];sel=null;place='';farmKey='';if(STATIC)STATIC.reg=null;for(const id of ['wxc','tbl','days','hz','sp','detail','cropNote'])if($(id))$(id).innerHTML='';farmWait(false);showUpd();msg(t,true)}
 let STATIC=null; // 웹주소(GitHub Pages)에서는 3시간마다 미리 만든 예보 파일을 읽음
 async function load(){
  const list=REGIONS[SD()],r=list.find(x=>x[0]===$('sgg').value)||list[0],g=toGrid(r[1],r[2]),my=++req;
  const {start,note:cnote}=clampStart();   // 기준일자: 오늘~10일 뒤 예보만
  const nd=+$('ndays').value;
- place=r[0];
+ const key=SD()+'|'+r[0];if(key!==farmKey)farmWait(!!farmKey);
  if(STATIC){msg('불러오는 중…');let j;
-  try{const res=await fetch(`data/${encodeURIComponent(SD())}/${encodeURIComponent(r[0])}.json?v=${STATIC.updated}`);if(!res.ok)throw 0;j=await res.json()}catch(e){if(my===req)msg('예보 파일을 못 찾았어요. 잠시 뒤 다시 해 주세요.',true);return}
+  try{const res=await fetch(`data/${encodeURIComponent(SD())}/${encodeURIComponent(r[0])}.json?v=${STATIC.updated}`);if(!res.ok)throw 0;j=await res.json()}catch(e){if(my===req)farmFail('이 지역 예보를 못 불러왔어요. 잠시 뒤 「조회」를 다시 눌러 주세요.');return}
   if(my!==req)return;
   STATIC.reg=j;showUpd();
   const days=j.days.filter(d=>d.date>=ymd(start)).slice(0,nd);
-  if(!days.length){msg('이 날짜 예보 없음 · 오늘~10일 뒤만 돼요.',true);return}
-  D=prepApi(days);sel=null;render();
+  if(!days.length){farmFail('이 날짜는 예보가 없어요. 다른 날짜를 골라 주세요.');return}
+  place=r[0];farmKey=key;D=prepApi(days);sel=null;render();farmWait(false);
   msg(`자료: 기상청 예보`+(j.midError?' · 중기예보 일부 오류':'')+(D.length<nd?` · ${D.length}일치만 있음`:'')+cnote);return}
- if(DEPLOYED&&!live){msg('예보를 못 불러왔어요. 새로고침해 주세요.',true);return}
- if(!live){place+=' · 예시 날씨';D=simulate(r,start,$('scen').value,nd,2);sel=null;render();
+ if(DEPLOYED&&!live){farmFail('예보를 못 불러왔어요. 새로고침해 주세요.');return}
+ if(!live){place=r[0]+' · 예시 날씨';farmKey=key;farmWait(false);D=simulate(r,start,$('scen').value,nd,2);sel=null;render();
   msg('예시 화면 (가상 날씨)');return}
  msg('불러오는 중…');
  let res,j;
- try{res=await fetch(`/api/range?nx=${g.nx}&ny=${g.ny}&lat=${r[1]}&lon=${r[2]}&start=${ymd(start)}&days=${nd}&sido=${encodeURIComponent(SD())}&sgg=${encodeURIComponent(r[0])}`);j=await res.json()}catch(e){if(my===req)msg(location.port!=='8000'?`지금 주소(${location.host})가 아닌 http://localhost:8000 에서 열어야 합니다. python app.py 를 실행한 뒤 그 주소로 여세요.`:'서버가 꺼져 있습니다. python app.py 를 실행한 까만 창을 닫지 말고 켜 두세요.',true);return}
- if(my!==req)return;
- if(!res.ok){msg('예보를 가져오지 못했습니다: '+(j.error||res.status),true);return}
- if(!j.days.length){msg('이 날짜 예보 없음 · 오늘~10일 뒤만 돼요.',true);return}
+ try{res=await fetch(`/api/range?nx=${g.nx}&ny=${g.ny}&lat=${r[1]}&lon=${r[2]}&start=${ymd(start)}&days=${nd}&sido=${encodeURIComponent(SD())}&sgg=${encodeURIComponent(r[0])}`);j=await res.json()}catch(e){if(my===req)msg(location.port!=='8000'?`지금 주소(${location.host})가 아닌 http://localhost:8000 에서 열어야 합니다. python app.py 를 실행한 뒤 그 주소로 여세요.`:'서버가 꺼져 있습니다. python app.py 를 실행한 까만 창을 닫지 말고 켜 두세요.',true);farmWait(false);return}
+ if(my!==req)return;place=r[0];farmKey=key;farmWait(false);
+ if(!res.ok){farmFail('예보를 가져오지 못했습니다: '+(j.error||res.status));return}
+ if(!j.days.length){farmFail('이 날짜는 예보가 없어요. 다른 날짜를 골라 주세요.');return}
  D=prepApi(j.days);sel=null;render();
  const parts=[];
  if(j.base)parts.push(`단기예보 ${j.base} 발표 (격자 ${j.nx},${j.ny})`);
@@ -955,10 +971,10 @@ async function loadWrn(){if(STATIC){try{const res=await fetch(`data/warn.json?v=
 function drawMine(){$('mine').innerHTML=`<b>내 가축</b><button type="button" data-n="" aria-pressed="${!MY.length}">전체</button>`+SP_ALL.map(x=>`<button type="button" data-n="${esc(x.n)}" aria-pressed="${MY.includes(x.n)}">${esc(x.n)}</button>`).join('')+`<small>${MY.length?'고른 가축만 보여줍니다 · 이 기기에 저장됨':'눌러서 내 가축만 골라 보세요'}</small>`}
 $('mine').addEventListener('click',ev=>{const b=ev.target.closest('button[data-n]');if(!b)return;const n=b.dataset.n;
  MY=!n?[]:MY.includes(n)?MY.filter(x=>x!==n):[...MY,n];if(MY.length>=SP_ALL.length)MY=[];try{localStorage.setItem('myLive',JSON.stringify(MY))}catch(e){}
- drawMine();updPick();sel=null;if(TAB==='area')loadArea();else if(TAB==='past')loadPast();else if(D.length)render();nudge()});
+ drawMine();updPick();sel=null;if(TAB==='area')loadArea();else if(TAB==='past')loadPast();else if(D.length&&(!STATIC||farmKey===SD()+'|'+$('sgg').value))render();else load();nudge()});
 // ② 지역 현황 (농협 직원용): 도 안의 모든 시군구를 위험 순으로
 let DATEOPEN=false;
-function setTab(t){TAB=t;if(STATIC)showUpd();if(t!=='area'&&isAll()){$('sido').value=LASTSD;allUI();saveAll()}if(!window.LEAD0)window.LEAD0=document.querySelector('header .lead').textContent;document.querySelector('header .lead').textContent=t==='past'?'피해 난 날의 실제 날씨를 확인해요.':t==='typh'?'태풍 경로와 가장 가까운 때를 봐요.':LEAD0;if(t!=='past')try{localStorage.setItem('farmTab_live',t)}catch(e){}document.querySelectorAll('.tabs button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.tab===t));
+function setTab(t){TAB=t;if(STATIC)showUpd();if(t!=='area'&&isAll()){$('sido').value=LASTSD;allUI();saveAll()}if(!window.LEAD0)window.LEAD0=document.querySelector('header .lead').textContent;document.querySelector('header .lead').textContent=t==='past'?'피해 난 날의 실제 날씨를 확인해요.':t==='typh'?'태풍이 어디 있는지 봐요.':LEAD0;if(t!=='past')try{localStorage.setItem('farmTab_live',t)}catch(e){}document.querySelectorAll('.tabs button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.tab===t));
  for(const v of ['farm','area','past','typh'])document.querySelectorAll('.v-'+v).forEach(e=>e.hidden=t!==v);$('start').closest('label').hidden=t==='past'||t==='typh'||!DATEOPEN;$('dateMore').hidden=t==='past'||t==='typh'||DATEOPEN;
  updPick();t==='area'?loadArea():t==='past'?loadPast():t==='typh'?loadTyph():load()}
 $('claimGo').addEventListener('click',()=>{setTab('past');window.scrollTo({top:0,behavior:'smooth'})});
@@ -980,7 +996,8 @@ for(const p of [...TY_DEMO.active[0].track,...TY_DEMO.active[0].fcst]){const t=k
 let TYD=null;
 const tyX=lon=>(lon-116)*Math.cos(33*Math.PI/180)*20,tyY=lat=>(44-lat)*20,kmPx=km=>km/111*20;
 const hav=(a,b,c,d)=>{const R=6371,r=Math.PI/180,x=Math.sin((c-a)*r/2)**2+Math.cos(a*r)*Math.cos(c*r)*Math.sin((d-b)*r/2)**2;return 2*R*Math.asin(Math.sqrt(x))};
-function nearest(ty,lat,lon){let best=null;for(const p of ty.fcst.length?ty.fcst:ty.track){const km=hav(lat,lon,p.lat,p.lon);if(!best||km<best.km)best={...p,km:Math.round(km)}}return best}
+// 예상 경로가 없으면 지나온 길에서 고르지 않고 마지막 위치만 씀
+function nearest(ty,lat,lon){let best=null;for(const p of ty.fcst.length?ty.fcst:ty.track.slice(-1)){const km=hav(lat,lon,p.lat,p.lon);if(!best||km<best.km)best={...p,km:Math.round(km)}}return best}
 function tyLevel(n,ty){if(!n)return 0;const r=(n.r15||300);return n.km<=r*0.5?3:n.km<=r?2:n.km<=r+300?1:0}
 async function tyLoad(){if(!TYD){if(STATIC){try{const res=await fetch(`data/typhoon.json?v=${STATIC.updated}`);TYD=res.ok?await res.json():{active:[],missing:1};if(TYD.error)TYD.missing=1}catch(e){TYD={active:[],missing:1}}}else TYD=DEPLOYED?{active:[],missing:1}:TY_DEMO}return TYD}
 function tyTab(){const b=document.querySelector('.tabs [data-tab=typh]'),on=!!(TYD&&TYD.active&&TYD.active.length);if(b)b.hidden=!on;return on}
@@ -1002,19 +1019,21 @@ async function loadTyph(){
  g+=`<circle class="me" cx="${me[0].toFixed(1)}" cy="${me[1].toFixed(1)}" r="5"/><text class="mel" x="${(me[0]-8).toFixed(1)}" y="${(me[1]-8).toFixed(1)}" text-anchor="end">${esc(r[0])}</text>`;
  $('tysvg').innerHTML=g;
  $('tyTitle').innerHTML=`태풍 경로${TYD.demo?'<span class="areaBadge">예시 태풍</span>':''}`;
+ {const nf=!!ty&&!ty.fcst.length;document.querySelectorAll('.tyleg .l2,.tyleg .l3').forEach(e=>e.parentElement.hidden=nf);$('tySub').textContent=nf?'기상청 태풍 정보 · 지나온 길과 지금 위치':'기상청 태풍 정보 · 지나온 길과 예상 경로'}
  if(!ty){$('tyinfo').innerHTML=`<div class="tycard"><div class="sub">기상청 태풍 정보</div><div class="big">${TYD.missing?'태풍 정보를 못 불러왔어요 · 잠시 뒤 다시 보세요':'지금 활동 중인 태풍 없음'}</div><div class="sub">태풍이 생기면 3시간마다 자동 갱신</div></div>`;$('tytbl').innerHTML='';$('tyListH').hidden=true;
   msg(STATIC?`태풍: 기상청 태풍 정보 · ${STATIC.updatedText} 확인`:'');return}
  $('tyListH').hidden=false;
- const n=nearest(ty,r[1],r[2]),l=tyLevel(n,ty),last=ty.track[ty.track.length-1];
- $('tyinfo').innerHTML=`<div class="tycard"><div class="sub">${esc(ty.name)}${ty.en?` (${esc(ty.en)})`:''} · 발표 ${esc(TYD.tmFc||'')}</div>
-  <div class="big">${esc(r[0])}에서 가장 가까워지는 때: ${esc(n.t)} · 약 ${n.km}km</div>
-  <div><span class="lvl c${l}">${['영향 낮음','영향 가능','강풍 영향','직접 영향'][l]}</span>&nbsp; 그때 중심기압 ${n.ps}hPa · 최대풍속 ${n.ws}m/s${n.r15?` · 강풍 반경 ${n.r15}km`:''}</div>
+ const fc=ty.fcst.length>0,n=nearest(ty,r[1],r[2]),l=tyLevel(n,ty),last=ty.track[ty.track.length-1];
+ $('tyinfo').innerHTML=`<div class="tycard"><div class="sub">${esc(ty.name)}${ty.en?` (${esc(ty.en)})`:''}${TYD.tmFc?` · ${esc(TYD.tmFc)}`:''}</div>
+  <div class="big">${fc?`${esc(r[0])}에서 가장 가까워지는 때: ${esc(n.t)} · 약 ${n.km}km`:`${esc(r[0])}에서 약 ${n.km}km 떨어져 있어요 (${esc(n.t)} 위치)`}</div>
+  ${fc?'':'<p class="tynofc">⚠️ 예상 경로 자료가 없어 앞으로 가까워질지는 알 수 없어요. 기상청 날씨누리에서 태풍 경로를 꼭 확인하세요.</p>'}
+  <div>${fc||l?`<span class="lvl c${l}">${(fc?['영향 낮음','영향 가능','강풍 영향','직접 영향']:['','강풍 반경 가까이','지금 강풍 반경 안','지금 태풍 중심 가까이'])[l]}</span>&nbsp; `:''}${fc?'그때 ':''}중심기압 ${n.ps}hPa · 최대풍속 ${n.ws}m/s${n.r15?` · 강풍 반경 ${n.r15}km`:''}</div>
   <table class="tyt"><thead><tr><th>시각</th><th>위치</th><th>기압</th><th>풍속</th><th>거리</th></tr></thead><tbody>
   ${[{...last,t:'현재 '+last.t},...ty.fcst].map(p=>`<tr><td>${esc(p.t)}</td><td class="num">${p.lat.toFixed(1)}N<br>${p.lon.toFixed(1)}E</td><td class="num">${p.ps}</td><td class="num">${p.ws}m/s</td><td class="num">${Math.round(hav(r[1],r[2],p.lat,p.lon))}km</td></tr>`).join('')}</tbody></table>
-  <p class="sub" style="margin:10px 0 0">거리: 시군청 기준 · 오차 원 안 어디든 통과 가능</p></div>`;
+  <p class="sub" style="margin:10px 0 0">거리: 시군청 기준${fc?' · 오차 원 안 어디든 통과 가능':''}</p></div>`;
  const rows=list.map(x=>{const q=nearest(ty,x[1],x[2]);return {n:x[0],q,l:tyLevel(q,ty)}}).sort((a,b)=>a.q.km-b.q.km);
- $('tyListH').textContent=`${sido} 시군별 태풍 최근접 예상`;
- $('tytbl').innerHTML='<thead><tr><th>시군구</th><th>영향</th><th>가장 가까울 때</th><th>거리</th><th>그때 풍속</th></tr></thead><tbody>'+rows.map(x=>`<tr data-sgg="${esc(x.n)}" class="${x.n===r[0]?'hit':''}${HOME&&HOME[0]===sido&&HOME[1]===x.n?' home':''}"><td class="k"><button type="button" class="rowbtn">${esc(x.n)}</button></td><td class="lv"><span class="badge c${x.l}">${['낮음','가능','강풍','직접'][x.l]}</span></td><td class="x" data-l="때">${esc(x.q.t)}</td><td class="x num" data-l="거리">${x.q.km}km</td><td class="x num" data-l="풍속">${x.q.ws}m/s</td></tr>`).join('')+'</tbody>';
+ $('tyListH').textContent=fc?`${sido} 시군별 태풍 최근접 예상`:`${sido} 시군별 지금 태풍과의 거리`;
+ $('tytbl').innerHTML=`<thead><tr><th>시군구</th><th>${fc?'영향':'지금'}</th><th>${fc?'가장 가까울 때':'기준 시각'}</th><th>거리</th><th>${fc?'그때 풍속':'중심 풍속'}</th></tr></thead><tbody>`+rows.map(x=>`<tr data-sgg="${esc(x.n)}" class="${x.n===r[0]?'hit':''}${HOME&&HOME[0]===sido&&HOME[1]===x.n?' home':''}"><td class="k"><button type="button" class="rowbtn">${esc(x.n)}</button></td><td class="lv">${fc||x.l?`<span class="badge c${x.l}">${(fc?['낮음','가능','강풍','직접']:['','가까이','강풍 안','중심'])[x.l]}</span>`:'<span class="mute">–</span>'}</td><td class="x" data-l="${fc?'때':'기준'}">${esc(x.q.t)}</td><td class="x num" data-l="거리">${x.q.km}km</td><td class="x num" data-l="풍속">${x.q.ws}m/s</td></tr>`).join('')+'</tbody>';
  msg(TYD.demo?'예시 태풍 (가상 경로)':`태풍: 기상청 태풍 정보 · ${STATIC.updatedText} 확인`);
 }
 
@@ -1064,27 +1083,30 @@ function pastBad(pd,pe,mx){
  const add=(d,n)=>{const x=new Date(d);x.setDate(x.getDate()+n);return x},f=d=>`${d.getFullYear()}.${d.getMonth()+1}.${d.getDate()}`,g=(d,o)=>d.getFullYear()===o.getFullYear()?`${d.getMonth()+1}.${d.getDate()}`:f(d);
  if(!pe)return null;
  const n=Math.round((pe-pd)/864e5)+1,one=`<button type="button" class="btn2" data-pf="|">${pd.getMonth()+1}월 ${pd.getDate()}일 하루만 보기</button>`,b=(a,z,t)=>`<button type="button" class="btn2" data-pf="${a?iso(a):''}|${iso(z)}">${t}</button>`;
- if(pe<pd)return {h:'끝 날짜가 피해 날짜보다 앞이에요',p:`피해 날짜 ${f(pd)}<br>끝 날짜 ${f(pe)}<br>날짜를 다시 골라 주세요.`,b:(2-n<=31&&pe>=P5MIN()?b(pe,pd,`${f(pe)} ~ ${g(pd,pe)}로 바꿔 보기`):'')+one};
+ if(pe<pd)return {h:'끝 날짜가 피해 날짜보다 앞이에요',p:`피해 날짜 ${f(pd)}<br>끝 날짜 ${f(pe)}<br>날짜를 다시 골라 주세요.`,b:(2-n<=31&&pe>=P5MIN()?b(pe,pd,`${f(pe)} ~ ${g(pd,pe)} 바꿔 보기`):'')+one};
  const lim=add(pd,30),end=lim<mx?lim:mx;
  if(pe>mx)return {h:'끝 날짜는 어제까지만 돼요',p:`고른 끝 날짜 ${f(pe)}<br>어제 ${f(mx)}`,b:(end>pd?b(null,end,`${g(end,pd)}까지 보기`):'')+one};
  if(n>31)return {h:'기간은 최대 31일까지 볼 수 있어요',p:`${f(pd)} ~ ${g(pe,pd)}<br>지금 고른 기간은 ${n}일이에요.`,b:b(null,end,`${g(end,pd)}까지 보기`)+one};
  return null}
+// 날짜를 잘못 골라 조회를 안 할 때도 「최근 5년 기록」은 보여 줌
+async function p5Keep(my,sido,r,mn,mx){if(live||DEPLOYED&&!STATIC||$('p5').innerHTML)return;try{const g=await obsDays(sido,r,mn,mx),sim=!STATIC;if(my!==pastReq||!g.days.length)return;
+ p5Show(g.st,prepApi(g.days),sim,sim?'예시 날씨(가상)':`기상청 ${g.st.name} 관측소(지점 ${g.st.id}, 약 ${g.st.km}km)`)}catch(e){console.error(e)}}
 async function loadPast(){
  const my=++pastReq,sido=SD(),list=REGIONS[sido],r=list.find(x=>x[0]===$('sgg').value)||list[0];
- const mn=P5MIN(),mx=ago(1);if(P5AT!==sido+'|'+r[0]){P5AT=sido+'|'+r[0];$('p5').innerHTML='';P5LAST=null}let pd=$('pday').value?new Date($('pday').value+'T00:00:00'):mx;const pnote='';$('pday').value=iso(pd);$('pend').removeAttribute('aria-invalid');$('pprint').disabled=false;updPick();
- if(pd<mn||pd>mx){const f=d=>`${d.getFullYear()}.${d.getMonth()+1}.${d.getDate()}`;$('pastTitle').textContent='피해일 날씨 조회';$('phead').innerHTML='';$('ptbl').innerHTML='';$('ptblH').textContent='관측값';
+ const mn=P5MIN(),mx=ago(1);if(P5AT!==sido+'|'+r[0]){P5AT=sido+'|'+r[0];$('p5').innerHTML='';P5LAST=null}let pd=$('pday').value?new Date($('pday').value+'T00:00:00'):mx;const pnote='';if(!$('pday').value&&!dHalf($('pday')))$('pday').value=iso(pd);$('pend').removeAttribute('aria-invalid');$('pprint').disabled=false;updPick();
+ if(pd<mn||pd>mx){const f=d=>`${d.getFullYear()}.${d.getMonth()+1}.${d.getDate()}`;$('pastTitle').textContent='피해일 날씨 조회';$('phead').innerHTML='';$('ptbl').innerHTML='';$('ptblH').hidden=true;$('pprint').disabled=true;p5Keep(my,sido,r,mn,mx);
   $('psum').innerHTML=`<div class="err">${f(pd)}: 조회할 수 없는 날짜예요 · ${f(mn)}~${f(mx)}만 돼요.${pd<mn?'<br>그 전 날씨는 기상청 「기상자료개방포털」에서 확인하세요.':''}</div>`;return}
  let pe=$('pend').value?new Date($('pend').value+'T00:00:00'):null;
- {const lim=new Date(pd);lim.setDate(pd.getDate()+30);$('pend').min=iso(PDSET?pd:mn);$('pend').max=iso(PDSET&&lim<mx?lim:mx);   // 피해 날짜를 고른 뒤에는 끝 달력에서 앞날과 31일 뒤를 못 고르게
-  const w=pastBad(pd,pe,mx);if(w){$('pend').setAttribute('aria-invalid','true');$('pprint').disabled=true;$('pastTitle').textContent='피해일 날씨 조회';$('phead').innerHTML='';$('ptbl').innerHTML='';$('ptblH').hidden=true;
+ {const lim=new Date(pd);lim.setDate(pd.getDate()+30);setAt($('pend'),'min',iso(PDSET?pd:mn));setAt($('pend'),'max',iso(PDSET&&lim<mx?lim:mx));   // 피해 날짜를 고른 뒤에는 끝 달력에서 앞날과 31일 뒤를 못 고르게
+  const w=pastBad(pd,pe,mx);if(w){$('pend').setAttribute('aria-invalid','true');$('pprint').disabled=true;$('pastTitle').textContent='피해일 날씨 조회';$('phead').innerHTML='';$('ptbl').innerHTML='';$('ptblH').hidden=true;p5Keep(my,sido,r,mn,mx);
    $('psum').innerHTML=`<div class="err pbad" role="alert"><b>${w.h}</b><p>${w.p}</p><div>${w.b}</div></div>`;return}}
  if(pe&&+pe===+pd)pe=null;
  const from=new Date(pd);if(!pe)from.setDate(pd.getDate()-3);if(from<mn)from.setTime(mn.getTime());const to=pe?new Date(pe):new Date(pd);if(!pe)to.setDate(pd.getDate()+3);if(to>mx)to.setTime(mx.getTime());
  if(DEPLOYED&&!live&&!STATIC){$('psum').innerHTML='<div class="err">관측 자료를 못 불러왔어요. 새로고침해 주세요.</div>';$('ptbl').innerHTML='';return}
- $('psum').innerHTML='<p class="mute">불러오는 중…</p>';$('ptblH').hidden=true;$('ptbl').innerHTML='';
+ $('psum').innerHTML='<p class="mute">불러오는 중…</p>';$('ptblH').hidden=true;$('ptbl').innerHTML='';$('phead').innerHTML='';
  let got;try{got=await obsDays(sido,r,from,to)}catch(e){if(my===pastReq){$('psum').innerHTML=`<div class="err">관측소 자료를 못 불러왔어요(${esc(e.message||e)}). 다른 날짜를 골라 주세요.</div>`}return}
  if(my!==pastReq)return;
- if(!got.days.length){$('psum').innerHTML='<div class="err">이 날짜 관측 자료 없음 · 다른 날짜를 골라 주세요.</div>';return}
+ if(!got.days.length){$('psum').innerHTML='<div class="err">이 날짜 관측 자료 없음 · 다른 날짜를 골라 주세요.</div>';$('pprint').disabled=true;p5Keep(my,sido,r,mn,mx);return}
  let YR=null;try{YR=(await obsDays(sido,r,live?ago(365):mn,mx)).days}catch(e){}if(my!==pastReq)return;
  const keep={D,R,sel};D=STATIC||live?prepApi(got.days):got.days;scoreAll();
  let jt=D.findIndex(d=>d.m===pd.getMonth()+1&&d.dd===pd.getDate());if(pe&&D.length){jt=0;D.forEach((_,j)=>{const mj=Math.max(...R.map(x=>x[j].total)),mb=Math.max(...R.map(x=>x[jt].total));if(mj>mb)jt=j})}const jj=jt<0?0:jt,d=D[jj];
@@ -1104,15 +1126,15 @@ async function loadPast(){
   el.innerHTML=has?agriBox(a,ds,pe?`같은 기간 농업기상 관측 (${N}일)`:'같은 날 농업기상 관측',N):`<p class="small mute">🌾 농업기상 ${esc(a.st.name)} 관측소(약 ${a.st.km}km): ${a1<a.from?`자료가 ${fy}부터 있어요`:'이 날짜는 자료가 비어 있어요'}</p>`});
  {// 기간 합계와 최근 5년 같은 때 비교
   const Y=(YR||[]).filter(x=>x),out=[];let cmp='';
-  if(pe&&D.length){const sum=D.reduce((a,x)=>a+(+x.rain||0),0),txm=Math.max(...D.map(x=>x.tx??-99)),tnm=Math.min(...D.map(x=>x.tn??99)),wm=Math.max(...D.map(x=>x.wind??0)),gm=Math.max(...D.map(x=>x.gust??0)),sm=Math.max(...D.map(x=>x.snow??0)),rd=D.filter(x=>(+x.rain||0)>=1).length;
-   $('psum').insertAdjacentHTML('beforeend',`<h3 style="margin-top:18px">기간 합계 (${D.length}일)</h3><div class="ptot"><div><b>${f1(Math.round(sum*10)/10)}mm</b><span>누적 강수 (비 온 날 ${rd}일)</span></div><div><b>${f1(txm)}°</b><span>가장 높은 최고기온</span></div><div><b>${f1(tnm)}°</b><span>가장 낮은 최저기온</span></div><div><b>${f1(wm)}m/s</b><span>가장 센 바람${gm?` (순간 ${f1(gm)}m/s)`:''}</span></div><div><b>${D.every(NS)?'자료 없음':f1(sm)+'cm'}</b><span>가장 많이 새로 쌓인 눈</span></div></div>`);
-    if(sum>=10){const p=p5Period(Y,pd,D.length,sum);if(p.N>=3){cmp=`최근 ${p.N}년 같은 때의 ${D.length}일 기간과 비교`;if(p.t)out.push(p.t)}}}
+  if(pe&&D.length){const sum=D.reduce((a,x)=>a+(+x.rain||0),0),txm=Math.max(...D.map(x=>x.tx??-99)),tnm=Math.min(...D.map(x=>x.tn??99)),wm=Math.max(...D.map(x=>x.wind??0)),gm=Math.max(...D.map(x=>x.gust??0)),sm=Math.max(...D.map(x=>x.snow??0)),rd=D.filter(x=>(+x.rain||0)>=1).length,full=Math.round((pe-pd)/864e5)+1,miss=full-D.length,hv=new Set(D.map(x=>x.date)),mdd=[];for(let i=0;i<full&&mdd.length<miss;i++){const q=new Date(pd);q.setDate(pd.getDate()+i);if(!hv.has(ymd(q)))mdd.push(`${q.getMonth()+1}/${q.getDate()}`)}
+   $('psum').insertAdjacentHTML('beforeend',`<h3 style="margin-top:18px">기간 합계 (${miss?`${full}일 중 ${D.length}일`:D.length+'일'})</h3>${miss?`<p class="small missd">⚠️ ${miss}일은 관측값이 비어 있어요 (${mdd.slice(0,6).join(', ')}${miss>6?' 등':''}) → 비 합계는 실제보다 적을 수 있고, 최고·최저도 다를 수 있어요</p>`:''}<div class="ptot"><div><b>${f1(Math.round(sum*10)/10)}mm</b><span>누적 강수 (비 온 날 ${rd}일)</span></div><div><b>${f1(txm)}°</b><span>가장 높은 최고기온</span></div><div><b>${f1(tnm)}°</b><span>가장 낮은 최저기온</span></div><div><b>${f1(wm)}m/s</b><span>가장 센 바람${gm?` (순간 ${f1(gm)}m/s)`:''}</span></div><div><b>${D.every(NS)?'자료 없음':f1(sm)+'cm'}</b><span>가장 많이 새로 쌓인 눈</span></div></div>`);
+    if(sum>=10&&!miss){const p=p5Period(Y,pd,D.length,sum);if(p.N>=3){cmp=`최근 ${p.N}년 같은 때의 ${D.length}일 기간과 비교`;if(p.t)out.push(p.t)}}}
   else if(jt>=0&&Y.length){const p=p5Rare(Y,d,pd,l?e.top:'');if(p.N>=3){cmp=`최근 ${p.N}년 같은 때(앞뒤 보름)와 비교`;out.push(...p.out)}}
   if(out.length)$('psum').insertAdjacentHTML('beforeend',`<h3 class="prh">🔎 얼마나 드문 날씨였나</h3><ul class="prank">${out.map(x=>`<li>${x}</li>`).join('')}</ul><p class="small mute">${cmp}했어요 · 최근 5년 기준이라 평년(30년 평균)과 달라요</p>`);
   else if(cmp)$('psum').insertAdjacentHTML('beforeend',`<p class="small mute" style="margin-top:10px">${cmp}해 특별한 값은 없었어요.</p>`);
   const now=new Date(Date.now()+(9*60+new Date().getTimezoneOffset())*60000);
   $('phead').innerHTML=`<h2>기상 관측 확인 자료 (참고용)</h2>조회 지역: ${esc(sido)} ${esc(r[0])}<br>관측소: ${esc(stTxt)}<br>조회 날짜: ${pd.getFullYear()}.${pd.getMonth()+1}.${pd.getDate()}${pe?` ~ ${pe.getFullYear()}.${pe.getMonth()+1}.${pe.getDate()}`:' (앞뒤 3일 포함)'}<br>자료 출처: 기상청 지상관측(ASOS) 일자료 (공공데이터포털)<br>출력 시각: ${now.getFullYear()}.${now.getMonth()+1}.${now.getDate()} ${String(now.getHours()).padStart(2,'0')}:${String(now.getMinutes()).padStart(2,'0')} (한국 시간)<br><small>공식 증빙이 필요하면 기상청 '기상증명(날씨확인)' 발급을 함께 받으세요.</small>`;
-  $('ptblH').hidden=false;$('ptblH').textContent=pe?`기간 관측값 (${D.length}일)`:'앞뒤 3일 관측값'}
+  $('ptblH').hidden=false;const pn=pe?Math.round((pe-pd)/864e5)+1:0;$('ptblH').textContent=pe?`기간 관측값 (${pn>D.length?`${pn}일 중 ${D.length}일`:D.length+'일'})`:'앞뒤 3일 관측값'}
 
  const GU=D.some(x=>x.gust!=null);$('ptbl').classList.toggle('ns',!D.some(x=>x.snow>0));   // 휴대폰: 눈 온 날이 없으면 신적설 칸을 제목까지 통째로 뺌 (칸이 밀리지 않게)
  const pu=(v,s)=>u(v,s).replace(s,`<span class="un">${s}</span>`);
@@ -1315,8 +1337,11 @@ function ntfTarget(){const S=ntfGet();if(S.on&&REGIONS[S.sido]&&REGIONS[S.sido].
 const ntfCur=()=>isAll()?null:{sido:SD(),sgg:$('sgg').value,items:[...MY]};
 const ntfQ=(sido,sgg)=>`${NTF_URL}?sido=${encodeURIComponent(sido)}&sgg=${encodeURIComponent(sgg)}&tab=farm`;
 // 기간 중 가장 위험한 날 (L 단계 이상인 날이 있을 때만)
-const ntfPick=(n,e,days,L)=>{const th=[0,25,50,75][L];let mx=0;e.forEach((x,i)=>{if(x.total>e[mx].total)mx=i});const cnt=e.filter(x=>x.total>=th).length;if(!cnt)return null;const d=days[mx];
- return {n,l:lv(e[mx].total),t:e[mx].total,when:`${d.m}/${d.dd}(${d.w})`,why:HN[e[mx].top],cnt}};
+// when: 가장 심한 날(보낸 기록의 기준) · sp: 그날과 이어진 같은 위험의 처음~끝 · pk: 첫날보다 심해지는 날 · ex: 떨어져 있는 날 수
+const ntfSpan=(days,mx,cnt,ok,top,lvAt)=>{const f=i=>`${days[i].m}/${days[i].dd}(${days[i].w})`;let a=mx,b=mx;while(a>0&&ok(a-1))a--;while(b<days.length-1&&ok(b+1))b++;return {when:f(mx),sp:a===b?f(mx):`${f(a)}~${f(b)}`,pk:lvAt(a)<top?f(mx):'',ex:cnt-(b-a+1)}};
+const ntfLine=x=>`${x.sp} ${x.why} 위험${x.pk?` · 가장 심한 날 ${x.pk}`:''}${x.ex?` · 그 밖에 ${x.ex}일 더`:''}`;
+const ntfPick=(n,e,days,L)=>{const th=[0,25,50,75][L];let mx=0;e.forEach((x,i)=>{if(x.total>e[mx].total)mx=i});const cnt=e.filter(x=>x.total>=th).length;if(!cnt)return null;
+ return {n,l:lv(e[mx].total),t:e[mx].total,...ntfSpan(days,mx,cnt,i=>e[i]&&e[i].total>=th&&e[i].top===e[mx].top,lv(e[mx].total),i=>lv(e[i].total)),why:HN[e[mx].top],cnt}};
 function ntfScore(days,L,items){items=items.includes('전체')?[]:items;const keep={D,R,sel,SP,MY};MY=items;D=days;scoreAll();const out=SP.map((sp,i)=>ntfPick(sp.n,R[i],days,L)).filter(Boolean);D=keep.D;R=keep.R;sel=keep.sel;SP=keep.SP;MY=keep.MY;return out}
 const ntfCard=(x,ex)=>`<div class="ntfcard${ex?' ex':''}"><div class="ntfapp">${NTF_ICO}${esc(NTF_APP)} · 지금${ex?' <em>예시</em>':''}</div><b>${esc(x.title)}</b><span>${esc(x.body)}</span></div>`;
 function ntfFake(x){const t=$('ntfToast');t.innerHTML=ntfCard(x);t.classList.add('show');clearTimeout(ntfT);ntfT=setTimeout(()=>t.classList.remove('show'),5000)}
@@ -1338,14 +1363,14 @@ async function ntfPreview(){const my=++ntfReq,L=ntfL(),T=NTFT||ntfTarget(),list=
  let days=null;try{days=await daysFor(T.sido,r,kstToday(),7)}catch(e){}if(my!==ntfReq)return;
  if(!days||!days.length){NTF_LAST=[];$('ntfPrev').innerHTML='<p class="small mute">예보를 못 불러왔어요. 다시 열어 주세요.</p>';return}
  const out=ntfScore(days,L,T.items,T.sido).sort((a,b)=>b.t-a.t);
- NTF_LAST=out.map(x=>({title:`⚠️ ${r[0]} ${x.n} · ${LV[x.l]}`,body:`${x.when} ${x.why} 위험${x.cnt>1?` · ${x.cnt}일간`:''}`,url:q}));
- $('ntfPrev').innerHTML=NTF_LAST.length?`<p class="small mute">앞으로 7일 예보 기준${!STATIC&&!live?' (예시 날씨)':''}</p>`+ntfCard({title:`⚠️ ${r[0]} ${out[0].n}${out.length>1?` 외 ${out.length-1}`:''} · ${LV[out[0].l]}`,body:NTF_LAST[0].body+(out.length>1?' · '+out.slice(1,3).map(x=>`${x.n} ${LV[x.l]} ${x.when}`).join(' · '):'')})+'<p class="small mute">여러 위험은 알림 1개로 모아서 와요</p>'
+ NTF_LAST=out.map(x=>({title:`⚠️ ${r[0]} ${x.n} · ${LV[x.l]}`,body:ntfLine(x),url:q}));
+ $('ntfPrev').innerHTML=NTF_LAST.length?`<p class="small mute">앞으로 7일 예보 기준${!STATIC&&!live?' (예시 날씨)':''}</p>`+ntfCard({title:`⚠️ ${r[0]} ${out[0].n}${out.length>1?` 외 ${out.length-1}`:''} · ${LV[out[0].l]}`,body:NTF_LAST[0].body+(out.length>1?' · '+out.slice(1,3).map(x=>`${x.n} ${LV[x.l]} ${x.sp}`).join(' · '):'')})+'<p class="small mute">여러 위험은 알림 1개로 모아서 와요</p>'
   :`<p class="small mute">앞으로 7일은 알림 없음. 오면 이런 모양이에요.</p>`+ntfCard(ex,1)}
 // 알림 창 내용: 받을 지역·가축 (지금 화면과 다르면 바꾸기 버튼)
 function ntfDraw(){const T=NTFT,C=ntfCur();$('ntfReg').textContent=`${sdS(T.sido)} ${T.sgg}`;
  $('ntfItems').innerHTML=T.items.length?T.items.map(x=>`<span class="ntfchip">${esc(x)}</span>`).join(''):`<span class="ntfchip">${NTF_ALL}</span><button type="button" class="ntflink" id="ntfPick">골라서 받기</button>`;
  const reg=C&&(C.sido!==T.sido||C.sgg!==T.sgg),itm=C&&C.items.join('|')!==T.items.join('|'),b=$('ntfHere');b.hidden=!(C&&(reg||itm));
- if(!b.hidden)b.textContent=reg?`지금 화면(${C.sgg})으로 바꾸기`:(C.items.length?`지금 고른 ${NTF_ITEM}으로 바꾸기`:`${NTF_ALL}로 바꾸기`);
+ if(!b.hidden)b.textContent=reg?`지금 화면(${C.sgg})으로 바꾸기`:(C.items.length?`지금 고른 ${NTF_ITEM}으로 바꾸기`:`${NTF_ALL}으로 바꾸기`);
  ntfStatus();ntfPreview()}
 function ntfOpen(){const S=ntfGet();NTFT=ntfTarget();NTF_BACK=false;$('ntfBack').hidden=true;$('ntfBeta').hidden=!!PUSH_CFG;$('ntfPriv').hidden=!PUSH_CFG;
  document.querySelectorAll('#ntf input[name=ntfL]').forEach(i=>i.checked=+i.value===S.lv);$('ntfQuiet').checked=S.quiet!==false;$('ntfUrg').checked=!!S.urg;
@@ -1427,7 +1452,7 @@ $('homeBtn').addEventListener('click',()=>{if(!HOME)return;$('sido').value=HOME[
 // 휴대폰: 입력칸을 한 줄 요약으로 접기
 const isPhone=()=>window.matchMedia('(max-width:600px)').matches;
 function updPick(){showWrn();updHome();$('ntfBack').hidden=!(NTF_BACK&&MY.length);const sd=SD().replace(/특별자치도|특별자치시|특별시|광역시/,'').replace(/^(충청|전라|경상)(남|북)도$/,(m,a,b)=>a[0]+b).replace(/도$/,'');
- const v=TAB==='past'?$('pday').value:$('start').value,dt=v?(TAB==='past'?`피해일 ${+v.slice(5,7)}/${+v.slice(8,10)}`:`${+v.slice(5,7)}/${+v.slice(8,10)}부터`):'';
+ const v=TAB==='past'?$('pday').value:iso(clampStart().start),dt=v?(TAB==='past'?`피해일 ${+v.slice(5,7)}/${+v.slice(8,10)}`:`${+v.slice(5,7)}/${+v.slice(8,10)}부터`):'';
  $('pickSum').innerHTML=`${isAll()?'전국 전체':esc(sd)+' '+esc($('sgg').value)}<small>${esc(MY.length?MY.join(', '):'전체 가축')} · ${dt}</small>`}
 function setPick(open){if(!open)$('goRes').hidden=true;$('pick').classList.toggle('closed',!open);$('pickbar').setAttribute('aria-expanded',open);$('pickBtn').textContent=open?'접기':'변경'}
 function nudge(){if(isPhone()&&!$('pick').classList.contains('closed'))$('goRes').hidden=false}
@@ -1441,7 +1466,7 @@ async function daysFor(sido,r,start,nd){
 let areaReq=0,lastAreaKey='',areaScroll=null,allScroll=null,allBack=false,farmFromAll=false;
 // 한 시군의 가장 위험한 날·원인·위험한 가축
 function rowOf(n,days){if(!days||!days.length)return {n,none:true};
-  D=days;scoreAll();let b=[0,0];R.forEach((x,i)=>x.forEach((e,j)=>{const c=R[b[0]][b[1]];if(e.total>c.total||(e.total===c.total&&e.raw>c.raw))b=[i,j]}));
+  D=days;scoreAll();const b=topPick();
   const e=R[b[0]][b[1]],d=D[b[1]],L=SP;
   const who=R.map((x,i)=>[i,x[b[1]].total,x[b[1]].raw]).filter(x=>x[1]>=50).sort((a,c)=>c[1]-a[1]||c[2]-a[2]).slice(0,3).map(x=>L[x[0]].n);
   const bad=D.filter((_,j)=>R.some(x=>x[j].total>=50)).length;
@@ -1527,30 +1552,30 @@ drawMine();
  let saved=HOME?[...HOME]:null;
  if(!saved||!REGIONS[saved[0]])saved=['충청북도','청주시'];
  const Q=new URLSearchParams(location.search),QT=['farm','area','past','typh'].includes(Q.get('tab'))?Q.get('tab'):'';let QALL=false;
- {const qs=Q.get('sido'),qg=Q.get('sgg');if(qs===ALLSD){QALL=true;TAB='area'}else if(qs&&REGIONS[qs]&&REGIONS[qs].some(x=>x[0]===qg)){saved=[qs,qg];TAB=QT||'farm'}else if(QT)TAB=QT}
+ {const qs=Q.get('sido'),qg=Q.get('sgg');if(qs===ALLSD){QALL=true;TAB='area'}else if(sggsOf(qs).some(x=>x[0]===qg)){saved=[qs,qg];TAB=QT||'farm'}else if(sggsOf(qs).length){saved=[qs,REGIONS[qs][0][0]];TAB='area'}else if(QT)TAB=QT}
  const fillSgg=v=>{$('sgg').innerHTML=REGIONS[SD()].map(x=>`<option${x[0]===v?' selected':''}>${esc(x[0])}</option>`).join('')};
  $('sido').innerHTML=`<option value="${ALLSD}">전체 (전국)</option>`+Object.keys(REGIONS).map(s=>`<option${s===saved[0]?' selected':''}>${s}</option>`).join('');
  fillSgg(saved[1]);LASTSD=saved[0];
  {let a=QALL;try{a=a||localStorage.getItem('farmAllSd')==='1'&&!Q.get('sido')}catch(e){}if(a&&TAB==='area')$('sido').value=ALLSD}
  allUI();drawMine();
- const t=kstToday(),mx=new Date(t);mx.setDate(t.getDate()+10);
- $('start').value=iso(t);$('start').min=iso(t);$('start').max=iso(mx);$('dateHint').textContent=`(${mx.getMonth()+1}/${mx.getDate()}까지)`;
+ $('start').value=iso(kstToday());dateLim();
   $('sido').addEventListener('change',()=>{saveAll();allUI();if(isAll()){if(TAB!=='area'){setTab('area');return}}else{fillSgg();saveHome()}drawMine();refresh();nudge()});
- for(const id of ['start','scen','ndays'])$(id).addEventListener('change',()=>{refresh();nudge()});
- $('sgg').addEventListener('change',()=>{saveHome();TAB==='area'?markRow():TAB==='past'?loadPast():load()});
+ for(const id of ['scen','ndays'])$(id).addEventListener('change',()=>{refresh();nudge()});
+ onDate('start',()=>{refresh();nudge()},()=>{clampStart();updPick()});
+ $('sgg').addEventListener('change',()=>{saveHome();TAB==='area'?markRow():refresh()});
  if(live){$('p5card').hidden=true;$('p5Jump').hidden=true}
  $('pday').min=iso(P5MIN());$('pday').max=iso(ago(1));$('pday').value=iso(ago(1));$('pdayHint').textContent=`(${P5MIN().getFullYear()}년부터)`;
- $('pday').addEventListener('change',()=>{PDSET=true;loadPast()});
+ onDate('pday',()=>{PDSET=true;loadPast()});
  $('psum').addEventListener('click',ev=>{const b=ev.target.closest('button[data-pf]');if(!b)return;const [a,z]=b.dataset.pf.split('|');if(a)$('pday').value=a;$('pend').value=z;PDSET=true;loadPast();$('pday').focus({preventScroll:true})});
- $('pend').min=iso(P5MIN());$('pend').max=iso(ago(1));$('pend').addEventListener('change',loadPast);
+ $('pend').min=iso(P5MIN());$('pend').max=iso(ago(1));onDate('pend',loadPast);
  $('pclear').addEventListener('click',()=>{$('pend').value='';loadPast()});$('pprint').addEventListener('click',()=>window.print());
  $('pick').addEventListener('submit',e=>{e.preventDefault();document.body.classList.remove('first');saveHome();const go=FIRST&&!isAll()&&TAB==='area';FIRST=false;go?setTab('farm'):refresh();if(isPhone()){setPick(false);const v=document.querySelector('.v-'+TAB);if(v)v.scrollIntoView({behavior:'smooth',block:'start'})}});
- setPick(!HOME&&!Q.get('sido'));if(FIRST&&!Q.get('sido'))document.body.classList.add('first');
+ if(isAll())FIRST=false;setPick(!HOME&&!Q.get('sido')&&!isAll());if(FIRST&&!Q.get('sido'))document.body.classList.add('first');
  updPick();
  $('sgg').addEventListener('change',()=>{updPick();nudge()});
  (async()=>{
   if(!live&&location.protocol.startsWith('http')){try{const r=await fetch('data/meta.json',{cache:'no-store'});if(r.ok)STATIC=await r.json()}catch(e){}}
-  showUpd();await loadWrn();await tyLoad();if(!tyTab()&&TAB==='typh')TAB='farm';setTab(TAB);
+  dateLim();showUpd();await loadWrn();await tyLoad();if(!tyTab()&&TAB==='typh')TAB='farm';setTab(TAB);
  })();
 }
 }

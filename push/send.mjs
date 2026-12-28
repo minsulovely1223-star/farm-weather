@@ -188,7 +188,9 @@ if (val('--hour') && (KVFILE || DRY)) { kstHour = +val('--hour'); night = kstHou
 const link = r => `${r.page === 'crop' ? 'crop.html' : 'index.html'}?sido=${encodeURIComponent(r.sido)}&sgg=${encodeURIComponent(r.sgg)}&tab=farm`;
 const nm = x => x.k ? `${x.n} ${x.why}` : x.n;                  // 하우스는 눈·바람을 따로 알리므로 재해 이름까지 (k: snow·wind)
 const ek = x => x.k ? `${x.n}·${x.k}` : x.n;                     // 보낸 기록의 이름
-const line = x => `${x.when} ${x.why} 위험${x.cnt > 1 ? ` · ${x.cnt}일간` : ''}`;
+// 이어지는 날은 처음~끝으로 (sp), 가장 심한 날은 첫날보다 심해질 때만 (pk), 떨어져 있는 날은 수만 (ex). when은 보낸 기록의 기준일이라 글에는 안 씀
+const span = x => x.sp || x.when;
+const line = x => `${span(x)} ${x.why} 위험${x.pk ? ` · 가장 심한 날 ${x.pk}` : ''}${x.ex ? ` · 그 밖에 ${x.ex}일 더` : ''}`;
 const kday = t => t ? new Date(t + 9 * 3600e3).toISOString().slice(0, 10) : '';
 
 async function push(k, r, msg) {
@@ -257,7 +259,7 @@ async function handle(k, r, s) {
       for (const x of fresh) if (x.l !== 3) { const k0 = ek(x); if (was[k0]) ev[k0] = was[k0]; else delete ev[k0]; }   // 안 보낸 것은 보낸 기록에서 빼 아침에 보냄
       due = sv; stat.night++;
     }
-    const f = due[0], more = due.slice(1, 3).map(x => `${nm(x)} ${LV[x.l]} ${x.when}`).join(' · '), etc = new Set(due.map(x => x.n)).size - 1;
+    const f = due[0], more = due.slice(1, 3).map(x => `${nm(x)} ${LV[x.l]} ${span(x)}`).join(' · '), etc = new Set(due.map(x => x.n)).size - 1;
     const ok = await push(k, r, {
       title: `⚠️ ${r.sgg} ${f.n}${etc > 0 ? ` 외 ${etc}` : ''} · ${LV[f.l]}`,
       body: (again ? '계속 · ' : '') + line(f) + (more ? `\n${more}` : ''), url: link(r), tag: `risk-${r.page}`
