@@ -25,7 +25,7 @@ const MAXKEYS = 20000;      // 한 번에 다루는 기기 수 상한
 const MAXGET = 900;         // 한 번에 새로 읽는 기기 수 상한 (Cloudflare 요청 한도 5분 1,200번 안쪽). 남으면 다음 실행에
 const DEADLINE = Date.now() + 7 * 60e3;   // 7분 안에 끝내고 기록 저장 (단계 시간 제한 10분)
 
-const stat = { subs: 0, fetched: 0, cached: 0, later: 0, welcome: 0, alert: 0, again: 0, quiet: 0, same: 0, none: 0, gone: 0, fail: 0, err: 0, late: 0, ops: { list: 0, get: 0, put: 0, del: 0 } };
+const stat = { subs: 0, fetched: 0, cached: 0, later: 0, welcome: 0, alert: 0, again: 0, night: 0, quiet: 0, same: 0, none: 0, gone: 0, fail: 0, err: 0, late: 0, ops: { list: 0, get: 0, put: 0, del: 0 } };
 const saveStatus = extra => { if (STATUS) try { writeFileSync(STATUS, JSON.stringify({ ...stat, ...extra })); } catch {} };
 const pool = async (list, n, fn) => {      // n 개씩 동시에
   let i = 0;
@@ -112,7 +112,7 @@ async function main() {
     if (JSON.stringify(cNew) !== JSON.stringify(c0)) await kv.put(CACHE_KEY, cNew);
     if (JSON.stringify(sNew) !== JSON.stringify(s0)) await kv.put(STATE_KEY, sNew);
   }
-  console.log(`결과: 연결 확인 ${stat.welcome} · 위험 알림 ${stat.alert} · 다시 알림 ${stat.again} · 밤이라 미룸 ${stat.quiet} · 이미 보냄 ${stat.same} · 위험 없음 ${stat.none} · 끊긴 기기 정리 ${stat.gone} · 실패 ${stat.fail} · 계산 오류 ${stat.err}${stat.late ? ` · 시간이 모자라 다음에 ${stat.late}` : ''}`);
+  console.log(`결과: 연결 확인 ${stat.welcome} · 위험 알림 ${stat.alert} · 다시 알림 ${stat.again} · 밤에 바로 보낸 심각 ${stat.night} · 밤이라 미룸 ${stat.quiet} · 이미 보냄 ${stat.same} · 위험 없음 ${stat.none} · 끊긴 기기 정리 ${stat.gone} · 실패 ${stat.fail} · 계산 오류 ${stat.err}${stat.late ? ` · 시간이 모자라 다음에 ${stat.late}` : ''}`);
   console.log(`저장소 사용: 목록 ${stat.ops.list} · 읽기 ${stat.ops.get} · 쓰기 ${stat.ops.put} · 지우기 ${stat.ops.del}`);
   if (stat.err || stat.fail) console.log(`::warning::알림 계산 오류 ${stat.err}건 · 보내기 실패 ${stat.fail}건 (다른 사람 알림은 정상 처리)`);
   saveStatus();
@@ -186,6 +186,8 @@ let night = kstHour >= 22 || kstHour < 7;
 // 시험용: --hour 9 처럼 한국 시각을 정해 돌리기
 if (val('--hour') && (KVFILE || DRY)) { kstHour = +val('--hour'); night = kstHour >= 22 || kstHour < 7; }
 const link = r => `${r.page === 'crop' ? 'crop.html' : 'index.html'}?sido=${encodeURIComponent(r.sido)}&sgg=${encodeURIComponent(r.sgg)}&tab=farm`;
+const nm = x => x.k ? `${x.n} ${x.why}` : x.n;                  // 하우스는 눈·바람을 따로 알리므로 재해 이름까지 (k: snow·wind)
+const ek = x => x.k ? `${x.n}·${x.k}` : x.n;                     // 보낸 기록의 이름
 const line = x => `${x.when} ${x.why} 위험${x.cnt > 1 ? ` · ${x.cnt}일간` : ''}`;
 const kday = t => t ? new Date(t + 9 * 3600e3).toISOString().slice(0, 10) : '';
 
@@ -214,16 +216,18 @@ function evDay(when) {           // "12/13(일)" → 날짜 번호 (한국 날�
 function events(sent, out) {
   const old = (sent && sent.ev) || {}, lvOld = (sent && sent.lv) || {}, ev = {}, fresh = [];
   for (const [n, e] of Object.entries(old)) if (e && e.d != null && e.d >= today - 1) ev[n] = e;   // 지난 사건은 지움
+  for (const x of out) if (x.k && ev[x.n]) { ev[ek(x)] = ev[x.n]; delete ev[x.n]; }   // 하우스를 하나로 보내던 때의 기록 → 더 큰 위험(앞에 있는 것)으로 이어 씀
+  const was = { ...ev };
   for (const x of out) {
-    const d = evDay(x.when), p = ev[x.n];
+    const d = evDay(x.when), k = ek(x), p = ev[k];
     if (p && d != null && Math.abs(d - p.d) <= 2) {           // 같은 사건
       if (x.l > p.l) fresh.push(x);
-      ev[x.n] = { d, l: Math.max(p.l, x.l) };
-    } else if (!p && !(sent && sent.ev) && (lvOld[x.n] ?? -1) >= x.l) {   // 예전 방식 기록: 같은 단계면 이미 보낸 것으로
-      ev[x.n] = { d, l: x.l };
-    } else { fresh.push(x); ev[x.n] = { d, l: x.l }; }
+      ev[k] = { d, l: Math.max(p.l, x.l) };
+    } else if (!p && !(sent && sent.ev) && (lvOld[k] ?? -1) >= x.l) {   // 예전 방식 기록: 같은 단계면 이미 보낸 것으로
+      ev[k] = { d, l: x.l };
+    } else { fresh.push(x); ev[k] = { d, l: x.l }; }
   }
-  return { fresh, ev };
+  return { fresh, ev, was };
 }
 
 async function handle(k, r, s) {
@@ -238,19 +242,24 @@ async function handle(k, r, s) {
     if (ok) { s.w = true; stat.welcome++; }          // 아래에서 실패해도 이 기록은 저장됨 (환영 알림 반복 방지)
   }
   if (res.err) { stat.err++; return; }
-  const { fresh, ev } = events(s.sent, res.out);
+  const { fresh, ev, was } = events(s.sent, res.out);
   // 알림 간격: once(새 위험만) · day(위험이 이어지면 매일 아침 1번) · 3h(이어지는 동안 확인할 때마다, 2시간 반 이상 간격)
   const freq = r.freq || 'once', last = (s.sent && s.sent.at) || 0;
   const again = !fresh.length && res.out.length > 0 && (
     (freq === '3h' && Date.now() - last >= 2.5 * 3600e3) ||
     (freq === 'day' && kstHour >= 7 && kday(last) !== kday(Date.now())));
-  const due = fresh.length ? fresh : again ? res.out : [];
+  let due = fresh.length ? fresh : again ? res.out : [];
   if (!res.out.length) stat.none++;
   if (due.length) {
-    if (r.quiet && night) { stat.quiet++; return; }   // 밤에는 보내지 않고 아침에 보냄
-    const f = due[0], more = due.slice(1, 3).map(x => `${x.n} ${LV[x.l]} ${x.when}`).join(' · ');
+    if (r.quiet && night) {                           // 밤에는 보내지 않고 아침에 보냄 (urg: 새로 켜지거나 높아진 심각만 바로)
+      const sv = r.urg ? fresh.filter(x => x.l === 3) : [];
+      if (!sv.length) { stat.quiet++; return; }
+      for (const x of fresh) if (x.l !== 3) { const k0 = ek(x); if (was[k0]) ev[k0] = was[k0]; else delete ev[k0]; }   // 안 보낸 것은 보낸 기록에서 빼 아침에 보냄
+      due = sv; stat.night++;
+    }
+    const f = due[0], more = due.slice(1, 3).map(x => `${nm(x)} ${LV[x.l]} ${x.when}`).join(' · '), etc = new Set(due.map(x => x.n)).size - 1;
     const ok = await push(k, r, {
-      title: `⚠️ ${r.sgg} ${f.n}${due.length > 1 ? ` 외 ${due.length - 1}` : ''} · ${LV[f.l]}`,
+      title: `⚠️ ${r.sgg} ${f.n}${etc > 0 ? ` 외 ${etc}` : ''} · ${LV[f.l]}`,
       body: (again ? '계속 · ' : '') + line(f) + (more ? `\n${more}` : ''), url: link(r), tag: `risk-${r.page}`
     });
     if (ok === null) return 'gone';

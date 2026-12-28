@@ -51,6 +51,9 @@ def check(env=os.environ):
     r = b.get("regions") or {}
     if ok_build and r:
         add("regions", "지역 예보", f"{r.get('ok')}/{r.get('total')}곳 성공" + (f" · {r.get('fail')}곳 실패" if r.get("fail") else ""), bad=bool(r.get("fail")))
+        if r.get("issue"):  # 02시 발표 뒤에 새로 나온 발표를 썼는지 (못 받은 곳은 02시 발표로 보여 줌)
+            old = r.get("old", 0)
+            add("issue", "새로 나온 예보", f"{r['issue'][9:11]}시 발표" + (f" · {old}곳은 못 받아 앞 발표만 씀" if old else " · 모두 받음"), bad=old > max(10, r.get("total", 0) // 10), need=3)
         m = (b.get("mid") or {}).get("fail", 0)
         add("mid", "중기예보(3~10일 뒤)", f"{m}곳 못 받음 (단기예보만 보임)" if m else "모두 받음", bad=m > max(10, r.get("total", 0) // 10))
     ob = b.get("obs") or {}
@@ -64,6 +67,9 @@ def check(env=os.environ):
         add("obs", "관측 자료(5년 기록)", t, bad=ob.get("fail", 0) >= 3 or bool(ob.get("down")), need=3)
         if ob.get("snowMissing"):
             add("snow", "관측 눈 항목(ddMefs)", f"{ob['snowMissing']}줄에 없음 → 눈 온 날이 빠질 수 있어요 (기상청 규격 바뀜?)", bad=True)
+    sn = b.get("snow")
+    if ok_build and sn is not None:
+        add("roof", "쌓인 눈·가뭄 이어 세기", f"못 넣음: {sn['error'][:80]} → 오늘부터 올 눈·비로만 계산" if sn.get("error") else "넣음", bad=bool(sn.get("error")), need=2)
     ag = b.get("agri")
     if ok_build and ag is not None:
         if ag.get("error"):

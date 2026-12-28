@@ -57,5 +57,8 @@ t('이어서 세어도 점수가 예전보다 낮아지지 않음', [1, 5, 9, 13
 // 글피: 등급의 가장 작은 값으로 계산 · 눈을 재지 않는 관측소(눈 없음)도 멈추지 않음
 t('9m/s 이상 등급: 사과 강풍 주의부터', one(apple, { date: '20270810', m: 8, tx: 27, tn: 22, wind: 9, q: { r: 0, s: 0, w: 3 } }).s.wind >= 25, true);
 t('눈 자료 없음: 하우스는 바람만으로 계산', C.scoreCrop(H[0], hd([{ src: 'obs', snow: null, wind: 13 }]))[0].gh.roof, 0);
+// 피해일: 실제 최대순간풍속이 있으면 어림값 대신 그 값으로
+t('실제 돌풍이 있으면 그 값으로', C.scoreCrop(H[0], hd([{ src: 'obs', snow: 0, wind: 5, gust: 20.5 }]))[0].gh.gust, 20.5);
+t('실제 돌풍이 없으면 어림값으로', C.scoreCrop(H[0], hd([{ src: 'obs', snow: 0, wind: 5, gust: null }]))[0].gh.gust > 5, true);
 console.log(bad ? `실패 ${bad}개` : '모두 통과');
 process.exitCode = bad ? 1 : 0;

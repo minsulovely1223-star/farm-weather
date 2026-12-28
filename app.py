@@ -24,6 +24,7 @@ API = "https://apis.data.go.kr/1360000/VilageFcstInfoService_2.0/getVilageFcst"
 ASOS = "https://apis.data.go.kr/1360000/AsosDalyInfoService/getWthrDataList"
 MID_TA = "https://apis.data.go.kr/1360000/MidFcstInfoService/getMidTa"
 MID_LAND = "https://apis.data.go.kr/1360000/MidFcstInfoService/getMidLandFcst"
+TIMEOUT = 30  # 답을 기다리는 시간(초)
 NORMAL_RH = [60, 60, 58, 60, 65, 72, 80, 78, 72, 66, 64, 62]  # 월별 평년 상대습도(근사)
 MOCK = "--mock" in sys.argv
 PORT = int(os.environ.get("PORT", "8000"))
@@ -50,6 +51,15 @@ def base_datetime(now=None):
     return (now - timedelta(days=1)).strftime("%Y%m%d"), "2300"
 
 
+def latest_issue(now=None):
+    """가장 새로 나온 단기예보 발표 (02·05·08·11·14·17·20·23시, 발표 15분 뒤부터)."""
+    t = (now or datetime.now(KST)) - timedelta(minutes=15)
+    h = (t.hour + 1) // 3 * 3 - 1
+    if h < 0:
+        t, h = t - timedelta(days=1), 23
+    return t.strftime("%Y%m%d"), f"{h:02d}00"
+
+
 def num(text, none_words):
     """'강수없음', '1mm 미만', '30.0~50.0mm', '50.0mm 이상', '5.0cm' 같은 값을 숫자로."""
     t = str(text).strip()
@@ -71,7 +81,7 @@ def thi(t, rh):
     return (1.8 * t + 32) - (0.55 - 0.0055 * rh) * (1.8 * t - 26)
 
 
-# 단기예보 연장기간(02시 발표의 글피)은 3시간 간격이고, 비·눈·바람을 양이 아니라 등급 번호로 줌 (기상청 「단기예보 서비스 개선에 따른 API 변경 알림」 2024.8.28.)
+# 단기예보 연장기간(02~14시 발표는 3일 뒤, 17~23시 발표는 4일 뒤)은 3시간 간격이고, 비·눈·바람을 양이 아니라 등급 번호로 줌 (기상청 「단기예보 서비스 개선에 따른 API 변경 알림」 2024.8.28.)
 #   비 1: 시간당 3mm 미만, 2: 3~15mm, 3: 15mm 이상 · 눈 1: 시간당 1cm 미만, 2: 1cm 이상 · 바람 1: 4m/s 미만, 2: 4~9m/s, 3: 9m/s 이상
 # 점수는 그 등급의 가장 작은 값으로 계산하고(적어도 이만큼), 화면에는 등급(q)을 글자로 보여 줌
 GRADE = {"PCP": {1: 0.5, 2: 3.0, 3: 15.0}, "SNO": {1: 0.1, 2: 1.0}, "WSD": {1: 0.0, 2: 4.0, 3: 9.0}}
@@ -89,6 +99,13 @@ def grade(cat, text):
     """'2' 같은 등급 번호 → (번호, 가장 작은 값). 등급이 아니면(예: '강수없음', '1.0mm') None."""
     t = str(text).strip()
     return (int(t), GRADE[cat][int(t)]) if t.isdigit() and int(t) in GRADE[cat] else None
+
+
+def to_grade(cat, x):
+    """실제 양 → 등급 번호 (등급으로 주는 날의 0시 한 칸은 앞날에서 이어진 실제 값이라 번호로 바꿔 함께 셈)."""
+    if cat != "WSD" and x <= 0:
+        return 0
+    return max([n for n, lo in GRADE[cat].items() if x >= lo], default=1)
 
 
 def aggregate(items):
@@ -117,13 +134,18 @@ def aggregate(items):
             o["thiMax"], o["rhAtThi"] = round(x, 1), rh
         if d in coarse:
             q = o.setdefault("q", {"r": 0, "s": 0, "w": 0})
-            pcp, sno, wsd = (grade(c, v.get(c, "")) for c in ("PCP", "SNO", "WSD"))
-            if h == "0000":  # 0시 한 칸은 앞날에서 이어진 실제 값일 수 있어, 번호와 헷갈리는 바람은 세지 않음
-                wsd = None
-            rn = pcp[1] if pcp else num(v.get("PCP", "강수없음"), ["강수없음"]) if "m" in str(v.get("PCP", "")) else 0.0
-            sn = sno[1] if sno else num(v.get("SNO", "적설없음"), ["적설없음"]) if "m" in str(v.get("SNO", "")) else 0.0
-            q["r"], q["s"], q["w"] = (max(q[k], g[0] if g else 0) for k, g in (("r", pcp), ("s", sno), ("w", wsd)))
-            ws = wsd[1] if wsd else 0.0
+            if h == "0000":  # 0시 한 칸은 번호가 아니라 실제 값 (2026-12-28 발표 시각마다 받아 확인: 1.7m/s, 0.1, 강수없음 …)
+                rn, sn = num(v.get("PCP", ""), ["강수없음"]), num(v.get("SNO", ""), ["적설없음"])
+                ws = float(v.get("WSD", 0))
+                g = {"r": to_grade("PCP", rn), "s": to_grade("SNO", sn), "w": to_grade("WSD", ws)}
+            else:
+                pcp, sno, wsd = (grade(c, v.get(c, "")) for c in ("PCP", "SNO", "WSD"))
+                rn = pcp[1] if pcp else num(v.get("PCP", ""), ["강수없음"]) if "m" in str(v.get("PCP", "")) else 0.0
+                sn = sno[1] if sno else num(v.get("SNO", ""), ["적설없음"]) if "m" in str(v.get("SNO", "")) else 0.0
+                ws = wsd[1] if wsd else 0.0
+                g = {k: x[0] if x else 0 for k, x in (("r", pcp), ("s", sno), ("w", wsd))}
+            for k in q:
+                q[k] = max(q[k], g[k])
         else:
             rn, sn = num(v.get("PCP", "강수없음"), ["강수없음"]), num(v.get("SNO", "적설없음"), ["적설없음"])
             ws = float(v.get("WSD", 0))
@@ -159,17 +181,38 @@ def aggregate(items):
     return res
 
 
-def mock_items(nx, ny, base_date):
+def merge_issues(old, new):
+    """앞 발표(02시)에 새 발표를 덮어씀: 새 발표가 시작하는 시각부터는 새 값, 이미 지난 시간은 앞 발표 값.
+    하루 최고·최저(TMX·TMN)는 새 발표에 없으면 앞 발표 값을 쓰되, 오늘 남은 시간이 그보다 덥거나 추우면 그 기온으로."""
+    first = min(i["fcstDate"] + i["fcstTime"] for i in new if i["category"] == "TMP")
+    have = {(i["fcstDate"], i["category"]) for i in new}
+    temps = {}
+    for i in new:
+        if i["category"] == "TMP":
+            temps.setdefault(i["fcstDate"], []).append(float(i["fcstValue"]))
+    keep = []
+    for i in old:
+        d, c = i["fcstDate"], i["category"]
+        if c in ("TMX", "TMN"):
+            if (d, c) not in have:
+                pick = max if c == "TMX" else min
+                keep.append({**i, "fcstValue": str(pick([float(i["fcstValue"]), *temps.get(d, [])]))})
+        elif d + i["fcstTime"] < first:
+            keep.append(i)
+    return keep + new
+
+
+def mock_items(nx, ny, base_date, base_time="0200"):
     """기상청 응답과 같은 형식의 예시 데이터 (계절은 현재 월 기준)."""
     rnd = random.Random(nx * 1000 + ny)
     month = int(base_date[4:6])
     mean = {1: -4, 2: -2, 3: 5, 4: 12, 5: 18, 6: 23, 7: 27, 8: 28, 9: 22, 10: 14, 11: 6, 12: -2}[month]
     start = datetime.strptime(base_date, "%Y%m%d")
-    items = []
-    for dd in range(4):
+    items, h0, last = [], int(base_time[:2]), 3 if base_time < "1700" else 4   # last: 등급으로 주는 날 (그다음 날은 0시 한 칸만)
+    for dd in range(last + 2):
         shift = rnd.uniform(-4, 4) - (6 if month in (12, 1, 2) and dd == 2 else 0) + (4 if month in (7, 8) and dd == 1 else 0)
         for hh in range(24):
-            if dd == 0 and hh < 3 or dd == 3 and hh % 3:  # 글피는 3시간 간격
+            if dd == 0 and hh <= h0 or dd == last and hh % 3 or dd > last and hh:
                 continue
             t = mean + shift + 5 * math.sin((hh - 9) / 24 * 2 * math.pi)
             d = (start + timedelta(days=dd)).strftime("%Y%m%d")
@@ -179,7 +222,9 @@ def mock_items(nx, ny, base_date):
                     "SNO": "2.0cm" if snowy else "적설없음", "POP": 60 if dd == 1 else 20,
                     "SKY": 4 if dd == 1 else (3 if dd == 2 else 1),
                     "PTY": 3 if snowy else (1 if dd == 1 and 8 <= hh <= 12 else 0)}
-            if dd == 3:  # 글피: 비·눈·바람은 등급 번호
+            if dd == 3 and last == 4:  # 저녁 발표의 3일 뒤: 단위 없는 양
+                vals.update(PCP="0" if hh < 12 else str(round(rnd.uniform(0, 2), 1)), SNO="0")
+            if dd == last and hh:  # 비·눈·바람은 등급 번호 (0시 한 칸은 실제 값)
                 vals.update(WSD=rnd.randint(1, 3), PCP="강수없음" if hh < 12 else str(rnd.randint(1, 2)), SNO="1" if month in (12, 1, 2) and hh >= 12 else "적설없음")
             for c, v in vals.items():
                 items.append({"fcstDate": d, "fcstTime": f"{hh:02d}00", "category": c, "fcstValue": str(v)})
@@ -192,7 +237,7 @@ def call_api(url, service_name, params):
         raise RuntimeError(".env 파일에 DATA_GO_KR_KEY 가 없습니다. README 를 참고하세요.")
     service_key = urllib.parse.unquote(service_key)  # Encoding/Decoding 키 모두 허용
     q = urllib.parse.urlencode({"serviceKey": service_key, "pageNo": 1, "dataType": "JSON", **params})
-    with urllib.request.urlopen(f"{url}?{q}", timeout=30) as r:
+    with urllib.request.urlopen(f"{url}?{q}", timeout=TIMEOUT) as r:
         raw = r.read().decode("utf-8")
     try:
         data = json.loads(raw)
@@ -224,9 +269,10 @@ def mock_asos(stn, start, end):
     while d <= end:
         m = d.month
         mean = {1: -4, 2: -2, 3: 5, 4: 12, 5: 18, 6: 23, 7: 27, 8: 28, 9: 22, 10: 14, 11: 6, 12: -2}[m] + rnd.uniform(-3, 3)
+        ws = round(rnd.uniform(2, 10), 1)
         items.append({"tm": d.strftime("%Y-%m-%d"), "maxTa": round(mean + 5, 1), "minTa": round(mean - 5, 1),
                       "avgRhm": rnd.randint(50, 85), "minRhm": rnd.randint(30, 60), "sumRn": "" if rnd.random() < .6 else round(rnd.uniform(1, 40), 1),
-                      "maxWs": round(rnd.uniform(2, 10), 1), "hr1MaxRn": "", "ddMefs": "", "avgTca": round(rnd.uniform(0, 10), 1)})
+                      "maxWs": ws, "maxInsWs": round(ws * 1.8, 1), "hr1MaxRn": "", "ddMefs": "", "avgTca": round(rnd.uniform(0, 10), 1)})
         d += timedelta(days=1)
     return items
 
@@ -255,9 +301,10 @@ def fetch_obs(lat, lon, start, end, rows=60):
             continue
         # 눈: 그날 새로 쌓인 눈(일 최심신적설 ddMefs). 쌓여 있던 눈 깊이(ddMes)는 녹기 전까지 며칠씩 남아 '눈 온 날'이 부풀려짐.
         rain, snow, tca = f(it.get("sumRn")), f(it.get("ddMefs"), 0.0 if st["id"] in SNOW_STN else None), f(it.get("avgTca"))
+        # gust: 일 최대순간풍속(잠깐 분 가장 센 바람), wind: 일 최대풍속(10분 평균)
         days.append({"date": it["tm"].replace("-", ""), "src": "obs", "tx": tx, "tn": tn,
                      "thiMax": thi_obs(tx, f(it.get("minRhm"), f(it.get("avgRhm"), 60))),
-                     "rh": round(f(it.get("avgRhm"), 60)), "wind": f(it.get("maxWs")), "rain": rain,
+                     "rh": round(f(it.get("avgRhm"), 60)), "wind": f(it.get("maxWs")), "gust": f(it.get("maxInsWs"), None), "rain": rain,
                      "rainMaxH": f(it.get("hr1MaxRn")), "snow": snow, "pop": None,
                      "sky": 4 if tca >= 8 else 3 if tca >= 5 else 1,
                      "ptype": "눈" if (snow or 0) > 0 else "비" if rain > 0 else ""})
@@ -372,19 +419,55 @@ def fetch_range(nx, ny, lat, lon, start, ndays, sido="", sgg=""):
     return info
 
 
-def fetch_forecast(nx, ny):
-    base_date, base_time = base_datetime()
-    key = (nx, ny, base_date + base_time)
+def call_issue(nx, ny, issue, rows=1500):
+    """단기예보 한 발표분의 항목들 (날짜·시각 순서로 옴)."""
+    if MOCK:
+        return mock_items(nx, ny, *issue)[:rows]
+    return call_api(API, "기상청_단기예보 조회서비스", {"numOfRows": rows, "base_date": issue[0], "base_time": issue[1], "nx": nx, "ny": ny})
+
+
+def first_day(nx, ny, issue):
+    """그 발표의 첫날 값만. 받는 시간이 줄 수에 비례해, 첫날이 다 들어가는 앞 300줄만 받음 (다 들어 있지 않으면 전부 받음)."""
+    items = call_issue(nx, ny, issue, 300)
+    ds = [i["fcstDate"] for i in items]
+    if ds and ds == sorted(ds) and ds[-1] > ds[0]:
+        return [i for i in items if i["fcstDate"] == ds[0]]
+    return call_issue(nx, ny, issue)
+
+
+def newest_issue(nx, ny, issue, call=call_issue):
+    """새 발표의 항목들. 3일 뒤까지 다 오지 않았으면(덜 온 응답·아직 없음) None."""
+    items = call(nx, ny, issue)
+    end = (datetime.strptime(issue[0], "%Y%m%d") + timedelta(days=3)).strftime("%Y%m%d")
+    return items if any(i["category"] == "TMP" and i["fcstDate"] >= end for i in items) else None
+
+
+def fetch_forecast(nx, ny, issues=None, keep=False, ask=None, newest=None):
+    """단기예보 날짜별 요약. 하루 전체가 든 02시 발표에, 그 뒤 새로 나온 발표가 있으면 덮어씀.
+    issues: (02시 발표, 가장 새 발표) · keep: 02시 발표만으로 낸 값도 first 에 담음(예보 보관용)
+    ask(함수, …): 꼭 필요한 호출을 하는 방법(다시 묻기 등) · newest(nx, ny, 발표): 새 발표 받기. 못 받으면 None → 02시 발표만 씀"""
+    first, last = issues or (base_datetime(), latest_issue())
+    key = (nx, ny, first, last, keep)
     hit = CACHE.get(key)
     if hit and time.time() - hit[0] < 1800:
         return hit[1]
-    if MOCK:
-        items = mock_items(nx, ny, base_date)
+    ask = ask or (lambda fn, *a: fn(*a))
+    new = None
+    if last != first:
+        try:
+            new = (newest or newest_issue)(nx, ny, last)
+        except Exception as e:
+            print("새 발표를 못 받아 앞 발표만 씀:", str(e)[:80])
+    used = last if new else first
+    if new:
+        old = ask(call_issue, nx, ny, first) if keep else ask(first_day, nx, ny, first)
+        days = aggregate(merge_issues(old, new))
     else:
-        items = call_api(API, "기상청_단기예보 조회서비스", {"numOfRows": 1500, "base_date": base_date,
-                                                          "base_time": base_time, "nx": nx, "ny": ny})
-    result = {"nx": nx, "ny": ny, "base": f"{base_date} {base_time[:2]}:{base_time[2:]}",
-              "mock": MOCK, "days": aggregate(items)}
+        old = ask(call_issue, nx, ny, first)
+        days = aggregate(old)
+    result = {"nx": nx, "ny": ny, "base": f"{used[0]} {used[1][:2]}:{used[1][2:]}", "mock": MOCK, "days": days}
+    if keep:
+        result["first"] = aggregate(old) if new else days
     CACHE[key] = (time.time(), result)
     return result
 

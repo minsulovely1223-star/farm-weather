@@ -1,7 +1,7 @@
 // 기상 신호등 알림 서버 (Cloudflare Worker)
 // 하는 일: 휴대폰이 알림을 켜면 "알림 받을 기기 주소 + 고른 지역·품목·단계"를 저장하고, 끄면 지웁니다.
 // 알림 보내기는 GitHub Actions(push/send.mjs)가 3시간마다 합니다.
-// 저장하는 것: 기기 주소(브라우저 알림 주소), 시도·시군, 가축/품목, 알림 단계, 밤 알림 설정. 이름·전화번호는 받지 않습니다.
+// 저장하는 것: 기기 주소(브라우저 알림 주소), 시도·시군, 가축/품목, 알림 단계·간격, 밤 알림 설정(심각은 밤에도 받을지 포함). 이름·전화번호는 받지 않습니다.
 // 이용자 수: 화면(가축·농작물)마다 날짜별 숫자만 셉니다 (기기·위치·IP 는 저장하지 않음). 화면을 열 때마다 1번씩 셉니다.
 
 const ORIGINS = ['https://minsulovely1223-star.github.io'];
@@ -125,12 +125,12 @@ export default {
     // 보낸 기록(환영 알림·보낸 위험)은 여기 말고 알림 보내기(send.mjs)가 한곳(state:send)에 모아 둠 → 기기가 많아져도 저장 횟수가 늘지 않게
     const rec = {
       sub: { endpoint: sub.endpoint, keys: { p256dh: k.p256dh, auth: k.auth } },
-      page, sido: b.sido, sgg: b.sgg, items, lv: b.lv, quiet: b.quiet !== false,
+      page, sido: b.sido, sgg: b.sgg, items, lv: b.lv, quiet: b.quiet !== false, urg: b.urg === true,   // quiet: 밤 알림은 아침에 · urg: 그래도 심각은 밤에 바로
       freq: ['once', 'day', '3h'].includes(b.freq) ? b.freq : 'once',
       created: (old && old.created) || Date.now(), updated: Date.now()
     };
     // 바뀐 것이 없으면 저장하지 않음 (하루 1번 다시 등록할 때 저장 횟수 아끼기)
-    if (old && same && old.quiet === rec.quiet && (old.freq || 'once') === rec.freq &&
+    if (old && same && old.quiet === rec.quiet && !!old.urg === rec.urg && (old.freq || 'once') === rec.freq &&
         old.sub && old.sub.keys && old.sub.keys.p256dh === k.p256dh && old.sub.keys.auth === k.auth) return J({ ok: true, same: true });
     // metadata.u: 목록만 보고도 바뀐 기기를 알 수 있게 (send.mjs 가 바뀐 것만 다시 읽음)
     await env.SUBS.put(key, JSON.stringify(rec), { metadata: { u: rec.updated } });
