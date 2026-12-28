@@ -178,10 +178,15 @@ def build_region(*r):
 
 
 def again_new(done, rounds=2):
-    """새 발표를 못 받아 02시 발표만 쓴 지역을 끝에 다시 받음 (두 번까지). done 과 지역 파일을 바꾸고, 새로 받은 곳 수를 돌려줌.
-    새 발표가 아직 없거나(NEW_BRK) 이미 25분 넘게 걸렸으면 묻지 않음. 실패하면 앞에서 받은 것을 그대로 둠."""
+    """새 발표나 중기예보를 못 받은 지역을 끝에 다시 받음 (두 번까지). done 과 지역 파일을 바꾸고, 다 채워진 곳 수를 돌려줌.
+    새 발표가 아직 없거나(NEW_BRK), 중기예보가 통째로 안 되거나(40곳 넘게 실패), 이미 25분 넘게 걸렸으면 묻지 않음.
+    이미 받은 것은 CACHE 에 있어 다시 묻지 않음. 실패하면 앞에서 받은 것을 그대로 둠."""
     last = f"{ISSUES[1][0]} {ISSUES[1][1][:2]}:{ISSUES[1][1][2:]}"
+    mid_ok = sum("midError" in j for j in done.values()) <= 40
     got = 0
+
+    def lacks(j):
+        return (j.get("base") != last and not NEW_BRK.down) or ("midError" in j and mid_ok)
 
     def one(r):
         try:
@@ -190,15 +195,15 @@ def again_new(done, rounds=2):
             return r, None
 
     for _ in range(rounds):
-        rest = [r for r, j in done.items() if j.get("base") != last]
-        if not rest or NEW_BRK.down or REG_BRK.down or time.monotonic() - T0 > 25 * 60:
+        rest = [r for r, j in done.items() if lacks(j)]
+        if not rest or REG_BRK.down or time.monotonic() - T0 > 25 * 60:
             break
         time.sleep(5)
         with ThreadPoolExecutor(max_workers=REG_WORKERS) as ex:
             for r, j in ex.map(one, rest):
-                if j and j.get("base") == last:
+                if j:
                     done[r] = j
-                    got += 1
+                    got += j.get("base") == last and "midError" not in j
     return got
 
 
@@ -1053,7 +1058,7 @@ def main():
         print(f"재시도: {len(again)}개 중 {len(again) - len(fail)}개 성공")
     got = again_new(done)
     if got:
-        print(f"새 발표를 못 받았던 {got}곳을 끝에 다시 받음")
+        print(f"예보를 덜 받았던 {got}곳을 끝에 다시 받아 채움")
     ok = len(done)
     STATUS["min"]["forecast"] = round((time.monotonic() - T0) / 60, 1)
     mid_err = {}
