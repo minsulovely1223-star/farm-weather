@@ -1,51 +1,36 @@
-"""시험용: 새 발표 쓰기 코드를 실제 기상청 자료로 돌려 봄 (사이트와 무관, 반영하지 않음). 날씨 값만 출력."""
-import base64, json, os, sys, threading, time, zlib
+"""시험용: 기상청 서버가 답 없이 끊는 까닭 찾기 (사이트와 무관, 반영하지 않음). 걸린 시간과 성공 여부만 출력."""
+import http.client, os, socket, sys, time, urllib.parse
 from concurrent.futures import ThreadPoolExecutor
-from datetime import datetime, timedelta, date
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import app, build_data as B
-B.OUT = "/tmp/out"; B.ARCH_OUT = "/tmp/new"; B.ARCH_IN = "/tmp/none"
-R = [(s, g[0], g[1], g[2]) for s, l in B.load_regions().items() for g in l]
-P = R[::10]
-T0 = time.time()
-B.set_issues()
-print("발표", B.ISSUES, "지역", len(P))
-stat = {}
-org = app.call_api
-cnt = [0]
-def call(url, name, p):
-    t = time.time(); cnt[0] += 1; n = cnt[0]
+from app import to_grid
+R = [(g[1], g[2]) for s, l in B.load_regions().items() for g in l]
+KEY = app.SERVICE_KEY if hasattr(app, "SERVICE_KEY") else os.environ["DATA_GO_KR_KEY"]
+H = "apis.data.go.kr"
+print("주소", sorted({x[4][0] for x in socket.getaddrinfo(H, 443, proto=socket.IPPROTO_TCP)}))
+def one(a):
+    i, rows, tmo = a
+    nx, ny = to_grid(*R[i % len(R)])
+    q = urllib.parse.urlencode({"serviceKey": urllib.parse.unquote(KEY), "pageNo": 1, "numOfRows": rows, "dataType": "JSON", "base_date": B.ISSUES[0][0], "base_time": "0200", "nx": nx, "ny": ny})
+    t = time.time(); t1 = None; ip = "?"
     try:
-        return call0(url, name, p)
-    finally:
-        if n <= 40 or time.time() - t > 12: print(f"  {time.time() - T0:5.0f}초 · {n}번째 {name[:12]} {p.get('base_time', '')} {p['numOfRows']}줄 → {time.time() - t:.1f}초", flush=True)
-def call0(url, name, p):
+        c = http.client.HTTPSConnection(H, timeout=tmo); c.connect(); ip = c.sock.getpeername()[0]
+        c.request("GET", "/1360000/VilageFcstInfoService_2.0/getVilageFcst?" + q); r = c.getresponse(); t1 = time.time() - t; b = r.read()
+        ok = r.status == 200 and b'"item"' in b; e = "" if ok else f"HTTP {r.status}"
+    except Exception as x: ok, e = False, type(x).__name__
+    return ok, time.time() - t, t1, e, ip
+def run(name, n, w, rows=300, tmo=30, off=0):
     t = time.time()
-    try:
-        r = org(url, name, p); k = f"{name[:12]} {p.get('base_time', '')} {p['numOfRows']}"
-        a = stat.setdefault(k, [0, 0.0, 0]); a[0] += 1; a[1] += time.time() - t; a[2] += len(r); return r
-    except Exception as e:
-        stat.setdefault("오류 " + type(e).__name__, [0, 0.0, 0])[0] += 1; raise
-app.call_api = call
-def run(keep):
-    B.KEEP_FIRST = keep; app.CACHE.clear(); stat.clear(); t = time.time(); out = {}
-    def one(r):
-        try: return r, B.build_region(*r)
-        except Exception as e: return r, str(e)[:80]
-    with ThreadPoolExecutor(4) as ex:
-        for r, j in ex.map(one, P): out[r] = j
-    print(f"{'앞 발표 전부' if keep else '앞 발표 300줄'}: {time.time() - t:.0f}초 ({len(P)}곳) → 229곳이면 {(time.time() - t) / len(P) * 229 / 60:.1f}분")
-    for k, (n, s, l) in sorted(stat.items()): print(f"   {k}: {n}번 · 평균 {s / max(n, 1):.1f}초 · 평균 {l / max(n, 1):.0f}줄")
-    return out
-org_new = B.newest
-print("== 예전 방식 (02시 발표만)"); B.newest = lambda *a: None; run(False)
-B.NEW_BRK.reset(); B.newest = org_new
-print("== 새 방식"); A = run(False)
-print("실패", sum(isinstance(j, str) for j in A.values()), [j for j in A.values() if isinstance(j, str)][:2])
-print("쓴 발표", {b: sum(1 for j in A.values() if not isinstance(j, str) and j["base"] == b) for b in {j["base"] for j in A.values() if not isinstance(j, str)}}, flush=True)
-if time.time() - T0 > 300: sys.exit()
-print("== 새 방식 (보관도 함께)"); F = run(True)
-print("300줄만 받아도 같은 결과:", sum(1 for r in P if not isinstance(A[r], str) and not isinstance(F[r], str) and A[r]["days"] == F[r]["days"]), "/", len(P), "· 보관할 사본", len(B.FIRST), "곳", flush=True)
-pack = {"days": {f"{r[0]}|{r[1]}": j for r, j in F.items() if not isinstance(j, str)}, "first": B.FIRST}
-b = base64.b64encode(zlib.compress(json.dumps(pack, ensure_ascii=False, separators=(",", ":")).encode(), 9)).decode()
-for i in range(0, len(b), 6000): print(f"@@{i // 6000:03d}:{b[i:i + 6000]}")
+    with ThreadPoolExecutor(w) as ex: L = list(ex.map(one, [(off + i, rows, tmo) for i in range(n)]))
+    g = sorted(x[1] for x in L if x[0]); f = sorted(x[2] for x in L if x[0]); bad = [x for x in L if not x[0]]
+    errs = {}
+    for x in bad: errs[x[3]] = errs.get(x[3], 0) + 1
+    print(f"{name}: {n}번 · 실패 {len(bad)} ({len(bad) / n * 100:.0f}%) {errs} 실패까지 {sum(x[1] for x in bad) / max(1, len(bad)):.1f}초 · 성공: 가운데 {g[len(g) // 2]:.1f}초, 느린 5% {g[int(len(g) * .95) - 1]:.1f}초, 가장 느림 {g[-1]:.1f}초, 첫 응답 가장 느림 {f[-1]:.1f}초 · 전체 {time.time() - t:.0f}초", flush=True)
+B.set_issues()
+run("동시 1", 12, 1)
+run("동시 2", 24, 2, off=20)
+run("동시 4", 48, 4, off=50)
+run("동시 8", 64, 8, off=100)
+run("동시 4 · 전체 줄", 36, 4, rows=1500, off=170)
+run("동시 8 · 전체 줄", 48, 8, rows=1500, off=0)
+run("동시 4 · 5초면 포기", 48, 4, tmo=5, off=60)
