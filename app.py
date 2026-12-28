@@ -468,7 +468,8 @@ def fetch_forecast(nx, ny, issues=None, keep=False, ask=None, newest=None):
     result = {"nx": nx, "ny": ny, "base": f"{used[0]} {used[1][:2]}:{used[1][2:]}", "mock": MOCK, "days": days}
     if keep:
         result["first"] = aggregate(old) if new else days
-    CACHE[key] = (time.time(), result)
+    if used == last:  # 새 발표를 못 받은 것은 담아 두지 않음 → 다음에 다시 물음
+        CACHE[key] = (time.time(), result)
     return result
 
 

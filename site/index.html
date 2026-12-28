@@ -875,8 +875,9 @@ function simulate(r,start,scen,n,off=0){
  return out}
 function showUpd(){const u=$('upd');if(STATIC&&STATIC.updated){const t=new Date(STATIC.updated*1000),k=new Date(t.getTime()+(9*60+t.getTimezoneOffset())*60000),old=Date.now()/1000-STATIC.updated>6*3600,p=v=>String(v).padStart(2,'0');
  const mi=Math.max(0,Math.round((Date.now()/1000-STATIC.updated)/60)),rel=mi<60?`${mi}분 전`:mi<48*60?`${Math.floor(mi/60)}시간 전`:`${Math.floor(mi/1440)}일 전`;
- // 실제 기상청 발표 시각(fcBase·midTmFc)과 자료를 받은 시각(updated)을 따로 보여줌
- const iss=s=>{const m=/^\d{4}(\d\d)(\d\d) (\d\d)/.exec(s||'');return m&&{d:`${+m[1]}.${+m[2]}`,h:`${+m[3]}시`}},f=iss(STATIC.fcBase),g=iss(STATIC.midTmFc);
+ // 실제 기상청 발표 시각과 자료를 받은 시각(updated)을 따로 보여줌. 「우리 농장」은 그 지역이 쓴 발표, 나머지 화면은 전국에서 가장 많이 쓴 발표(fcBase·midTmFc)
+ const J=TAB==='farm'&&STATIC.reg;
+ const iss=s=>{const m=/^\d{4}(\d\d)(\d\d) (\d\d)/.exec(s||'');return m&&{d:`${+m[1]}.${+m[2]}`,h:`${+m[3]}시`}},f=iss(J&&J.base||STATIC.fcBase),g=iss(J?J.mid&&J.mid.tmFc:STATIC.midTmFc);
  const pub=f?`기상청 ${f.d} ${f.h} 발표 예보`+(g?`(중기 ${g.d===f.d?'':g.d+' '}${g.h})`:''):'기상청 예보';
  const nk=new Date(Date.now()+(9*60+new Date().getTimezoneOffset())*60000),same=nk.toDateString()===k.toDateString();
  u.innerHTML=`${pub} · ${same?'':`${k.getMonth()+1}.${k.getDate()} `}${p(k.getHours())}:${p(k.getMinutes())}에 받음 · <b>${rel}</b>`+(old?' <b class="stale">⚠️ 예보가 늦게 들어오고 있어요 · 잠시 뒤 다시 보세요</b>':'');u.hidden=false}
@@ -893,6 +894,7 @@ async function load(){
  if(STATIC){msg('불러오는 중…');let j;
   try{const res=await fetch(`data/${encodeURIComponent(SD())}/${encodeURIComponent(r[0])}.json?v=${STATIC.updated}`);if(!res.ok)throw 0;j=await res.json()}catch(e){if(my===req)msg('예보 파일을 못 찾았어요. 잠시 뒤 다시 해 주세요.',true);return}
   if(my!==req)return;
+  STATIC.reg=j;showUpd();
   const days=j.days.filter(d=>d.date>=ymd(start)).slice(0,nd);
   if(!days.length){msg('이 날짜 예보 없음 · 오늘~10일 뒤만 돼요.',true);return}
   D=prepApi(days);sel=null;render();
@@ -955,7 +957,7 @@ $('mine').addEventListener('click',ev=>{const b=ev.target.closest('button[data-n
  drawMine();updPick();sel=null;if(TAB==='area')loadArea();else if(TAB==='past')loadPast();else if(D.length)render();nudge()});
 // ② 지역 현황 (농협 직원용): 도 안의 모든 시군구를 위험 순으로
 let DATEOPEN=false;
-function setTab(t){TAB=t;if(t!=='area'&&isAll()){$('sido').value=LASTSD;allUI();saveAll()}if(!window.LEAD0)window.LEAD0=document.querySelector('header .lead').textContent;document.querySelector('header .lead').textContent=t==='past'?'피해 난 날의 실제 날씨를 확인해요.':t==='typh'?'태풍 경로와 가장 가까운 때를 봐요.':LEAD0;if(t!=='past')try{localStorage.setItem('farmTab_live',t)}catch(e){}document.querySelectorAll('.tabs button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.tab===t));
+function setTab(t){TAB=t;if(STATIC)showUpd();if(t!=='area'&&isAll()){$('sido').value=LASTSD;allUI();saveAll()}if(!window.LEAD0)window.LEAD0=document.querySelector('header .lead').textContent;document.querySelector('header .lead').textContent=t==='past'?'피해 난 날의 실제 날씨를 확인해요.':t==='typh'?'태풍 경로와 가장 가까운 때를 봐요.':LEAD0;if(t!=='past')try{localStorage.setItem('farmTab_live',t)}catch(e){}document.querySelectorAll('.tabs button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.tab===t));
  for(const v of ['farm','area','past','typh'])document.querySelectorAll('.v-'+v).forEach(e=>e.hidden=t!==v);$('start').closest('label').hidden=t==='past'||t==='typh'||!DATEOPEN;$('dateMore').hidden=t==='past'||t==='typh'||DATEOPEN;
  updPick();t==='area'?loadArea():t==='past'?loadPast():t==='typh'?loadTyph():load()}
 $('claimGo').addEventListener('click',()=>{setTab('past');window.scrollTo({top:0,behavior:'smooth'})});

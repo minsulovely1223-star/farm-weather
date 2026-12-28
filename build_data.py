@@ -177,6 +177,31 @@ def build_region(*r):
     return out
 
 
+def again_new(done, rounds=2):
+    """새 발표를 못 받아 02시 발표만 쓴 지역을 끝에 다시 받음 (두 번까지). done 과 지역 파일을 바꾸고, 새로 받은 곳 수를 돌려줌.
+    새 발표가 아직 없거나(NEW_BRK) 이미 25분 넘게 걸렸으면 묻지 않음. 실패하면 앞에서 받은 것을 그대로 둠."""
+    last = f"{ISSUES[1][0]} {ISSUES[1][1][:2]}:{ISSUES[1][1][2:]}"
+    got = 0
+
+    def one(r):
+        try:
+            return r, build_region(*r)
+        except Exception:
+            return r, None
+
+    for _ in range(rounds):
+        rest = [r for r, j in done.items() if j.get("base") != last]
+        if not rest or NEW_BRK.down or REG_BRK.down or time.monotonic() - T0 > 25 * 60:
+            break
+        time.sleep(5)
+        with ThreadPoolExecutor(max_workers=REG_WORKERS) as ex:
+            for r, j in ex.map(one, rest):
+                if j and j.get("base") == last:
+                    done[r] = j
+                    got += 1
+    return got
+
+
 OBS_PREV = "https://minsulovely1223-star.github.io/farm-weather/data/obs"
 OBS_RECENT = 45  # 최근 며칠은 매번 다시 받음 (기상청이 나중에 값을 고치는 경우 대비)
 OBS_V = 2  # 관측 파일 형식 번호. 2: 관측소별 폴더에 연도별 파일 + meta.json, 눈은 신적설(ddMefs). 번호가 다르면 지난 파일을 쓰지 않고 새로 받음.
@@ -1026,6 +1051,9 @@ def main():
             except Exception as e:
                 fail.append((r, e))
         print(f"재시도: {len(again)}개 중 {len(again) - len(fail)}개 성공")
+    got = again_new(done)
+    if got:
+        print(f"새 발표를 못 받았던 {got}곳을 끝에 다시 받음")
     ok = len(done)
     STATUS["min"]["forecast"] = round((time.monotonic() - T0) / 60, 1)
     mid_err = {}
