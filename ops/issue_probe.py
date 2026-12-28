@@ -1,37 +1,34 @@
-"""시험용: 단기예보 발표 시각마다 무엇이 들어 있는지 보기 (사이트와 무관, 반영하지 않음). 날씨 값만 출력."""
+"""시험용: 저녁 발표(17·20·23시)의 글피 비·눈 값이 번호인지 양인지 보기 (사이트와 무관, 반영하지 않음). 날씨 값만 출력."""
 import os, sys, time
-from collections import defaultdict
+from collections import Counter, defaultdict
+from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import app
 now = datetime.now(app.KST)
-print("지금", now.strftime("%m/%d %H:%M"))
-issues = [(now - timedelta(days=1), h) for h in ("2000", "2300")] + [(now, h) for h in ("0200", "0500", "0800", "1100", "1400", "1700", "2000")]
-for name, nx, ny in (("청주", 69, 107), ("연천", 61, 138)):
-    for d, h in issues:
-        if d.date() == now.date() and int(h) > now.hour * 100 + now.minute - 12:
-            continue
-        for k in range(3):
-            t = time.time()
-            try:
-                it = app.call_api(app.API, "단기예보", {"numOfRows": 1500, "base_date": d.strftime("%Y%m%d"), "base_time": h, "nx": nx, "ny": ny})
-                break
-            except Exception as e:
-                it = None
-                err = str(e)[:80]
-                time.sleep(3)
-        if it is None:
-            print(name, d.strftime("%m/%d"), h, "못 받음", err)
-            continue
-        by, ex = defaultdict(dict), []
-        for x in it:
-            if x["category"] in ("TMX", "TMN"):
-                ex.append(f'{x["fcstDate"][4:]} {x["fcstTime"][:2]}시 {x["category"]} {x["fcstValue"]}')
-            else:
-                by[x["fcstDate"]].setdefault(x["fcstTime"][:2], {})[x["category"]] = x["fcstValue"]
-        print(f"\n[{name}] {d:%m/%d} {h} 발표 · {len(it)}줄 · {time.time() - t:.1f}초")
-        print("  TMX/TMN:", " | ".join(ex))
-        for day, hs in sorted(by.items()):
-            ks = sorted(hs)
-            g = lambda c: ",".join(hs[a].get(c, "-") for a in (ks if len(ks) <= 9 else ks[::6]))
-            print(f"  {day[4:]} {len(ks)}칸 {ks[0]}~{ks[-1]}시 · 바람 {g('WSD')} · 비 {g('PCP')} · 눈 {g('SNO')} · 기온 {g('TMP')}")
+T = now.strftime("%Y%m%d"); Y = (now - timedelta(days=1)).strftime("%Y%m%d")
+P = [("청주", 69, 107), ("강릉", 92, 131), ("대관령", 89, 130), ("군산", 56, 92), ("목포", 50, 67), ("제주", 52, 38), ("울릉", 127, 127), ("춘천", 73, 134), ("철원", 65, 139), ("광주", 58, 74)]
+def get(a):
+    n, x, y, d, h = a
+    for k in range(4):
+        try:
+            return a, app.call_api(app.API, "단기예보", {"numOfRows": 1500, "base_date": d, "base_time": h, "nx": x, "ny": y})
+        except Exception:
+            time.sleep(3)
+    return a, []
+jobs = [(n, x, y, d, h) for n, x, y in P for d, h in ((Y, "2000"), (T, "1400"), (T, "1700"))]
+t0 = time.time()
+with ThreadPoolExecutor(4) as ex:
+    res = list(ex.map(get, jobs))
+print(f"{len(jobs)}번 부름 · {time.time() - t0:.0f}초")
+for (n, x, y, d, h), it in res:
+    by = defaultdict(dict)
+    for i in it:
+        by[i["fcstDate"]].setdefault(i["fcstTime"][:2], {})[i["category"]] = i["fcstValue"]
+    print(f"\n[{n}] {d[4:]} {h} 발표 {len(it)}줄")
+    b0 = datetime.strptime(d, "%Y%m%d")
+    for dd in (2, 3, 4):
+        day = (b0 + timedelta(days=dd)).strftime("%Y%m%d"); hs = by.get(day)
+        if not hs: continue
+        for c in ("PCP", "SNO", "WSD"):
+            print(f"  +{dd}일 {day[4:]} {len(hs):2d}칸 {c}:", " ".join(f"{v}×{k}" if k > 1 else v for v, k in Counter(hs[a].get(c, "-") for a in sorted(hs)).items())[:230])
