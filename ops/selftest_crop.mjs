@@ -33,5 +33,17 @@ t('관측 4일 공백 뒤 3월 초 −4℃: 싹 트기 전이라 저온 0점', o
 t('1월 공백은 더하지 않음', C.fcGdd({ acc: { to: '20270128', g: 0 }, days: [{ date: '20270203', tx: 12, tn: 2 }] })[0].gdd, 6);
 t('한 달 넘게 비면 어림하지 않음', C.fcGdd({ acc: { to: '20270201', g: 5 }, days: [{ date: '20270310', tx: 12, tn: 2 }] })[0].gdd, undefined);
 t('acc 없으면 그대로', C.fcGdd({ days: [{ date: '20270410' }] })[0].gdd, undefined);
+// 하우스 시설물 (단동·연동)
+const HK = '충청북도|청주시', H = C.CR.filter(x => x.house), hd = a => a.map((o, i) => day({ date: `202701${10 + i}`, m: 1, dd: 10 + i, tx: -1, tn: -8, rk: HK, ...o }));
+const roof = (c, a) => C.scoreCrop(c, hd(a)).map(e => e.gh && e.gh.roof);
+t('하우스 품목은 단동·연동 둘', H.map(x => x.n), ['단동하우스', '연동하우스']);
+t('청주시 버티는 힘: 내재해형 34cm·28m/s, 일반 23cm·23m/s', [C.ghCap(1, HK), C.ghCap(0, HK)], [[34, 28], [23, 23]]);
+t('눈 23cm면 일반 하우스는 심각 100점', C.scoreCrop(H[0], hd([{ snow: 23, wind: 1 }]))[0].total, 100);
+t('눈·바람 예보가 없는 날은 자료 없음', C.scoreCrop(H[0], hd([{ src: 'mid', snow: null, wind: null }]))[0].na, 1);
+t('하우스를 안 고르면 시설작물 점수는 그대로', C.ghLink(C.CR.filter(x => !x.house), hd([{ snow: 20 }])), null);
+const sj = { sn: [['20270108', -1, 0, 20], ['20270109', -1, 0, 0]], days: hd([{ snow: 5, wind: 1 }, { snow: 0, wind: 1 }]) };
+t('어제까지 쌓인 눈: 연동은 남은 눈까지, 단동은 어제·오늘 눈만', H.map(c => C.scoreCrop(c, C.snowPre(sj, sj.days))[0].gh.roof), [5, 21.2]);
+t('전에 온 눈이 없으면 그대로', C.snowPre({ days: sj.days }, sj.days), sj.days);
+t('시작일을 뒤로 골라도 그 전 예보의 눈을 이어 감', C.scoreCrop(H[1], C.snowPre({ days: hd([{ snow: 10 }, { snow: 0 }]) }, hd([{ snow: 10 }, { snow: 0 }]).slice(1)))[0].gh.roof, 9);
 console.log(bad ? `실패 ${bad}개` : '모두 통과');
 process.exitCode = bad ? 1 : 0;

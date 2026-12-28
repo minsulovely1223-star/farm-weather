@@ -856,13 +856,17 @@ const GHWEAK=[.67,.83];   // 일반 하우스: 정부 규격표에서 서까래 
 const GHP=[[.2,0],[.4,25],[.6,50],[.8,75],[1,100]];   // 버티는 힘의 40/60/80%부터 주의/경계/심각
 const ghCap=(strong,key)=>{const g=GHSTD[key];if(!g)return null;const c=[Math.min(40,g[0]),Math.min(40,g[1])];return strong?c:c.map((x,i)=>Math.round(x*GHWEAK[i]))};
 // 지붕 눈: 단동은 어제·오늘 온 눈(그전 눈은 미끄러져 내림), 연동은 골에 쌓여 남은 눈까지. 젖은 눈은 녹은 물의 양(mm)만큼 더 무겁게 봄(최근 5년 큰눈 관측의 상위 10%인 1.4배까지)
-function ghDays(DD,t,cap,gr){let pack=0,py=0;return DD.map(d=>{
+function ghDays(DD0,t,cap,gr){const P=(DD0.length&&DD0[0].pre)||[],DD=[...P,...DD0];let pack=0,py=0;return DD.map(d=>{
   if(d.src==='mid'||d.snow==null&&d.wind==null){pack=py=0;return null}
   const sn=d.snow||0,eq=sn?Math.min(Math.max(sn,d.rain||0),sn*1.4):0,keep=d.tx<=0?.9:d.tx<=3?.7:d.tx<=6?.4:.1;
   const roof=t==='single'?py+eq:pack+eq;pack=(pack+eq)*keep;py=eq*keep;
   const gust=d.gust!=null?d.gust:(d.wind||0)*gr,rs=roof/cap[0],rw=(gust/cap[1])**2;   // 바람이 미는 힘은 세기의 제곱
   const sc=x=>Math.max(0,Math.min(100,interp(x,GHP)));
-  return {snow:sc(rs),wind:sc(rw),roof:Math.round(roof*10)/10,gust:Math.round(gust*10)/10,cap}})}
+  return {snow:sc(rs),wind:sc(rw),roof:Math.round(roof*10)/10,gust:Math.round(gust*10)/10,cap}}).slice(P.length)}
+// 첫날 전에 내린 눈을 첫날에 붙여 둠(pre): 지역 파일의 sn=[[날짜, 최고기온, 비, 새로 쌓인 눈], …] 다음에, 고른 시작일 전의 예보
+function snowPre(j,days){const f=days[0],sn=j.sn||[];if(!f)return days;const to=sn.length?sn[sn.length-1][0]:'';
+ const pre=[...sn.map(([date,tx,rain,snow])=>({date,tx,rain,snow,wind:0,src:'obs'})),...j.days.filter(d=>d.date>to)].filter(d=>d.date<f.date);
+ return pre.some(d=>d.snow>0)?[{...f,pre},...days.slice(1)]:days}
 // 하우스 한 채의 날짜별 점수 (모양은 scoreCrop과 같음). 지역은 날짜 자료의 rk('시도|시군구')로 앎. na: 눈·바람 자료가 없는 날
 function houseScore(c,DD){const k=DD.length?DD[0].rk:'',cap=ghCap(c.strong,k),z={low:0,heat:0,rain:0,wind:0,snow:0,dry:0},G=cap?ghDays(DD,c.house,cap,GHSTD[k][2]):DD.map(()=>null);
  return G.map(g=>{const s={...z,wind:g?Math.round(g.wind):0,snow:g?Math.round(g.snow):0},top=s.snow>=s.wind&&s.snow>0?'snow':'wind';
@@ -1092,7 +1096,7 @@ async function load(){
  if(STATIC){msg('불러오는 중…');let j;
   try{const res=await fetch(`data/${encodeURIComponent(SD())}/${encodeURIComponent(r[0])}.json?v=${STATIC.updated}`);if(!res.ok)throw 0;j=await res.json()}catch(e){if(my===req)msg('예보 파일을 못 찾았어요. 잠시 뒤 다시 해 주세요.',true);return}
   if(my!==req)return;
-  const days=fcGdd(j).filter(d=>d.date>=ymd(start)).slice(0,nd);
+  const days=snowPre(j,fcGdd(j).filter(d=>d.date>=ymd(start)).slice(0,nd));
   if(!days.length){msg('이 날짜 예보 없음 · 오늘~10일 뒤만 돼요.',true);return}
   D=rkS(prepApi(days),SD(),r);sel=null;render();agriYesterday(SD(),r).catch(()=>{});
   msg(`자료: 기상청 예보`+(j.midError?' · 중기예보 일부 오류':'')+(j.acc&&j.acc.ahead!=null?` · 올해 봄 생육: 평년보다 ${Math.abs(j.acc.ahead)}일 ${j.acc.ahead>=0?'빠름':'늦음'}(어림)`:'')+(D.length<nd?` · ${D.length}일치만 있음`:'')+cnote);return}
@@ -1370,7 +1374,9 @@ async function loadPast(){
  if(my!==pastReq)return;
  if(!got.days.length){$('psum').innerHTML='<div class="err">이 날짜 관측 자료 없음 · 다른 날짜를 골라 주세요.</div>';return}
  let YR=null;try{YR=(await obsDays(sido,r,live?ago(365):mn,mx)).days}catch(e){}if(my!==pastReq)return;
- const keep={D,R,sel,CL,TRIM,MINEMISS};D=STATIC||live?prepApi(got.days):got.days;scoreAll();
+ const keep={D,R,sel,CL,TRIM,MINEMISS};D=STATIC||live?prepApi(got.days):got.days;
+ if(D.length&&YR){const pre=YR.filter(x=>x.date<D[0].date).slice(-10);if(pre.some(x=>x.snow>0))D=[{...D[0],pre},...D.slice(1)]}   // 하우스 지붕 눈: 그 전 열흘에 온 눈도 이어서
+ scoreAll();
  let jt=D.findIndex(d=>d.m===pd.getMonth()+1&&d.dd===pd.getDate());if(pe&&D.length){jt=0;D.forEach((_,j)=>{const mj=Math.max(...R.map(x=>x[j].total)),mb=Math.max(...R.map(x=>x[jt].total));if(mj>mb)jt=j})}const jj=jt<0?0:jt,d=D[jj];
  let mi=0;R.forEach((x,i)=>{const c=R[mi][jj];if(x[jj].total>c.total||(x[jj].total===c.total&&x[jj].raw>c.raw))mi=i});const e=R[mi][jj],l=lv(e.total);
  const who=R.map((x,i)=>[i,x[jj].total,x[jj].raw]).filter(x=>x[1]>=25).sort((a,c)=>c[1]-a[1]||c[2]-a[2]).slice(0,4).map(x=>CL[x[0]].n+' '+LV[lv(x[1])]);
@@ -1728,7 +1734,7 @@ const DCACHE=new Map();
 const rkS=(days,sd,r)=>days.map(d=>({...d,rk:sd+'|'+r[0]}));
 async function daysFor(...a){return rkS(await daysFor0(...a),a[0],a[1])}
 async function daysFor0(sido,r,start,nd){
- if(STATIC){const key=sido+'|'+r[0];let pr=DCACHE.get(key);if(!pr){pr=fetch(`data/${encodeURIComponent(sido)}/${encodeURIComponent(r[0])}.json?v=${STATIC.updated}`).then(res=>{if(!res.ok)throw 0;return res.json()});DCACHE.set(key,pr);pr.catch(()=>DCACHE.delete(key))}const j=await pr;return prepApi(fcGdd(j).filter(d=>d.date>=ymd(start)).slice(0,nd))}
+ if(STATIC){const key=sido+'|'+r[0];let pr=DCACHE.get(key);if(!pr){pr=fetch(`data/${encodeURIComponent(sido)}/${encodeURIComponent(r[0])}.json?v=${STATIC.updated}`).then(res=>{if(!res.ok)throw 0;return res.json()});DCACHE.set(key,pr);pr.catch(()=>DCACHE.delete(key))}const j=await pr;return prepApi(snowPre(j,fcGdd(j).filter(d=>d.date>=ymd(start)).slice(0,nd)))}
  if(live){const g=toGrid(r[1],r[2]);const res=await fetch(`/api/range?nx=${g.nx}&ny=${g.ny}&lat=${r[1]}&lon=${r[2]}&start=${ymd(start)}&days=${nd}&sido=${encodeURIComponent(sido)}&sgg=${encodeURIComponent(r[0])}`);const j=await res.json();if(!res.ok)throw 0;return prepApi(j.days)}
  if(DEPLOYED)throw 0;return simulate(r,start,$('scen').value,nd,2)}
 let areaReq=0,lastAreaKey='',areaScroll=null,allScroll=null,allBack=false,farmFromAll=false;

@@ -79,7 +79,7 @@ for (const [k, list] of groups) {
   const years = new Set(days.map(d => d.date.slice(0, 4))).size;
   for (const sh of SHIFTS) {
     if (sh && !(hz === 'low' || hz === 'heat')) continue;
-    const sc = scores(list[0].crop, days, sh);
+    const sc = scores(list[0].crop, list[0].crop.house ? days.map(d => ({ ...d, rk: `${sido}|${sgg}` })) : days, sh);   // 하우스는 시군별 기준이 있어 지역을 붙임
     let hit = 0, n = 0;
     for (const r of list) {
       const i = idx.get(r.date); if (i == null) continue; n++;

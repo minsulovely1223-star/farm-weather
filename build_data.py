@@ -681,6 +681,72 @@ def build_acc(done):
     return n
 
 
+SNOW_DAYS = 10  # 하우스 지붕 눈: 예보 첫날 전 며칠까지 거슬러 보나
+
+
+def build_snow(done):
+    """예보 첫날 전에 내린 눈을 지역 예보 파일 sn 에 [[날짜, 최고기온, 비, 새로 쌓인 눈], …] 으로 넣음 (눈이 온 적 없으면 안 넣음).
+    화면은 이것으로 하우스 지붕에 남은 눈을 이어서 계산. 어제 관측은 오늘 오전 늦게야 나오므로, 아직 없는 날은 그날 보관한 예보로 메움."""
+    import glob
+    try:
+        mp = json.load(open(os.path.join(OUT, "obs-map.json"), encoding="utf-8"))
+    except Exception:
+        mp = {}
+    obs, arch, n, filled = {}, {}, 0, 0
+
+    def obs_of(sid, years):
+        if sid not in obs:
+            obs[sid] = {}
+            for y in years:
+                try:
+                    lst = json.load(open(os.path.join(OUT, "obs", str(sid), f"{y}.json"), encoding="utf-8"))["days"]
+                except Exception:
+                    continue
+                obs[sid].update({d["date"]: d for d in lst})
+        return obs[sid]
+
+    def arch_of(iss):
+        if iss not in arch:
+            arch[iss] = None
+            for f in glob.glob(os.path.join(ARCH_IN, "fc", "*", iss + ".json*")) if ARCH_IN else []:
+                try:
+                    with (gzip.open(f, "rt", encoding="utf-8") if f.endswith(".gz") else open(f, encoding="utf-8")) as fh:
+                        arch[iss] = json.load(fh)
+                except Exception as e:
+                    print("  보관 예보 읽기 실패:", os.path.basename(f), str(e)[:60])
+        return arch[iss]
+
+    for (sido, sgg, *_), j in done.items():
+        if not j.get("days"):
+            continue
+        key, d0 = f"{sido}|{sgg}", datetime.strptime(j["days"][0]["date"], "%Y%m%d").date()
+        want = [d0 - timedelta(days=k) for k in range(SNOW_DAYS, 0, -1)]
+        st, rows = mp.get(key), []
+        od = obs_of(st["id"], {want[0].year, want[-1].year}) if st else {}
+        for t in want:
+            ds = t.strftime("%Y%m%d")
+            o = od.get(ds)
+            if not o:
+                for back in range(3):  # 그날 발표한 예보, 없으면 하루·이틀 전 발표분
+                    a = arch_of((t - timedelta(days=back)).strftime("%Y%m%d"))
+                    o = next((d for d in (dict(zip(a["keys"], r)) for r in a["r"].get(key, [])) if d["date"] == ds), None) if a else None
+                    if o:
+                        filled += 1
+                        break
+            if o:
+                rows.append([ds, o.get("tx"), o.get("rain"), o.get("snow")])
+        while rows and not rows[0][3]:
+            rows.pop(0)
+        if not rows:
+            continue
+        j["sn"] = rows
+        with open(os.path.join(OUT, sido, f"{sgg}.json"), "w", encoding="utf-8") as f:
+            json.dump(j, f, ensure_ascii=False, separators=(",", ":"))
+        n += 1
+    print(f"쌓인 눈: 최근 {SNOW_DAYS}일에 눈 온 {n}개 지역에 넣음 (관측이 아직 없어 보관 예보로 메운 날 {filled}개)")
+    return n
+
+
 # ── 예보 보관·성적표: 날마다 02시 발표 예보의 사본을 fc-archive 가지에 쌓고(워크플로가 올림),
 #    쌓인 예보와 실제 관측을 짝지어 지역마다 verify/<시도>/<시군구>.json 을 만듦 → 화면이 같은 계산으로 성적표를 냄
 ARCH_IN = os.environ.get("FC_ARCHIVE_DIR")   # fc-archive 가지를 꺼내 둔 폴더 (없으면 성적표 건너뜀)
@@ -905,6 +971,10 @@ def main():
         build_acc(done)
     except Exception as e:  # 적산온도를 못 넣어도 화면은 달력 기준으로 계산
         print("::warning::적산온도를 넣지 못했어요:", str(e)[:120])
+    try:
+        build_snow(done)
+    except Exception as e:  # 못 넣어도 화면은 오늘부터 올 눈만으로 계산
+        print("::warning::쌓인 눈을 넣지 못했어요:", str(e)[:120])
     try:
         STATUS["archive"] = {"saved": save_archive(done)}
         build_verify(done)

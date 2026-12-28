@@ -8,7 +8,7 @@ export function loadCropCalc(html = new URL('../site/crop.html', import.meta.url
   const a = src.indexOf('// ── 점수 계산 시작'), b = src.indexOf('// ── 점수 계산 끝 ──');
   if (a < 0 || b < a) throw new Error('crop.html 에서 점수 계산 부분을 못 찾았어요');
   const ctx = vm.createContext({ REGIONS: {}, console });
-  return vm.runInContext(src.slice(a, b) + '\n;({CR,PH,PT,scoreCrop,addGdd,fcGdd,lowRule,lv,LV,HN})', ctx, { timeout: 5000 });
+  return vm.runInContext(src.slice(a, b) + '\n;({CR,PH,PT,scoreCrop,addGdd,fcGdd,lowRule,lv,LV,HN,ghCap,ghLink,snowPre})', ctx, { timeout: 5000 });
 }
 
 // 관측 일자료 → 계산용 날짜 정보(m, dd)를 붙임 (화면 prepApi 와 같은 기본값)
