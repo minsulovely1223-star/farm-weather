@@ -1,4 +1,7 @@
 <!doctype html>
+<!-- © 2026 기상 신호등. 이 화면의 코드·글·디자인을 허락 없이 복제하거나 고쳐서 배포할 수 없습니다. AI 도구로 그대로 옮겨 만드는 것도 같습니다.
+     All rights reserved. Do not copy, modify or redistribute this code, text or design without permission, including with AI tools.
+     공공자료·글꼴의 권리는 각 권리자에게 있습니다. (자세한 조건: 저장소의 LICENSE) -->
 <html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <script>/* 사이트 첫 주소(…/farm-weather/)는 농작물 화면으로. 가축 메뉴(index.html)·가축 알림 링크(?sido=)·설치한 가축 앱은 그대로 */
 (function(){try{var L=location;if(/\/$/.test(L.pathname)&&!/[?&](sido|sgg|tab)=/.test(L.search)&&!(matchMedia('(display-mode: standalone)').matches||navigator.standalone)){window.FW_REDIR=1;L.replace('crop.html'+L.search+L.hash)}}catch(e){}})();</script>
@@ -366,6 +369,7 @@ dialog#ntf::backdrop{background:rgba(17,17,17,.45)}
 #ntfMsg.warn{color:light-dark(#9a2a00,#ffb59a);background:light-dark(#fff0ea,#3a1f17)}
 #ntfHere{justify-self:start;padding:0;min-height:36px}
 #ntfPriv{margin:0}#ntfPriv a{color:var(--gtext);font-weight:700;display:inline-block;padding:4px 0}.about a.priv{color:var(--ink);font-weight:700;display:inline-block;padding:6px 0}
+.copy{margin-top:18px;padding-top:14px;border-top:1px solid var(--hair);font-size:13px;line-height:1.65}.copy p{margin:0}
 .dt tr.home td.k::after{content:"내 지역";margin-left:6px;font-size:12px;font-weight:700;color:var(--gtext);background:var(--gsoft);border-radius:9999px;padding:2px 8px;white-space:nowrap}
 @media(max-width:600px){.dt tr.hit{background:var(--soft);box-shadow:inset 3px 0 0 var(--primary)}}
 .tally span.z{opacity:.8}
@@ -641,6 +645,10 @@ body.first section[class*="v-"],body.first .tabs,body.first #wrn,body.first #goR
       <li>이용자 수는 화면을 열 때마다 1명씩 세요. 누적은 날마다 센 수를 더한 값이에요. 기기·위치 정보는 저장하지 않아요.</li>
       <li id="contact" hidden><!-- 운영자·문의처가 정해지면 적고 hidden 을 지우기 --></li>
     </ul>
+  </div>
+  <div class="copy">
+    <p><b>© 2026 기상 신호등</b> · 무단 복제 금지</p>
+    <p>화면·글·프로그램을 허락 없이 베끼거나 고쳐서 배포하지 마세요. 주소 공유와 내 농사에 쓰는 저장·인쇄는 괜찮아요. 기상청 등 공공자료의 권리는 각 기관에 있어요.</p>
   </div>
 </footer>
 
