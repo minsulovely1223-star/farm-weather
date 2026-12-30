@@ -365,6 +365,7 @@ dialog#ntf::backdrop{background:rgba(17,17,17,.45)}
 .ntfbeta{margin:0;font-size:14px;font-weight:600;color:light-dark(#7a4b00,#ffd58a);background:light-dark(#fff4d6,#3a2f12);border-radius:12px;padding:8px 12px}
 #ntfMsg.warn{color:light-dark(#9a2a00,#ffb59a);background:light-dark(#fff0ea,#3a1f17)}
 #ntfHere{justify-self:start;padding:0;min-height:36px}
+#ntfPriv{margin:0}#ntfPriv a{color:var(--gtext);font-weight:700;display:inline-block;padding:4px 0}.about a.priv{color:var(--ink);font-weight:700;display:inline-block;padding:6px 0}
 .dt tr.home td.k::after{content:"내 지역";margin-left:6px;font-size:12px;font-weight:700;color:var(--gtext);background:var(--gsoft);border-radius:9999px;padding:2px 8px;white-space:nowrap}
 @media(max-width:600px){.dt tr.hit{background:var(--soft);box-shadow:inset 3px 0 0 var(--primary)}}
 .tally span.z{opacity:.8}
@@ -616,10 +617,10 @@ body.first section[class*="v-"],body.first .tabs,body.first #wrn,body.first #goR
   </details>
   <p id="ntfMsg" role="status"></p>
   <div class="ntfext" id="ntfExtBox" hidden><a class="btn" id="ntfExt" href="#">크롬으로 열어 알림 켜기</a><button type="button" class="btn2" id="ntfCopy">주소 복사</button></div>
+  <p class="small mute" id="ntfPriv" hidden>알림을 켜면 기기 알림 주소와 고른 지역·가축·설정을 해외 서버에 저장해요. 이름·전화번호는 받지 않고, 끄면 지워요. <a href="privacy.html" target="_blank" rel="noopener">자세히 보기</a></p>
   <div class="ntfbtns"><button type="button" class="btn" id="ntfOn">알림 켜기</button><button type="button" class="btn2" id="ntfOff" hidden>알림 끄기</button><button type="button" class="btn2" id="ntfAllOff" hidden>모든 알림 끄기 (농작물·가축)</button></div>
   <div><b>미리 보기</b><div id="ntfPrev"></div></div>
   <p class="small mute" style="margin:0">아이폰: Safari 공유 → 홈 화면에 추가 후 사용<br>안드로이드: 크롬 ⋮ → 홈 화면에 추가하면 앱처럼 열려요</p>
-  <p class="small mute" id="ntfPriv" style="margin:0" hidden>알림 서버에는 기기 알림 주소와 고른 지역·가축·알림 설정만 저장돼요. 알림을 끄면 지워져요.</p>
   <div class="ntftoast" id="ntfToast" aria-hidden="true"></div>
 </form></dialog>
 <footer class="wrap foot band">
@@ -636,7 +637,7 @@ body.first section[class*="v-"],body.first .tabs,body.first #wrn,body.first #goR
     <ul>
       <li>참고용이에요. 공식 예보·특보는 <a href="https://www.weather.go.kr/" target="_blank" rel="noopener">기상청 날씨누리</a>에서 확인하세요.</li>
       <li>보험 가입·보상은 농축협·농협손해보험 등 가입한 곳에 물어보세요.</li>
-      <li>알림을 켜면 기기 알림 주소와 고른 지역·가축·단계만 저장해요. 이름·전화번호는 받지 않아요.</li>
+      <li>알림을 켜면 알림을 보내는 데 필요한 것만 저장해요. 이름·전화번호는 받지 않아요. <a class="priv" href="privacy.html">개인정보 처리방침</a></li>
       <li>이용자 수는 화면을 열 때마다 1명씩 세요. 누적은 날마다 센 수를 더한 값이에요. 기기·위치 정보는 저장하지 않아요.</li>
       <li id="contact" hidden><!-- 운영자·문의처가 정해지면 적고 hidden 을 지우기 --></li>
     </ul>
